@@ -19,6 +19,8 @@ use Carbon\Carbon;
 
 class EtatDemandeController extends Controller
 {
+    use GenereEtats;
+
     // 🔥 PAGE PRINCIPALE
     public function index()
     {
@@ -73,9 +75,24 @@ class EtatDemandeController extends Controller
             0
         )->orderBy('nom')->get();
 
+        // Retour d'une génération sans données ou refusée : état à rouvrir et critères à reprendre.
+        $retourEtat = null;
+        $etat = request()->query('etat');
+        if (is_string($etat) && isset(MessagesEtats::ETATS[$etat])) {
+            [$modale, $champDebut, $champFin, $filtre] = MessagesEtats::ETATS[$etat];
+            $valeur = fn ($cle) => is_scalar(request()->query($cle)) ? (string) request()->query($cle) : '';
+            $retourEtat = [
+                'modale' => $modale,
+                'champs' => array_filter([
+                    $champDebut => $valeur('date_debut'),
+                    $champFin => $valeur('date_fin'),
+                ] + ($filtre ? [$filtre[1] => $valeur($filtre[0])] : []), fn ($v) => $v !== ''),
+            ];
+        }
+
         return view(
             'etats.index',
-            compact('agences', 'articles', 'departements')
+            compact('agences', 'articles', 'departements', 'retourEtat')
         );
     }
 
@@ -83,24 +100,19 @@ class EtatDemandeController extends Controller
     public function demandesParAgenceExcel(
         Request $request
     ) {
-        $request->validate([
-            'date_debut' => 'required|date',
-            'date_fin'   => 'required|date',
-        ]);
+        $c = $this->criteresEtat($request, 'demandes_agence', ['agence_id' => 'nullable|integer|exists:agences,id']);
 
-        return Excel::download(
-
-            new DemandesParAgenceExport(
-
-                $request->date_debut,
-
-                $request->date_fin,
-
-                $request->agence_id
-
+        return $this->produireEtat($request, 'demandes_agence',
+            fn () => $this->requeteDemandesParAgence($c)->exists(),
+            fn () => Excel::download(
+                new DemandesParAgenceExport(
+                    $c['date_debut'],
+                    $c['date_fin'],
+                    $c['agence_id'] ?? null
+                ),
+                'demandes_par_agence_' . Carbon::now()->format('Ymd_His') . '.xlsx'
             ),
-
-            'demandes_par_agence_' . Carbon::now()->format('Ymd_His') . '.xlsx'
+            fn ($existe) => ! $existe
         );
     }
 
@@ -108,11 +120,27 @@ class EtatDemandeController extends Controller
     public function demandesParAgencePdf(
         Request $request
     ) {
-        $request->validate([
-            'date_debut' => 'required|date',
-            'date_fin' => 'required|date',
-        ]);
+        $c = $this->criteresEtat($request, 'demandes_agence', ['agence_id' => 'nullable|integer|exists:agences,id']);
 
+        return $this->produireEtat($request, 'demandes_agence',
+            fn () => $this->requeteDemandesParAgence($c)
+                ->get()
+                ->sortBy(function ($demande) {
+                    return
+                        $demande->user->agence->nom
+                        ?? '';
+                }),
+            fn ($demandes) => $this->pdfEtat('etats.demandes.demandes_par_agence', [
+                'demandes' => $demandes,
+                'dateDebut' => $c['date_debut'],
+                'dateFin' => $c['date_fin'],
+            ], 'demandes_par_agence')
+        );
+    }
+
+    /** Demandes livrées et clôturées de la période, filtre agence optionnel (mêmes critères que l'export Excel). */
+    private function requeteDemandesParAgence(array $c)
+    {
         $query = Demande::with([
             'user.agence',
             'articles.article',
@@ -123,72 +151,30 @@ class EtatDemandeController extends Controller
             ->whereBetween(
                 'date',
                 [
-                    $request->date_debut,
-                    $request->date_fin
+                    $c['date_debut'],
+                    $c['date_fin']
                 ]
             );
 
         // filtre agence optionnel
         if (
-            !empty($request->agence_id)
+            !empty($c['agence_id'])
         ) {
 
             $query->whereHas(
                 'user',
                 function ($q)
-                use ($request) {
+                use ($c) {
 
                     $q->where(
                         'agence_id',
-                        $request->agence_id
+                        $c['agence_id']
                     );
                 }
             );
         }
 
-        // $demandes = $query->get();
-
-        $demandes = $query
-            ->get()
-            ->sortBy(function ($demande) {
-
-                return
-                    $demande->user->agence->nom
-                    ?? '';
-            });
-
-        $pdf = Pdf::loadView(
-            'etats.demandes.demandes_par_agence',
-            [
-                'demandes' => $demandes,
-                'dateDebut' => $request->date_debut,
-                'dateFin' => $request->date_fin,
-            ]
-        );
-
-        $canvas = $pdf->getDomPDF()->getCanvas();
-
-        $canvas->page_text(
-            25,
-            820,
-            "Généré le : " . now()->format('d/m/Y à H:i:s'),
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-        $canvas->page_text(
-            500,
-            820,
-            "Page {PAGE_NUM}/{PAGE_COUNT}",
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-        return $pdf->stream(
-            'demandes_par_agence_' . Carbon::now()->format('Ymd_His') . '.pdf'
-        );
+        return $query;
     }
     /*
       |--------------------------------------------------------------------------
@@ -299,173 +285,85 @@ class EtatDemandeController extends Controller
     public function demandesParDepartementExcel(
         Request $request
     ) {
+        $c = $this->criteresEtat($request, 'demandes_departement', ['departement_id' => 'nullable|integer|exists:departements,id']);
 
-        $request->validate([
-
-            'date_debut' =>
-            'required|date',
-
-            'date_fin' =>
-            'required|date'
-
-        ]);
-
-        return Excel::download(
-
-            new DemandesParDepartementExport(
-
-                $request->date_debut,
-
-                $request->date_fin,
-
-                $request->departement_id
-
+        return $this->produireEtat($request, 'demandes_departement',
+            fn () => $this->requeteDemandesParDepartement($c)->exists(),
+            fn () => Excel::download(
+                new DemandesParDepartementExport(
+                    $c['date_debut'],
+                    $c['date_fin'],
+                    $c['departement_id'] ?? null
+                ),
+                'demandes_par_departement_' . Carbon::now()->format('Ymd_His') . '.xlsx'
             ),
-
-            'demandes_par_departement_' . Carbon::now()->format('Ymd_His') . '.xlsx'
-
+            fn ($existe) => ! $existe
         );
     }
 
     public function demandesParDepartementPdf(
         Request $request
     ) {
+        $c = $this->criteresEtat($request, 'demandes_departement', ['departement_id' => 'nullable|integer|exists:departements,id']);
 
-        $request->validate([
+        return $this->produireEtat($request, 'demandes_departement',
+            fn () => $this->requeteDemandesParDepartement($c)
+                ->get()
+                ->sortBy(
+                    function ($demande) {
+                        return
+                            $demande
+                            ->user
+                            ->departement
+                            ->nom
+                            ?? '';
+                    }
+                ),
+            fn ($demandes) => $this->pdfEtat('etats.demandes.demandes_par_departement', [
+                'demandes' => $demandes,
+                'dateDebut' => $c['date_debut'],
+                'dateFin' => $c['date_fin'],
+            ], 'demandes_par_departement')
+        );
+    }
 
-            'date_debut' => 'required|date',
-
-            'date_fin' => 'required|date'
-
-        ]);
-
+    /** Demandes livrées et clôturées de la période, filtre département optionnel (mêmes critères que l'export Excel). */
+    private function requeteDemandesParDepartement(array $c)
+    {
         $query = Demande::with([
-
             'user.departement',
-
             'articles.article.categorie'
-
         ])
-
-            ->where(
-                'archiver',
-                0
-            )
-
-            ->where(
-                'statut',
-                'Livrée - Demande clôturée'
-            )
-
+            ->where('archiver', 0)
+            ->where('statut', 'Livrée - Demande clôturée')
             ->whereBetween(
-
                 'date',
-
                 [
-
-                    $request->date_debut,
-
-                    $request->date_fin
-
+                    $c['date_debut'],
+                    $c['date_fin']
                 ]
-
             );
 
         /*
-    Filtre département optionnel
-    */
-
+        Filtre département optionnel
+        */
         if (
-            !empty($request->departement_id)
+            !empty($c['departement_id'])
         ) {
 
             $query->whereHas(
-
                 'user',
-
                 function ($q)
-                use ($request) {
+                use ($c) {
 
                     $q->where(
-
                         'departement_id',
-
-                        $request->departement_id
-
+                        $c['departement_id']
                     );
                 }
-
             );
         }
 
-        $demandes =
-
-            $query
-
-            ->get()
-
-            ->sortBy(
-
-                function ($demande) {
-
-                    return
-
-                        $demande
-                        ->user
-                        ->departement
-                        ->nom
-
-                        ?? '';
-                }
-
-            );
-
-        $pdf = Pdf::loadView(
-
-            'etats.demandes.demandes_par_departement',
-
-            [
-
-                'demandes' =>
-
-                $demandes,
-
-                'dateDebut' =>
-
-                $request->date_debut,
-
-                'dateFin' =>
-
-                $request->date_fin
-
-            ]
-
-        );
-
-        $canvas = $pdf->getDomPDF()->getCanvas();
-
-        $canvas->page_text(
-            25,
-            820,
-            "Généré le : " . now()->format('d/m/Y à H:i:s'),
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-        $canvas->page_text(
-            500,
-            820,
-            "Page {PAGE_NUM}/{PAGE_COUNT}",
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-        return $pdf->stream(
-
-            'demandes_par_departement_' . Carbon::now()->format('Ymd_His') . '.pdf'
-
-        );
+        return $query;
     }
 }

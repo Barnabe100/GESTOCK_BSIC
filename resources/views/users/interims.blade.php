@@ -46,7 +46,7 @@
                         <div class="col-md-6 mb-3">
                             <label>Entité concernée</label>
                             <span class="text-danger">*</span>
-                            <select name="entite" class="form-control" required>
+                            <select name="entite" id="interim_entite" class="form-control" required>
                                 <option value=""></option>
                                 @foreach ($entites as $cle => $libelle)
                                     <option value="{{ $cle }}" {{ old('entite') === $cle ? 'selected' : '' }}>{{ $libelle }}</option>
@@ -57,7 +57,7 @@
                         <div class="col-md-6 mb-3">
                             <label>Remplaçant (validateur supérieur d'une autre entité)</label>
                             <span class="text-danger">*</span>
-                            <select name="user_id" class="form-control" required>
+                            <select name="user_id" id="interim_remplacant" class="form-control" required>
                                 <option value=""></option>
                                 @foreach ($remplacants as $r)
                                     <option value="{{ $r->id }}" {{ old('user_id') == $r->id ? 'selected' : '' }}>
@@ -160,3 +160,76 @@
     </div>
 
 @endsection
+
+@push('scripts')
+    <script>
+        // Recherche dans les listes « Entité concernée » et « Remplaçant » (Select2, déjà
+        // utilisé dans l'application). Les options restent celles calculées par le serveur :
+        // la recherche filtre l'affichage, elle n'élargit pas la liste.
+        if (window.jQuery && jQuery.fn.select2) {
+            jQuery(function($) {
+                function normaliser(texte) {
+                    return (texte || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+                }
+
+                // Chaque mot saisi doit figurer dans le libellé, dans n'importe quel ordre
+                // (« awa ouedraogo » trouve « OUEDRAOGO Awa »), sans tenir compte des accents.
+                function rechercher(params, data) {
+                    var saisie = normaliser($.trim(params.term || ''));
+                    if (saisie === '') {
+                        return data;
+                    }
+                    if (typeof data.text === 'undefined') {
+                        return null;
+                    }
+                    var libelle = normaliser(data.text);
+                    var mots = saisie.split(/\s+/);
+                    for (var i = 0; i < mots.length; i++) {
+                        if (libelle.indexOf(mots[i]) === -1) {
+                            return null;
+                        }
+                    }
+                    return data;
+                }
+
+                var langue = {
+                    noResults: function() {
+                        return 'Aucun résultat ne correspond à votre recherche.';
+                    },
+                    searching: function() {
+                        return 'Recherche…';
+                    },
+                    removeAllItems: function() {
+                        return 'Effacer la sélection';
+                    }
+                };
+
+                $('#interim_entite').select2({
+                    placeholder: 'Sélectionner ...',
+                    allowClear: true,
+                    width: '100%',
+                    matcher: rechercher,
+                    language: langue
+                });
+
+                $('#interim_remplacant').select2({
+                    placeholder: 'Sélectionner ...',
+                    allowClear: true,
+                    width: '100%',
+                    matcher: rechercher,
+                    language: langue
+                });
+
+                // Ouverture : le curseur est placé directement dans le champ de recherche.
+                $(document).on('select2:open', function(e) {
+                    if (e.target.id === 'interim_entite' || e.target.id === 'interim_remplacant') {
+                        var champ = document.querySelector('.select2-container--open .select2-search__field');
+                        if (champ) {
+                            champ.focus();
+                        }
+                    }
+                });
+            });
+        }
+    </script>
+@endpush

@@ -10,9 +10,11 @@ use App\Models\Article;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Exports\Etats\EtatStockValoriseExport;
 use Carbon\Carbon;
+use App\Http\Controllers\Etats\GenereEtats;
 
 class EtatStockController extends Controller
 {
+    use GenereEtats;
 
     public function index()
     {
@@ -186,100 +188,33 @@ class EtatStockController extends Controller
     }
 
 
-    public function exportExcel(
-        Request $request
-    ) {
+    public function exportExcel(Request $request)
+    {
+        $c = $this->criteresEtat($request, 'stock_quantite');
 
-        $data =
-
-            $this->getEtatStock(
-
-                $request->date_debut,
-                $request->date_fin
-
-            );
-        return Excel::download(
-
-            new EtatStockExport(
-
-                $data,
-                $request->date_debut,
-                $request->date_fin
+        return $this->produireEtat($request, 'stock_quantite',
+            fn () => $this->getEtatStock($c['date_debut'], $c['date_fin']),
+            fn ($data) => Excel::download(
+                new EtatStockExport($data, $c['date_debut'], $c['date_fin']),
+                'etat_stock_' . Carbon::now()->format('Ymd_His') . '.xlsx'
             ),
-
-            'etat_stock_' . Carbon::now()->format('Ymd_His') . '.xlsx'
-
+            fn ($data) => collect($data)->every(fn ($l) => (float) $l['stock_debut'] == 0 && (float) $l['entrees'] == 0 && (float) $l['sorties'] == 0 && (float) $l['stock_fin'] == 0)
         );
     }
 
 
-    public function exportPdf(
-        Request $request
-    ) {
+    public function exportPdf(Request $request)
+    {
+        $c = $this->criteresEtat($request, 'stock_quantite');
 
-        $request->validate([
-
-            'date_debut' =>
-            'required|date',
-
-            'date_fin' =>
-            'required|date'
-
-        ]);
-
-        $data =
-
-            $this->getEtatStock(
-
-                $request->date_debut,
-                $request->date_fin
-
-            );
-
-
-        $pdf = PDF::loadView(
-
-            'etats.stocks.etat_periode',
-
-            [
-
+        return $this->produireEtat($request, 'stock_quantite',
+            fn () => $this->getEtatStock($c['date_debut'], $c['date_fin']),
+            fn ($data) => $this->pdfEtat('etats.stocks.etat_periode', [
                 'data' => $data,
-
-                'dateDebut' =>
-
-                $request->date_debut,
-
-                'dateFin' =>
-
-                $request->date_fin
-
-            ]
-
-        );
-
-        $canvas = $pdf->getDomPDF()->getCanvas();
-
-        $canvas->page_text(
-            25,
-            820,
-            "Généré le : " . now()->format('d/m/Y à H:i:s'),
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-        $canvas->page_text(
-            500,
-            820,
-            "Page {PAGE_NUM}/{PAGE_COUNT}",
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-
-        return $pdf->stream(
-            'etat_stock_' . Carbon::now()->format('Ymd_His') . '.pdf'
+                'dateDebut' => $c['date_debut'],
+                'dateFin' => $c['date_fin'],
+            ], 'etat_stock'),
+            fn ($data) => collect($data)->every(fn ($l) => (float) $l['stock_debut'] == 0 && (float) $l['entrees'] == 0 && (float) $l['sorties'] == 0 && (float) $l['stock_fin'] == 0)
         );
     }
 
@@ -467,120 +402,32 @@ class EtatStockController extends Controller
         return $resultats;
     }
 
-    public function exportExcelValorise(
-        Request $request
-    ) {
+    public function exportExcelValorise(Request $request)
+    {
+        $c = $this->criteresEtat($request, 'stock_valorise');
 
-        $request->validate([
-
-            'date_debut' =>
-            'required|date',
-
-            'date_fin' =>
-            'required|date'
-
-        ]);
-
-
-
-        $data =
-
-            $this->getEtatStockValorise(
-
-                $request->date_debut,
-
-                $request->date_fin
-
-            );
-
-
-
-        return Excel::download(
-
-            new EtatStockValoriseExport(
-
-                $data,
-
-                $request->date_debut,
-
-                $request->date_fin
-
+        return $this->produireEtat($request, 'stock_valorise',
+            fn () => $this->getEtatStockValorise($c['date_debut'], $c['date_fin']),
+            fn ($data) => Excel::download(
+                new EtatStockValoriseExport($data, $c['date_debut'], $c['date_fin']),
+                'etat_stock_valorise_' . Carbon::now()->format('Ymd_His') . '.xlsx'
             ),
-
-            'etat_stock_valorise_' . Carbon::now()->format('Ymd_His') . '.xlsx'
-
+            fn ($data) => collect($data)->every(fn ($l) => (float) $l['stock_debut_qte'] == 0 && (float) $l['entree_qte'] == 0 && (float) $l['sortie_qte'] == 0 && (float) $l['stock_fin_qte'] == 0)
         );
     }
 
-    public function exportPdfValorise(
-        Request $request
-    ) {
+    public function exportPdfValorise(Request $request)
+    {
+        $c = $this->criteresEtat($request, 'stock_valorise');
 
-        $request->validate([
-
-            'date_debut' =>
-            'required|date',
-
-            'date_fin' =>
-            'required|date'
-
-        ]);
-
-
-        $data =
-
-            $this->getEtatStockValorise(
-
-                $request->date_debut,
-
-                $request->date_fin
-
-            );
-
-
-        $pdf = Pdf::loadView(
-
-            'etats.stocks.etat_valorise',
-
-            [
-
+        return $this->produireEtat($request, 'stock_valorise',
+            fn () => $this->getEtatStockValorise($c['date_debut'], $c['date_fin']),
+            fn ($data) => $this->pdfEtat('etats.stocks.etat_valorise', [
                 'data' => $data,
-
-                'dateDebut' =>
-                $request->date_debut,
-
-                'dateFin' =>
-                $request->date_fin
-
-            ]
-
-        );
-
-        $canvas = $pdf->getDomPDF()->getCanvas();
-
-        $canvas->page_text(
-            25,
-            820,
-            "Généré le : " . now()->format('d/m/Y à H:i:s'),
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-        $canvas->page_text(
-            500,
-            820,
-            "Page {PAGE_NUM}/{PAGE_COUNT}",
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-
-
-
-        return $pdf->stream(
-            'etat_stock_valorise_' . Carbon::now()->format('Ymd_His') . '.pdf'
+                'dateDebut' => $c['date_debut'],
+                'dateFin' => $c['date_fin'],
+            ], 'etat_stock_valorise'),
+            fn ($data) => collect($data)->every(fn ($l) => (float) $l['stock_debut_qte'] == 0 && (float) $l['entree_qte'] == 0 && (float) $l['sortie_qte'] == 0 && (float) $l['stock_fin_qte'] == 0)
         );
     }
 }
