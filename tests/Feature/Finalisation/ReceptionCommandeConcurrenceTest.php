@@ -55,10 +55,10 @@ class ReceptionCommandeConcurrenceTest extends TestCase
     private function deuxReceptionsSimultanees(array $premiere, array $seconde): array
     {
         DB::beginTransaction();
-        $this->actingAs($this->receptionnaire)->from('/commandes')->post(route('commandes.livrer', $this->commande->id), $premiere)
+        $this->actingAs($this->receptionnaire)->from('/commandes')->post(route('commandes.livrer', $this->commande), $premiere)
             ->assertSessionHas('success', 'Réception enregistrée');
 
-        $autre = $this->requeteDansUnAutreProcessus($this->receptionnaire->id, 'POST', '/commandes/'.$this->commande->id.'/livrer', $seconde);
+        $autre = $this->requeteDansUnAutreProcessus($this->receptionnaire->id, 'POST', '/commandes/'.$this->commande->ulid.'/livrer', $seconde);
         usleep(800_000);
         $this->assertTrue($autre->isRunning(), 'La seconde réception doit attendre la première.');
 

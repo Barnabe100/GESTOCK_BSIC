@@ -60,7 +60,7 @@ class DoubleValidateurSuperieurTest extends TestCase
 
     private function valider(User $par, Demande $d)
     {
-        return $this->actingAs($par)->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $d->id));
+        return $this->actingAs($par)->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $d));
     }
 
     // ---------------- Deux validateurs alternatifs ----------------
@@ -75,7 +75,7 @@ class DoubleValidateurSuperieurTest extends TestCase
 
         // Le second validateur ne peut pas valider une seconde fois.
         $this->valider($b, $d)->assertSessionHas('error', 'Demande déjà validée');
-        $this->actingAs($b)->put(route('demandes.rejeter.superieur', $d->id))->assertForbidden();
+        $this->actingAs($b)->put(route('demandes.rejeter.superieur', $d))->assertForbidden();
 
         $d->refresh();
         $this->assertSame($a->id, (int) $d->superieur_id);
@@ -104,7 +104,7 @@ class DoubleValidateurSuperieurTest extends TestCase
         $d->forceFill(['statut' => 'En attente supérieur'])->save();
 
         $this->valider($a, $d)->assertForbidden();
-        $this->actingAs($a)->put(route('demandes.rejeter.superieur', $d->id))->assertForbidden();
+        $this->actingAs($a)->put(route('demandes.rejeter.superieur', $d))->assertForbidden();
         $this->valider($b, $d)->assertSessionHas('success', 'Demande validée.');
     }
 
@@ -130,7 +130,7 @@ class DoubleValidateurSuperieurTest extends TestCase
         $d = $this->demandeEnAttente($sa);
 
         $this->valider($sa, $d)->assertForbidden();
-        $this->actingAs($sa)->put(route('demandes.rejeter.superieur', $d->id))->assertForbidden();
+        $this->actingAs($sa)->put(route('demandes.rejeter.superieur', $d))->assertForbidden();
     }
 
     // ---------------- Supérieur seul dans son entité (§4.3) ----------------
@@ -186,7 +186,7 @@ class DoubleValidateurSuperieurTest extends TestCase
 
         // Révocation : le remplaçant perd le droit ; l'historique reste.
         $d = $this->demandeEnAttente($this->compte('Demandeur'));
-        $this->actingAs($this->admin)->patch(route('interims.revoquer', $interim->id))->assertRedirect(route('interims.index'));
+        $this->actingAs($this->admin)->patch(route('interims.revoquer', $interim))->assertRedirect(route('interims.index'));
         $this->valider($remplacant, $d)->assertForbidden();
         $this->assertNotNull($interim->fresh()->revoque_le);
         $this->assertSame($this->admin->id, (int) $interim->fresh()->revoque_par);

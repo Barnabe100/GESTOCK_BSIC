@@ -175,7 +175,7 @@ class RechercheRemplacantsTest extends TestCase
         $this->actingAs($this->admin)->post(route('interims.store'), $this->formulaire($this->awaBobo, 'agence:'.$this->koudougou->id));
         $interim = InterimValidation::firstOrFail();
 
-        $this->actingAs($this->admin)->patch(route('interims.revoquer', $interim->id))
+        $this->actingAs($this->admin)->patch(route('interims.revoquer', $interim))
             ->assertRedirect(route('interims.index'))->assertSessionHas('success', 'Intérim révoqué.');
         $this->assertNotNull($interim->fresh()->revoque_le);
         $this->actingAs($this->admin)->get(route('interims.index'))->assertSee('Révoqué');

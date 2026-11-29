@@ -51,7 +51,7 @@ class ComptesEtPrivilegesTest extends TestCase
             'password' => 'Complice#2026', 'password_confirmation' => 'Complice#2026'])->assertForbidden();
         $this->assertDatabaseMissing('users', ['email' => 'complice@ex.test']);
 
-        $this->actingAs($dem)->put(route('users.update', $autre->id), ['name' => 'X', 'prenom' => 'Y', 'email' => $autre->email,
+        $this->actingAs($dem)->put(route('users.update', $autre), ['name' => 'X', 'prenom' => 'Y', 'email' => $autre->email,
             'roles' => ['SuperAdmin']])->assertForbidden();
         $this->assertFalse($autre->fresh()->hasRole('SuperAdmin'));
     }
@@ -60,7 +60,7 @@ class ComptesEtPrivilegesTest extends TestCase
     {
         $dem = $this->compte('Demandeur', ['password' => Hash::make('Ancien#Motdp1')]);
 
-        $this->actingAs($dem)->put(route('users.update', $dem->id), ['name' => 'X', 'prenom' => 'Y', 'email' => $dem->email,
+        $this->actingAs($dem)->put(route('users.update', $dem), ['name' => 'X', 'prenom' => 'Y', 'email' => $dem->email,
             'roles' => ['SuperAdmin'], 'superieur' => 1]);
 
         $dem->refresh();
@@ -73,10 +73,10 @@ class ComptesEtPrivilegesTest extends TestCase
         $gest = $this->compte('Gestionnaire');
         $autre = $this->compte('Demandeur');
 
-        $this->actingAs($gest)->put(route('users.update', $gest->id), ['roles' => ['Admin', 'SuperAdmin']]);
+        $this->actingAs($gest)->put(route('users.update', $gest), ['roles' => ['Admin', 'SuperAdmin']]);
         $this->assertSame(['Gestionnaire'], $gest->fresh()->getRoleNames()->all());
 
-        $this->actingAs($gest)->put(route('users.update', $autre->id), ['name' => 'X', 'prenom' => 'Y', 'email' => $autre->email,
+        $this->actingAs($gest)->put(route('users.update', $autre), ['name' => 'X', 'prenom' => 'Y', 'email' => $autre->email,
             'roles' => ['Gestionnaire']])->assertForbidden();
         $this->assertSame(['Demandeur'], $autre->fresh()->getRoleNames()->all());
     }
@@ -88,7 +88,7 @@ class ComptesEtPrivilegesTest extends TestCase
         $superAdmin = $this->compte('SuperAdmin', ['email' => 'sa@ex.test']);
 
         foreach ([$dem, $admin] as $acteur) {
-            $this->actingAs($acteur)->put(route('users.update', $superAdmin->id), ['name' => 'A', 'prenom' => 'B',
+            $this->actingAs($acteur)->put(route('users.update', $superAdmin), ['name' => 'A', 'prenom' => 'B',
                 'email' => 'pirate@ex.test', 'password' => 'Pirate#20261', 'password_confirmation' => 'Pirate#20261',
                 'roles' => ['SuperAdmin']])->assertForbidden();
         }
@@ -104,11 +104,11 @@ class ComptesEtPrivilegesTest extends TestCase
         $superAdmin = $this->compte('SuperAdmin');
         $cible = $this->compte('Demandeur');
 
-        $this->actingAs($admin)->put(route('users.update', $cible->id), ['name' => 'X', 'prenom' => 'Y', 'email' => $cible->email,
+        $this->actingAs($admin)->put(route('users.update', $cible), ['name' => 'X', 'prenom' => 'Y', 'email' => $cible->email,
             'roles' => ['SuperAdmin']])->assertForbidden();
         $this->assertFalse($cible->fresh()->hasRole('SuperAdmin'));
 
-        $this->actingAs($superAdmin)->put(route('users.update', $cible->id), ['name' => 'X', 'prenom' => 'Y', 'email' => $cible->email,
+        $this->actingAs($superAdmin)->put(route('users.update', $cible), ['name' => 'X', 'prenom' => 'Y', 'email' => $cible->email,
             'roles' => ['SuperAdmin']])->assertRedirect(route('users.index'));
         $this->assertTrue($cible->fresh()->hasRole('SuperAdmin'));
     }
@@ -118,7 +118,7 @@ class ComptesEtPrivilegesTest extends TestCase
         $admin = $this->compte('Admin');
         $cible = $this->compte('Demandeur');
 
-        $this->actingAs($admin)->from('/users')->put(route('users.update', $cible->id), ['name' => 'X', 'prenom' => 'Y',
+        $this->actingAs($admin)->from('/users')->put(route('users.update', $cible), ['name' => 'X', 'prenom' => 'Y',
             'email' => $cible->email, 'roles' => ['RoleInexistant']])->assertSessionHasErrors('roles.0');
         $this->assertSame(['Demandeur'], $cible->fresh()->getRoleNames()->all());
     }
@@ -134,7 +134,7 @@ class ComptesEtPrivilegesTest extends TestCase
         $nouveau = User::where('email', 'nouveau@ex.test')->firstOrFail();
         $this->assertSame(['Demandeur'], $nouveau->getRoleNames()->all());
 
-        $this->actingAs($admin)->put(route('users.update', $nouveau->id), ['name' => 'N', 'prenom' => 'P', 'email' => 'nouveau@ex.test',
+        $this->actingAs($admin)->put(route('users.update', $nouveau), ['name' => 'N', 'prenom' => 'P', 'email' => 'nouveau@ex.test',
             'roles' => ['Demandeur', 'Gestionnaire']])->assertRedirect(route('users.index'));
         $this->assertEqualsCanonicalizing(['Demandeur', 'Gestionnaire'], $nouveau->fresh()->getRoleNames()->all());
     }
@@ -144,7 +144,7 @@ class ComptesEtPrivilegesTest extends TestCase
         $admin = $this->compte('Admin');
         $u = $this->compte('Gestionnaire', ['agence_id' => Agence::factory()->create()->id]);
 
-        $this->actingAs($admin)->put(route('users.update', $u->id), ['name' => 'A', 'prenom' => 'B', 'email' => $u->email,
+        $this->actingAs($admin)->put(route('users.update', $u), ['name' => 'A', 'prenom' => 'B', 'email' => $u->email,
             'agence_id' => $u->agence_id, 'superieur' => 1])->assertRedirect(route('users.index'));
 
         $u->refresh();
@@ -161,7 +161,7 @@ class ComptesEtPrivilegesTest extends TestCase
         $ancien = $this->compte(['Demandeur', 'Superieur'], ['agence_id' => $agence->id, 'superieur' => 1]);
         $remplacant = $this->compte('Demandeur', ['agence_id' => $agence->id]);
 
-        $this->actingAs($admin)->put(route('users.update', $remplacant->id), ['name' => 'R', 'prenom' => 'P', 'email' => $remplacant->email,
+        $this->actingAs($admin)->put(route('users.update', $remplacant), ['name' => 'R', 'prenom' => 'P', 'email' => $remplacant->email,
             'agence_id' => $agence->id, 'superieur' => 1, 'superieur_remplace_id' => $ancien->id, 'roles' => ['Demandeur']])->assertRedirect(route('users.index'));
 
         $this->assertFalse((bool) $ancien->fresh()->superieur);
@@ -172,7 +172,7 @@ class ComptesEtPrivilegesTest extends TestCase
             'ancien_superieur_id' => $ancien->id, 'nouveau_superieur_id' => $remplacant->id, 'designe_par' => $admin->id]);
 
         // Retrait de la fonction : tracé également.
-        $this->actingAs($admin)->put(route('users.update', $remplacant->id), ['name' => 'R', 'prenom' => 'P', 'email' => $remplacant->email,
+        $this->actingAs($admin)->put(route('users.update', $remplacant), ['name' => 'R', 'prenom' => 'P', 'email' => $remplacant->email,
             'agence_id' => $agence->id, 'roles' => ['Demandeur']]);
         $this->assertFalse($remplacant->fresh()->hasRole('Superieur'));
         $this->assertSame(1, HistoriqueSuperieur::where('ancien_superieur_id', $remplacant->id)->whereNull('nouveau_superieur_id')->count());
@@ -210,14 +210,14 @@ class ComptesEtPrivilegesTest extends TestCase
         $superAdmin = $this->compte('SuperAdmin');
         $cible = $this->compte('Gestionnaire');
 
-        $this->actingAs($dem)->patch(route('users.bloquer', $cible->id))->assertForbidden();
-        $this->actingAs($admin)->patch(route('users.bloquer', $admin->id))->assertForbidden();
-        $this->actingAs($admin)->patch(route('users.bloquer', $superAdmin->id))->assertForbidden();
+        $this->actingAs($dem)->patch(route('users.bloquer', $cible))->assertForbidden();
+        $this->actingAs($admin)->patch(route('users.bloquer', $admin))->assertForbidden();
+        $this->actingAs($admin)->patch(route('users.bloquer', $superAdmin))->assertForbidden();
         $this->assertFalse((bool) $cible->fresh()->bloque);
 
-        $this->actingAs($admin)->from('/users')->patch(route('users.bloquer', $cible->id))->assertRedirect('/users');
+        $this->actingAs($admin)->from('/users')->patch(route('users.bloquer', $cible))->assertRedirect('/users');
         $this->assertTrue((bool) $cible->fresh()->bloque);
-        $this->actingAs($admin)->from('/users')->patch(route('users.debloquer', $cible->id));
+        $this->actingAs($admin)->from('/users')->patch(route('users.debloquer', $cible));
         $this->assertFalse((bool) $cible->fresh()->bloque);
     }
 
@@ -247,9 +247,9 @@ class ComptesEtPrivilegesTest extends TestCase
         Demande::factory()->create(['user_id' => $seul->id]);
 
         // Un SuperAdmin peut bloquer un autre SuperAdmin s'il en reste un actif.
-        $this->actingAs($autre)->patch(route('users.bloquer', $seul->id));
+        $this->actingAs($autre)->patch(route('users.bloquer', $seul));
         $this->assertTrue((bool) $seul->fresh()->bloque);
-        $this->actingAs($autre)->patch(route('users.debloquer', $seul->id));
+        $this->actingAs($autre)->patch(route('users.debloquer', $seul));
 
         // Si $autre est bloqué, $seul est le dernier SuperAdmin actif.
         $autre->forceFill(['bloque' => true])->save();
@@ -292,11 +292,11 @@ class ComptesEtPrivilegesTest extends TestCase
         Demande::factory()->create(['user_id' => $avecHistorique->id]);
         $sansHistorique = $this->compte('Demandeur');
 
-        $this->actingAs($admin)->delete(route('users.destroy', $admin->id))->assertForbidden();
-        $this->actingAs($this->compte('Demandeur'))->delete(route('users.destroy', $avecHistorique->id))->assertForbidden();
+        $this->actingAs($admin)->delete(route('users.destroy', $admin))->assertForbidden();
+        $this->actingAs($this->compte('Demandeur'))->delete(route('users.destroy', $avecHistorique))->assertForbidden();
 
         // Avec historique : désactivation, données conservées.
-        $this->actingAs($admin)->delete(route('users.destroy', $avecHistorique->id))
+        $this->actingAs($admin)->delete(route('users.destroy', $avecHistorique))
             ->assertRedirect(route('users.index'))
             ->assertSessionHas('success', 'Ce compte possède un historique : il a été désactivé et conservé, pas supprimé.');
         $this->assertNotNull($avecHistorique->fresh());
@@ -305,7 +305,7 @@ class ComptesEtPrivilegesTest extends TestCase
         $this->assertSame(1, Demande::where('user_id', $avecHistorique->id)->count());
 
         // Sans historique : suppression physique autorisée.
-        $this->actingAs($admin)->delete(route('users.destroy', $sansHistorique->id))->assertRedirect(route('users.index'));
+        $this->actingAs($admin)->delete(route('users.destroy', $sansHistorique))->assertRedirect(route('users.index'));
         $this->assertNull($sansHistorique->fresh());
     }
 
@@ -317,7 +317,7 @@ class ComptesEtPrivilegesTest extends TestCase
 
         // Session ouverte du compte, puis désactivation par l'administrateur.
         $this->actingAs($cible)->get('/dashboard')->assertOk();
-        $this->actingAs($admin)->delete(route('users.destroy', $cible->id));
+        $this->actingAs($admin)->delete(route('users.destroy', $cible));
         $this->actingAs($cible->fresh())->get('/dashboard')->assertRedirect(route('login'))
             ->assertSessionHasErrors(['email' => 'Votre compte est désactivé, veuillez contacter votre administrateur.']);
         $this->assertGuest();
@@ -330,8 +330,8 @@ class ComptesEtPrivilegesTest extends TestCase
         $this->assertGuest();
 
         // Réactivation : refusée à un non-habilité, permise à l'administrateur.
-        $this->actingAs($this->compte('Gestionnaire'))->patch(route('users.reactiver', $cible->id))->assertForbidden();
-        $this->actingAs($admin)->from('/users')->patch(route('users.reactiver', $cible->id))->assertRedirect('/users');
+        $this->actingAs($this->compte('Gestionnaire'))->patch(route('users.reactiver', $cible))->assertForbidden();
+        $this->actingAs($admin)->from('/users')->patch(route('users.reactiver', $cible))->assertRedirect('/users');
         $this->assertNull($cible->fresh()->desactive_le);
         auth()->logout();
         $this->post('/login', ['email' => $cible->email, 'password' => 'Motdp#Desactive1']);
@@ -344,7 +344,7 @@ class ComptesEtPrivilegesTest extends TestCase
         foreach (['users.index', 'users.create', 'users.export.csv', 'users.export.excel', 'users.import.form'] as $route) {
             $this->actingAs($dem)->get(route($route))->assertForbidden();
         }
-        $this->actingAs($dem)->get(route('users.show', $this->compte('Admin')->id))->assertForbidden();
+        $this->actingAs($dem)->get(route('users.show', $this->compte('Admin')))->assertForbidden();
         $this->actingAs($dem)->post(route('users.import'), ['file' => $this->fichierCsv("name,prenom,email,agence_id,departement_id,service_id,superieur,roles\nI,M,imp@ex.test,,,,0,Demandeur\n")])
             ->assertForbidden();
         $this->assertDatabaseMissing('users', ['email' => 'imp@ex.test']);

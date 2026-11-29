@@ -245,6 +245,9 @@ class ArticleController extends Controller
 
             'REBUT',
 
+            // Correctif final D2 : origine générique (pas d'entité source).
+            'source_type' => \App\Stock\OrigineMouvement::MISE_AU_REBUT,
+
             'quantite' =>
 
             $request->quantite,

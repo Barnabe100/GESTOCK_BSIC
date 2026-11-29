@@ -144,7 +144,7 @@
             <form method="POST" action="{{ route('article_commande.store') }}">
                 @csrf
 
-                <input type="hidden" name="commande_id" value="{{ $commande->id }}">
+                <input type="hidden" name="commande_id" value="{{ $commande->ulid }}">
 
                 <div class="row">
 
@@ -338,7 +338,7 @@
 
 
                         @if (!$commande->validation)
-                        <form method="POST" action="{{ route('article_commande.destroy', $ligne->id) }}"
+                        <form method="POST" action="{{ route('article_commande.destroy', $ligne) }}"
                             style="display:inline-block">
 
                             @csrf
@@ -358,7 +358,7 @@
 
                         @if (!$commande->validation)
                         <button class="btn btn-warning btn-sm" data-bs-toggle="modal"
-                            data-bs-target="#editArticleCommande{{ $ligne->id }}">
+                            data-bs-target="#editArticleCommande{{ $ligne->ulid }}">
 
                             <i class="fas fa-edit"></i>
 
@@ -370,7 +370,7 @@
                         @endif
 
 
-                        <div class="modal fade" id="editArticleCommande{{ $ligne->id }}" tabindex="-1">
+                        <div class="modal fade" id="editArticleCommande{{ $ligne->ulid }}" tabindex="-1">
 
                             <div class="modal-dialog">
 
@@ -386,7 +386,7 @@
 
                                     </div>
 
-                                    <form action="{{ route('article-commandes.update', $ligne->id) }}"
+                                    <form action="{{ route('article-commandes.update', $ligne) }}"
                                         method="POST">
 
                                         @csrf
@@ -468,7 +468,7 @@
         @if ($commande->statut == 'En préparation' && $commande->articles->isNotEmpty() && $montantUtilise == $commande->montant)
         <div class="mt-3">
 
-            <form action="{{ route('commandes.soumettre', $commande->id) }}" method="POST">
+            <form action="{{ route('commandes.soumettre', $commande) }}" method="POST">
 
                 @csrf
                 @method('PUT')

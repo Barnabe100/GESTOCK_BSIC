@@ -71,7 +71,7 @@ class N01VisibiliteDemandesTest extends TestCase
 
     private function voit(User $u, Demande $d): int
     {
-        return $this->actingAs($u)->get(route('demandes.show', $d->id))->getStatusCode();
+        return $this->actingAs($u)->get(route('demandes.show', $d))->getStatusCode();
     }
 
     private function listeEntite(User $u): array
@@ -143,11 +143,11 @@ class N01VisibiliteDemandesTest extends TestCase
         $ligne = $d->articles()->first();
         $collegue = $this->enAgence();
 
-        $this->actingAs($collegue)->get(route('demandes.edit', $d->id))->assertForbidden();
-        $this->actingAs($collegue)->put(route('demandes.update', $d->id), ['objet' => 'Piraté'])->assertForbidden();
+        $this->actingAs($collegue)->get(route('demandes.edit', $d))->assertForbidden();
+        $this->actingAs($collegue)->put(route('demandes.update', $d), ['objet' => 'Piraté'])->assertForbidden();
         $this->actingAs($collegue)->post(route('article_demande.store'), ['demande_id' => $d->id, 'article_id' => Article::factory()->create()->id, 'quantite' => 1])->assertForbidden();
-        $this->actingAs($collegue)->put(route('article-demandes.update', $ligne->id), ['quantite' => 9])->assertForbidden();
-        $this->actingAs($collegue)->delete(route('article_demande.destroy', $ligne->id))->assertForbidden();
+        $this->actingAs($collegue)->put(route('article-demandes.update', $ligne), ['quantite' => 9])->assertForbidden();
+        $this->actingAs($collegue)->delete(route('article_demande.destroy', $ligne))->assertForbidden();
 
         $this->assertNotSame('Piraté', $d->fresh()->objet);
         $this->assertSame(2, (int) $ligne->fresh()->quantite);
@@ -161,18 +161,18 @@ class N01VisibiliteDemandesTest extends TestCase
         $d = $this->demande($auteur);
         $sa = $this->enAgence(['SuperAdmin']);
 
-        $this->actingAs($sa)->get(route('demandes.edit', $d->id))->assertForbidden();
-        $this->actingAs($sa)->put(route('demandes.update', $d->id), ['objet' => 'Modifié par SA'])->assertForbidden();
+        $this->actingAs($sa)->get(route('demandes.edit', $d))->assertForbidden();
+        $this->actingAs($sa)->put(route('demandes.update', $d), ['objet' => 'Modifié par SA'])->assertForbidden();
         $this->assertNotSame('Modifié par SA', $d->fresh()->objet);
 
         // Le bouton « Editer » n'est plus proposé au SuperAdmin pour la demande d'autrui.
         $d->forceFill(['statut' => 'En attente gestionnaire', 'validation_superieur' => 0])->save();
-        $this->actingAs($sa)->get(route('demandes.index'))->assertOk()->assertDontSee(route('demandes.edit', $d->id), false);
+        $this->actingAs($sa)->get(route('demandes.index'))->assertOk()->assertDontSee(route('demandes.edit', $d), false);
 
         // Le propriétaire garde son droit, et le SuperAdmin sur ses propres demandes.
-        $this->actingAs($auteur)->put(route('demandes.update', $d->id), ['objet' => 'Modifié par l\'auteur'])->assertRedirect(route('mes.demandes'));
+        $this->actingAs($auteur)->put(route('demandes.update', $d), ['objet' => 'Modifié par l\'auteur'])->assertRedirect(route('mes.demandes'));
         $propre = $this->demande($sa);
-        $this->actingAs($sa)->get(route('demandes.edit', $propre->id))->assertOk();
+        $this->actingAs($sa)->get(route('demandes.edit', $propre))->assertOk();
     }
 
     // ---------------- Supérieur ----------------

@@ -68,13 +68,13 @@ class EmailDoublonTest extends TestCase
         $cible = User::factory()->create(['email' => 'cible@ex.test']);
         $cible->assignRole('Demandeur');
 
-        $this->actingAs($this->admin)->from('/users/'.$cible->id.'/edit')->put(route('users.update', $cible->id),
+        $this->actingAs($this->admin)->from('/users/'.$cible->id.'/edit')->put(route('users.update', $cible),
             ['name' => 'C', 'prenom' => 'P', 'email' => 'pris@ex.test', 'roles' => ['Demandeur']])
             ->assertSessionHasErrors(['email' => 'Cette adresse e-mail est déjà utilisée par un autre compte.']);
         $this->assertSame('cible@ex.test', $cible->fresh()->email);
 
         // Conserver sa propre adresse reste permis.
-        $this->actingAs($this->admin)->put(route('users.update', $cible->id),
+        $this->actingAs($this->admin)->put(route('users.update', $cible),
             ['name' => 'C2', 'prenom' => 'P', 'email' => 'cible@ex.test', 'roles' => ['Demandeur']])
             ->assertRedirect(route('users.index'));
         $this->assertSame('C2', $cible->fresh()->name);

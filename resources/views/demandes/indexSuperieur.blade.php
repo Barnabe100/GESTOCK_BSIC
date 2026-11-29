@@ -161,7 +161,7 @@
 
                                                 <!-- Détails -->
 
-                                                <a href="{{ route('demandes.show', $demande->id) }}"
+                                                <a href="{{ route('demandes.show', $demande) }}"
                                                     class="btn btn-info btn-sm">
 
                                                     <i class="fas fa-eye"></i>
@@ -170,7 +170,7 @@
 
                                                 <!-- Valider -->
 
-                                                <form action="{{ route('demandes.valider.superieur', $demande->id) }}"
+                                                <form action="{{ route('demandes.valider.superieur', $demande) }}"
                                                     method="POST" class="d-inline">
 
                                                     @csrf
@@ -193,7 +193,7 @@
 
                                                 <!-- Rejeter -->
                                                 <button class="btn btn-danger btn-sm" data-bs-toggle="modal"
-                                                    data-bs-target="#rejetModal{{ $demande->id }}">
+                                                    data-bs-target="#rejetModal{{ $demande->ulid }}">
 
                                                     <i class="fas fa-times"></i>
 
@@ -201,7 +201,7 @@
 
                                                 <!-- Modal rejet -->
 
-                                                <div class="modal fade" id="rejetModal{{ $demande->id }}" tabindex="-1"
+                                                <div class="modal fade" id="rejetModal{{ $demande->ulid }}" tabindex="-1"
                                                     aria-hidden="true">
 
                                                     <div class="modal-dialog">
@@ -224,7 +224,7 @@
                                                             </div>
 
                                                             <form
-                                                                action="{{ route('demandes.rejeter.superieur', $demande->id) }}"
+                                                                action="{{ route('demandes.rejeter.superieur', $demande) }}"
                                                                 method="POST">
 
                                                                 @csrf
@@ -238,7 +238,7 @@
 
                                                                     </label>
 
-                                                                    <textarea name="commentaire" class="form-control" rows="4" required></textarea>
+                                                                    <textarea name="commentaire" class="form-control" rows="4" maxlength="1000" required></textarea>
 
                                                                 </div>
 
@@ -349,7 +349,7 @@
 
                                             <td>
 
-                                                <a href="{{ route('demandes.show', $demande->id) }}"
+                                                <a href="{{ route('demandes.show', $demande) }}"
                                                     class="btn btn-info btn-sm">
 
                                                     <i class="fas fa-eye"></i>
@@ -436,7 +436,7 @@
 
                                             <td>
 
-                                                <a href="{{ route('demandes.show', $demande->id) }}"
+                                                <a href="{{ route('demandes.show', $demande) }}"
                                                     class="btn btn-info btn-sm">
 
                                                     <i class="fas fa-eye"></i>

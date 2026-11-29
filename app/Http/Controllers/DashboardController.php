@@ -58,27 +58,15 @@ class DashboardController extends Controller
         $totalCommandes = Commande::where('archiver', 0)->where('livraison', 1)->count();
         $dernieresCommandes = Commande::where('archiver', 0)->where('livraison', 1)->latest()->take(5)->get();
 
-        $stockCritique = Article::whereColumn('stock_disponible', '<=', 'stock_securite')->count();
-        $articlesCritiques = Article::whereColumn('stock_disponible', '<=', 'stock_securite')->latest()->take(5)->get();
+        $stockCritique = $this->articlesCritiques()->count();
+        $articlesCritiques = $this->articlesCritiques()->latest()->take(5)->get();
 
-        $topArticles = DB::table('article_demande')
-            ->join('articles', 'articles.id', '=', 'article_demande.article_id')
-            ->whereIn('article_demande.demande_id', $demandesEntite()->select('id'))
-            ->select('articles.libelle', DB::raw('SUM(article_demande.quantite) as total'))
-            ->groupBy('articles.libelle')
-            ->orderByDesc('total')
-            ->take(5)
-            ->get();
+        $topArticles = $this->topArticles($demandesEntite()->select('id'));
 
-        $demandesParMois = $demandesEntite()
-            ->select(DB::raw('MONTH(date) as mois'), DB::raw('COUNT(*) as total'))
-            ->groupBy('mois')
-            ->pluck('total', 'mois');
+        // Fiabilité : année en cours seulement (les graphiques sont mensuels).
+        $demandesParMois = $this->parMoisAnneeEnCours($demandesEntite());
 
-        $commandesParMois = Commande::where('archiver', 0)->where('livraison', 1)
-            ->select(DB::raw('MONTH(date) as mois'), DB::raw('COUNT(*) as total'))
-            ->groupBy('mois')
-            ->pluck('total', 'mois');
+        $commandesParMois = $this->parMoisAnneeEnCours(Commande::where('archiver', 0)->where('livraison', 1));
 
         return view('dashboard', compact(
             'totalDemandes',
@@ -111,11 +99,7 @@ class DashboardController extends Controller
 
         //$totalCommandes = Commande::where('archiver', 0)->count();
 
-        $stockCritique = Article::whereColumn(
-            'stock_disponible',
-            '<=',
-            'stock_securite'
-        )->count();
+        $stockCritique = $this->articlesCritiques()->count();
 
         // 🔹 dernières demandes
         $dernieresDemandes = Demande::where('archiver', 0)
@@ -132,45 +116,23 @@ class DashboardController extends Controller
             ->get();
 
         // 🔹 articles critiques
-        $articlesCritiques = Article::whereColumn(
-            'stock_disponible',
-            '<=',
-            'stock_securite'
-        )
+        $articlesCritiques = $this->articlesCritiques()
             ->latest()
             ->take(5)
             ->get();
 
         // 🔹 Montant total commande 
-        $totalMontantCommandes = Commande::sum('montant');
+        // Fiabilité : les commandes archivées (supprimées logiquement) sont exclues.
+        $totalMontantCommandes = Commande::where('archiver', 0)->sum('montant');
 
         // 🔹 Top articles demandés
-        $topArticles = DB::table('article_demande')
-            ->join('articles', 'articles.id', '=', 'article_demande.article_id')
-            ->select(
-                'articles.libelle',
-                DB::raw('SUM(article_demande.quantite) as total')
-            )
-            ->groupBy('articles.libelle')
-            ->orderByDesc('total')
-            ->take(5)
-            ->get();
+        $topArticles = $this->topArticles(Demande::where('archiver', 0)->select('id'));
 
         // 🔹 Demandes par mois
-        $demandesParMois = Demande::select(
-            DB::raw('MONTH(date) as mois'),
-            DB::raw('COUNT(*) as total')
-        )
-            ->groupBy('mois')
-            ->pluck('total', 'mois');
+        $demandesParMois = $this->parMoisAnneeEnCours(Demande::where('archiver', 0));
 
         // 🔹 Commandes par mois
-        $commandesParMois = Commande::select(
-            DB::raw('MONTH(date) as mois'),
-            DB::raw('COUNT(*) as total')
-        )
-            ->groupBy('mois')
-            ->pluck('total', 'mois');
+        $commandesParMois = $this->parMoisAnneeEnCours(Commande::where('archiver', 0));
 
         return view('dashboard', compact(
             'totalUsers',
@@ -185,5 +147,49 @@ class DashboardController extends Controller
             'demandesParMois',
             'commandesParMois'
         ));
+    }
+
+    /**
+     * Fiabilité des indicateurs (présentation inchangée).
+     *
+     * Stock critique : articles NON ARCHIVÉS dont le stock disponible est
+     * inférieur ou égal au stock de sécurité (les articles archivés ne sont plus
+     * gérés et faussaient le compteur et la liste).
+     */
+    private function articlesCritiques()
+    {
+        return Article::where('archiver', 0)->whereColumn('stock_disponible', '<=', 'stock_securite');
+    }
+
+    /**
+     * Articles les plus demandés : quantités demandées des lignes non archivées
+     * de demandes non archivées ($demandes : sous-requête d'identifiants),
+     * regroupées par ARTICLE (deux articles de même libellé ne sont plus
+     * additionnés).
+     */
+    private function topArticles($demandes)
+    {
+        return DB::table('article_demande')
+            ->join('articles', 'articles.id', '=', 'article_demande.article_id')
+            ->whereIn('article_demande.demande_id', $demandes)
+            ->where('article_demande.archiver', 0)
+            ->select('articles.libelle', DB::raw('SUM(article_demande.quantite) as total'))
+            ->groupBy('articles.id', 'articles.libelle')
+            ->orderByDesc('total')
+            ->take(5)
+            ->get();
+    }
+
+    /**
+     * Répartition mensuelle de l'année en cours. Auparavant, les mois de toutes
+     * les années étaient additionnés (janvier 2025 + janvier 2026…).
+     */
+    private function parMoisAnneeEnCours($requete)
+    {
+        return $requete->whereYear('date', now()->year)
+            ->select(DB::raw('MONTH(date) as mois'), DB::raw('COUNT(*) as total'))
+            ->groupBy('mois')
+            ->orderBy('mois')
+            ->pluck('total', 'mois');
     }
 }

@@ -21,6 +21,9 @@ class ArticleDemandesExport implements FromCollection, WithHeadings, WithStyles
 
                 return [
 
+                    // D16 : référence métier de la demande.
+                    'numero' => $ligne->demande->numero ?? '',
+
                     'demande' => $ligne->demande->objet ?? '',
 
                     'utilisateur' => $ligne->demande->user->name ?? '',
@@ -37,6 +40,7 @@ class ArticleDemandesExport implements FromCollection, WithHeadings, WithStyles
     public function headings(): array
     {
         return [
+            'Numéro',
             'Demande',
             'Utilisateur',
             'Article',

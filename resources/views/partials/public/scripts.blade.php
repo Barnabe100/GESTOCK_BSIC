@@ -114,7 +114,7 @@
                         '<option value="' +
                         service.id +
                         '">' +
-                        service.libelle +
+                        service.nom +
                         '</option>';
 
                 });

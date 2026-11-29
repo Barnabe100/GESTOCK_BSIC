@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AIdentifiantPublic;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /** Q3 : intérim de validation supérieure confié à un supérieur d'une autre entité. */
 class InterimValidation extends Model
 {
+    use AIdentifiantPublic;
+
     protected $table = 'interims_validation';
 
     protected $fillable = ['entite_type', 'entite_id', 'user_id', 'debut_le', 'fin_le', 'motif', 'designe_par', 'revoque_le', 'revoque_par'];

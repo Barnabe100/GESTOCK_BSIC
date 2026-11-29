@@ -100,7 +100,7 @@ class LivraisonDemandeTest extends TestCase
     {
         return $this->actingAs($this->gestionnaire)
             ->from(self::PAGE)
-            ->post(route('demandes.livrer', $demande->id));
+            ->post(route('demandes.livrer', $demande));
     }
 
     /** Photographie de tout ce qu'une livraison peut écrire. */
@@ -118,7 +118,8 @@ class LivraisonDemandeTest extends TestCase
 
     private function sorties(Demande $demande): array
     {
-        return MouvementStock::where('type', 'SORTIE')->where('motif', 'Livraison demande N° '.$demande->id)->orderBy('id')
+        // Correctif final D2 : sorties retrouvées par leur origine, pas par le texte du motif.
+        return $demande->mouvementsDeStock()->where('type', 'SORTIE')->orderBy('id')
             ->get(['article_id', 'quantite'])
             ->map(fn ($m) => [(int) $m->article_id, (int) $m->quantite])->all();
     }
@@ -165,7 +166,8 @@ class LivraisonDemandeTest extends TestCase
                 'user_id' => $this->gestionnaire->id,
                 'type' => 'SORTIE',
                 'quantite' => $quantite,
-                'motif' => 'Livraison demande N° '.$demande->id,
+                // Correctif final D2 : motif lisible avec le numéro métier.
+                'motif' => 'Livraison demande '.$demande->numero,
                 'date_mouvement' => now()->toDateString(),
                 'prix_unitaire' => null,
             ], [

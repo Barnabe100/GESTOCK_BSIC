@@ -53,7 +53,7 @@ class CommandesHistoriquesTest extends TestCase
             $historique = $this->commandeSoumise(null);
             $validateur = $this->compte($roles);
 
-            $this->actingAs($validateur)->from('/commandes')->post(route('commandes.valider', $historique->id))
+            $this->actingAs($validateur)->from('/commandes')->post(route('commandes.valider', $historique))
                 ->assertSessionHas('success', 'Commande validée');
 
             $historique->refresh();
@@ -67,8 +67,8 @@ class CommandesHistoriquesTest extends TestCase
     {
         $historique = $this->commandeSoumise(null);
 
-        $this->actingAs($this->compte(['Gestionnaire']))->post(route('commandes.valider', $historique->id))->assertForbidden();
-        $this->actingAs($this->compte(['Demandeur']))->post(route('commandes.valider', $historique->id))->assertForbidden();
+        $this->actingAs($this->compte(['Gestionnaire']))->post(route('commandes.valider', $historique))->assertForbidden();
+        $this->actingAs($this->compte(['Demandeur']))->post(route('commandes.valider', $historique))->assertForbidden();
         $this->assertFalse((bool) $historique->fresh()->validation);
     }
 
@@ -80,20 +80,20 @@ class CommandesHistoriquesTest extends TestCase
         ArticleCommande::create(['commande_id' => $c->id, 'article_id' => Article::factory()->create()->id, 'quantite' => 2,
             'prix_unitaire' => 100, 'quantite_livree' => 0, 'quantite_restante' => 2]);
 
-        $this->actingAs($double)->put(route('commandes.soumettre', $c->id))->assertRedirect(route('commandes.index'));
+        $this->actingAs($double)->put(route('commandes.soumettre', $c))->assertRedirect(route('commandes.index'));
         $this->assertSame($double->id, (int) $c->fresh()->soumise_par);
         $this->assertNotNull($c->fresh()->soumise_le);
 
         // Auto-validation refusée, validation par une autre personne acceptée.
-        $this->actingAs($double)->post(route('commandes.valider', $c->id))->assertForbidden();
+        $this->actingAs($double)->post(route('commandes.valider', $c))->assertForbidden();
         $autre = $this->compte(['ValidateurCommande']);
-        $this->actingAs($autre)->from('/commandes')->post(route('commandes.valider', $c->id))->assertSessionHas('success', 'Commande validée');
+        $this->actingAs($autre)->from('/commandes')->post(route('commandes.valider', $c))->assertSessionHas('success', 'Commande validée');
         $this->assertSame($autre->id, (int) $c->fresh()->validee_par);
 
         // Le bouton « Valider » est masqué pour le soumetteur d'une nouvelle commande.
         $c2 = $this->commandeSoumise($double);
         $this->actingAs($double)->get(route('commandes.index'))->assertOk()
-            ->assertDontSee(route('commandes.valider', $c2->id), false);
-        $this->actingAs($autre)->get(route('commandes.index'))->assertSee(route('commandes.valider', $c2->id), false);
+            ->assertDontSee(route('commandes.valider', $c2), false);
+        $this->actingAs($autre)->get(route('commandes.index'))->assertSee(route('commandes.valider', $c2), false);
     }
 }

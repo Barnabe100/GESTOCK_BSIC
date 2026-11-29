@@ -80,20 +80,20 @@ class CircuitDemandesTest extends TestCase
     public function test_personne_ne_valide_ni_ne_rejette_sa_propre_demande(): void
     {
         $sup = $this->demande('attente_sup', $this->superieur);
-        $this->actingAs($this->superieur)->put(route('demandes.valider.superieur', $sup->id))->assertForbidden();
-        $this->actingAs($this->superieur)->put(route('demandes.rejeter.superieur', $sup->id))->assertForbidden();
+        $this->actingAs($this->superieur)->put(route('demandes.valider.superieur', $sup))->assertForbidden();
+        $this->actingAs($this->superieur)->put(route('demandes.rejeter.superieur', $sup))->assertForbidden();
 
         $gest = $this->demande('attente_gest', $this->gestionnaire);
-        $this->actingAs($this->gestionnaire)->put(route('demandes.valider', $gest->id), $this->quantites($gest))->assertForbidden();
-        $this->actingAs($this->gestionnaire)->put(route('demandes.rejeter.gestionnaire', $gest->id))->assertForbidden();
+        $this->actingAs($this->gestionnaire)->put(route('demandes.valider', $gest), $this->quantites($gest))->assertForbidden();
+        $this->actingAs($this->gestionnaire)->put(route('demandes.rejeter.gestionnaire', $gest))->assertForbidden();
 
         $fin = $this->demande('attente_finale', $this->validateur);
-        $this->actingAs($this->validateur)->put(route('demandes.validation.finale', $fin->id))->assertForbidden();
-        $this->actingAs($this->validateur)->put(route('demandes.rejet.finale', $fin->id))->assertForbidden();
+        $this->actingAs($this->validateur)->put(route('demandes.validation.finale', $fin))->assertForbidden();
+        $this->actingAs($this->validateur)->put(route('demandes.rejet.finale', $fin))->assertForbidden();
 
         $superAdmin = $this->compte('SuperAdmin');
         $sa = $this->demande('attente_gest', $superAdmin);
-        $this->actingAs($superAdmin)->put(route('demandes.valider', $sa->id), $this->quantites($sa))->assertForbidden();
+        $this->actingAs($superAdmin)->put(route('demandes.valider', $sa), $this->quantites($sa))->assertForbidden();
 
         $this->assertSame('En attente supérieur', $sup->fresh()->statut);
         $this->assertSame('En attente gestionnaire', $gest->fresh()->statut);
@@ -103,10 +103,10 @@ class CircuitDemandesTest extends TestCase
     public function test_un_demandeur_ne_peut_pas_derouler_lui_meme_le_circuit(): void
     {
         $d = $this->demande('attente_sup');
-        $this->actingAs($this->demandeur)->put(route('demandes.valider.superieur', $d->id))->assertForbidden();
-        $this->actingAs($this->demandeur)->put(route('demandes.valider', $d->id), $this->quantites($d))->assertForbidden();
-        $this->actingAs($this->demandeur)->put(route('demandes.validation.finale', $d->id))->assertForbidden();
-        $this->actingAs($this->demandeur)->post(route('demandes.livrer', $d->id))->assertForbidden();
+        $this->actingAs($this->demandeur)->put(route('demandes.valider.superieur', $d))->assertForbidden();
+        $this->actingAs($this->demandeur)->put(route('demandes.valider', $d), $this->quantites($d))->assertForbidden();
+        $this->actingAs($this->demandeur)->put(route('demandes.validation.finale', $d))->assertForbidden();
+        $this->actingAs($this->demandeur)->post(route('demandes.livrer', $d))->assertForbidden();
         $this->assertSame('En attente supérieur', $d->fresh()->statut);
         $this->assertSame(0, MouvementStock::count());
     }
@@ -117,16 +117,16 @@ class CircuitDemandesTest extends TestCase
     {
         $tiers = $this->compte('Demandeur');
         $livrable = $this->demande('attente_livraison');
-        $this->actingAs($tiers)->post(route('demandes.livrer', $livrable->id))->assertForbidden();
-        $this->actingAs($this->superieur)->post(route('demandes.livrer', $livrable->id))->assertForbidden();
-        $this->actingAs($this->validateur)->post(route('demandes.livrer', $livrable->id))->assertForbidden();
+        $this->actingAs($tiers)->post(route('demandes.livrer', $livrable))->assertForbidden();
+        $this->actingAs($this->superieur)->post(route('demandes.livrer', $livrable))->assertForbidden();
+        $this->actingAs($this->validateur)->post(route('demandes.livrer', $livrable))->assertForbidden();
         $this->assertFalse((bool) $livrable->fresh()->livraison);
 
         $prep = $this->demande('preparation');
-        $this->actingAs($tiers)->put(route('demandes.update', $prep->id), ['objet' => 'modifié'])->assertForbidden();
-        $this->actingAs($tiers)->get(route('demandes.edit', $prep->id))->assertForbidden();
-        $this->actingAs($tiers)->delete(route('demandes.destroy', $prep->id))->assertForbidden();
-        $this->actingAs($this->demandeur)->delete(route('demandes.destroy', $prep->id))->assertForbidden();
+        $this->actingAs($tiers)->put(route('demandes.update', $prep), ['objet' => 'modifié'])->assertForbidden();
+        $this->actingAs($tiers)->get(route('demandes.edit', $prep))->assertForbidden();
+        $this->actingAs($tiers)->delete(route('demandes.destroy', $prep))->assertForbidden();
+        $this->actingAs($this->demandeur)->delete(route('demandes.destroy', $prep))->assertForbidden();
         $this->assertNotSame('modifié', $prep->fresh()->objet);
         $this->assertFalse((bool) $prep->fresh()->archiver);
     }
@@ -134,7 +134,7 @@ class CircuitDemandesTest extends TestCase
     public function test_l_en_tete_n_est_plus_modifiable_apres_validation_du_superieur(): void
     {
         $d = $this->demande('attente_gest');
-        $this->actingAs($this->demandeur)->put(route('demandes.update', $d->id), ['objet' => 'modifié'])->assertForbidden();
+        $this->actingAs($this->demandeur)->put(route('demandes.update', $d), ['objet' => 'modifié'])->assertForbidden();
         $this->assertNotSame('modifié', $d->fresh()->objet);
     }
 
@@ -144,7 +144,7 @@ class CircuitDemandesTest extends TestCase
         $etranger = $this->compte(['Demandeur', 'Superieur'], ['agence_id' => $autreAgence->id, 'superieur' => 1]);
         $d = $this->demande('attente_sup');
 
-        $this->actingAs($etranger)->put(route('demandes.valider.superieur', $d->id))->assertForbidden();
+        $this->actingAs($etranger)->put(route('demandes.valider.superieur', $d))->assertForbidden();
         $this->assertSame('En attente supérieur', $d->fresh()->statut);
     }
 
@@ -155,11 +155,11 @@ class CircuitDemandesTest extends TestCase
         $d = $this->demande('attente_sup');
 
         // Remplacement explicite (supérieur absent) : l'ancien perd la fonction.
-        $this->actingAs($admin)->put(route('users.update', $remplacant->id), ['name' => 'R', 'prenom' => 'P', 'email' => $remplacant->email,
+        $this->actingAs($admin)->put(route('users.update', $remplacant), ['name' => 'R', 'prenom' => 'P', 'email' => $remplacant->email,
             'agence_id' => $this->agence->id, 'superieur' => 1, 'superieur_remplace_id' => $this->superieur->id, 'roles' => ['Demandeur']]);
 
-        $this->actingAs($this->superieur->fresh())->put(route('demandes.valider.superieur', $d->id))->assertForbidden();
-        $this->actingAs($remplacant->fresh())->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $d->id))
+        $this->actingAs($this->superieur->fresh())->put(route('demandes.valider.superieur', $d))->assertForbidden();
+        $this->actingAs($remplacant->fresh())->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $d))
             ->assertSessionHas('success', 'Demande validée.');
         $this->assertSame('En attente gestionnaire', $d->fresh()->statut);
         $this->assertSame($remplacant->id, (int) $d->fresh()->superieur_id);
@@ -169,16 +169,16 @@ class CircuitDemandesTest extends TestCase
     {
         $d = $this->demande('attente_sup');
 
-        $this->actingAs($this->superieur)->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $d->id))
+        $this->actingAs($this->superieur)->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $d))
             ->assertSessionHas('success', 'Demande validée.');
-        $this->actingAs($this->gestionnaire)->from('/demandes-gestionnaire')->put(route('demandes.valider', $d->id), $this->quantites($d))
+        $this->actingAs($this->gestionnaire)->from('/demandes-gestionnaire')->put(route('demandes.valider', $d), $this->quantites($d))
             // S-13 corrigé : première saisie = « enregistrées ».
             ->assertSessionHas('success', 'Quantités accordées enregistrées');
-        $this->actingAs($this->validateur)->from('/demandes-validation-finale')->put(route('demandes.validation.finale', $d->id))
+        $this->actingAs($this->validateur)->from('/demandes-validation-finale')->put(route('demandes.validation.finale', $d))
             ->assertSessionHas('success', 'Validation finale effectuée');
-        $this->actingAs($this->gestionnaire)->from('/demandes-gestionnaire')->post(route('demandes.livrer', $d->id))
+        $this->actingAs($this->gestionnaire)->from('/demandes-gestionnaire')->post(route('demandes.livrer', $d))
             ->assertSessionHas('success', 'Demande livrée');
-        $this->actingAs($this->demandeur)->from('/mes-demandes')->put(route('demandes.confirmer.reception', $d->id), ['commentaire' => 'reçu'])
+        $this->actingAs($this->demandeur)->from('/mes-demandes')->put(route('demandes.confirmer.reception', $d), ['commentaire' => 'reçu'])
             ->assertSessionHas('success', 'Réception confirmée avec succès.');
 
         $this->assertSame('Livrée - Demande clôturée', $d->fresh()->statut);
@@ -189,12 +189,12 @@ class CircuitDemandesTest extends TestCase
     {
         $superAdmin = $this->compte('SuperAdmin');
         $g = $this->demande('attente_gest');
-        $this->actingAs($superAdmin)->from('/demandes')->put(route('demandes.valider', $g->id), $this->quantites($g))
+        $this->actingAs($superAdmin)->from('/demandes')->put(route('demandes.valider', $g), $this->quantites($g))
             ->assertSessionHas('success');
         $l = $this->demande('attente_livraison');
-        $this->actingAs($superAdmin)->from('/demandes')->post(route('demandes.livrer', $l->id))->assertSessionHas('success', 'Demande livrée');
+        $this->actingAs($superAdmin)->from('/demandes')->post(route('demandes.livrer', $l))->assertSessionHas('success', 'Demande livrée');
         $p = $this->demande('preparation');
-        $this->actingAs($superAdmin)->delete(route('demandes.destroy', $p->id))->assertRedirect(route('demandes.index'));
+        $this->actingAs($superAdmin)->delete(route('demandes.destroy', $p))->assertRedirect(route('demandes.index'));
         $this->assertTrue((bool) $p->fresh()->archiver);
     }
 
@@ -203,27 +203,27 @@ class CircuitDemandesTest extends TestCase
     public function test_gardes_d_etat_avec_messages_existants(): void
     {
         $valide = $this->demande('attente_gest');
-        $this->actingAs($this->superieur)->from('/x')->put(route('demandes.valider.superieur', $valide->id))
+        $this->actingAs($this->superieur)->from('/x')->put(route('demandes.valider.superieur', $valide))
             ->assertSessionHas('error', 'Demande déjà validée');
 
         $sansGestionnaire = $this->demande('attente_gest');
         $sansGestionnaire->update(['statut' => 'En attente validation finale']);
-        $this->actingAs($this->validateur)->from('/x')->put(route('demandes.validation.finale', $sansGestionnaire->id))
+        $this->actingAs($this->validateur)->from('/x')->put(route('demandes.validation.finale', $sansGestionnaire))
             ->assertSessionHas('error', 'La demande n’a pas encore été validée complètement.');
         $this->assertFalse((bool) $sansGestionnaire->fresh()->validation_finale);
 
         $nonValidee = $this->demande('attente_sup');
-        $this->actingAs($this->gestionnaire)->from('/x')->put(route('demandes.valider', $nonValidee->id), $this->quantites($nonValidee))
+        $this->actingAs($this->gestionnaire)->from('/x')->put(route('demandes.valider', $nonValidee), $this->quantites($nonValidee))
             ->assertSessionHas('error', 'La demande n’a pas encore été validée complètement.');
 
         $livree = $this->demande('attente_reception');
         $livree->update(['validation_finale' => 0]);
-        $this->actingAs($this->gestionnaire)->from('/x')->put(route('demandes.valider', $livree->id), ['quantite_accordee' => [999 => 9]])
+        $this->actingAs($this->gestionnaire)->from('/x')->put(route('demandes.valider', $livree), ['quantite_accordee' => [999 => 9]])
             ->assertSessionHas('error', 'La demande est déjà validée définitivement');
         $this->assertSame(2, (int) $livree->articles()->first()->quantite_accordee);
 
-        $this->actingAs($this->validateur)->put(route('demandes.rejet.finale', $livree->id), ['motif_rejet' => 'x'])->assertForbidden();
-        $this->actingAs($this->superieur)->put(route('demandes.valider.superieur', $livree->fresh()->id));
+        $this->actingAs($this->validateur)->put(route('demandes.rejet.finale', $livree), ['motif_rejet' => 'x'])->assertForbidden();
+        $this->actingAs($this->superieur)->put(route('demandes.valider.superieur', $livree->fresh()));
         $this->assertSame('En attente réception demandeur', $livree->fresh()->statut, 'Une demande livrée ne peut pas être « rouverte ».');
     }
 
@@ -239,16 +239,16 @@ class CircuitDemandesTest extends TestCase
 
         foreach ($cas as [$etat, $acteur, $route, $donnees]) {
             $d = $this->demande($etat);
-            $this->actingAs($acteur)->from('/x')->put(route($route, $d->id), $donnees)->assertSessionHas('success', 'Demande rejetée.');
+            $this->actingAs($acteur)->from('/x')->put(route($route, $d), $donnees)->assertSessionHas('success', 'Demande rejetée.');
             $d->refresh();
             $this->assertSame('En préparation', $d->statut, $route);
             $this->assertSame([0, 0, 0], [(int) $d->validation_superieur, (int) $d->validation_gestionnaire, (int) $d->validation_finale], $route);
 
             // Le propriétaire peut corriger ses lignes puis resoumettre.
             $ligne = $d->articles()->first();
-            $this->actingAs($this->demandeur)->from('/demandes/'.$d->id)->put(route('article-demandes.update', $ligne->id),
+            $this->actingAs($this->demandeur)->from('/demandes/'.$d->id)->put(route('article-demandes.update', $ligne),
                 ['article_id' => $ligne->article_id, 'quantite' => 3])->assertSessionHas('success');
-            $this->actingAs($this->demandeur)->put(route('demandes.soumettre', $d->id))->assertRedirect(route('mes.demandes'));
+            $this->actingAs($this->demandeur)->put(route('demandes.soumettre', $d))->assertRedirect(route('mes.demandes'));
             $this->assertSame('En attente supérieur', $d->fresh()->statut, $route);
         }
     }
@@ -264,13 +264,13 @@ class CircuitDemandesTest extends TestCase
         $gestionnaireAilleurs = $this->compte(['Demandeur', 'Gestionnaire'], ['agence_id' => Agence::factory()->create()->id]);
 
         $a = $this->demande('attente_reception');
-        $this->actingAs($gestionnaireAilleurs)->put(route('demandes.confirmer.reception', $a->id), ['commentaire' => 'x'])->assertForbidden();
-        $this->actingAs($collegueAgence)->from('/x')->put(route('demandes.confirmer.reception', $a->id), ['commentaire' => 'reçu'])
+        $this->actingAs($gestionnaireAilleurs)->put(route('demandes.confirmer.reception', $a), ['commentaire' => 'x'])->assertForbidden();
+        $this->actingAs($collegueAgence)->from('/x')->put(route('demandes.confirmer.reception', $a), ['commentaire' => 'reçu'])
             ->assertSessionHas('success');
         $this->assertSame('Livrée - Demande clôturée', $a->fresh()->statut);
 
         $b = $this->demande('attente_reception', $demandeurSiege);
-        $this->actingAs($collegueDepartement)->from('/x')->put(route('demandes.confirmer.reception', $b->id), ['commentaire' => 'reçu'])
+        $this->actingAs($collegueDepartement)->from('/x')->put(route('demandes.confirmer.reception', $b), ['commentaire' => 'reçu'])
             ->assertSessionHas('success');
         $this->assertSame($collegueDepartement->id, (int) $b->fresh()->reception_par);
     }
@@ -296,7 +296,7 @@ class CircuitDemandesTest extends TestCase
         $etranger->assignRole('Demandeur');
         $d = $this->demande('attente_sup');
 
-        $this->actingAs($etranger)->get(route('demandes.show', $d->id))->assertForbidden();
-        $this->actingAs($this->demandeur)->get(route('demandes.show', $d->id))->assertOk();
+        $this->actingAs($etranger)->get(route('demandes.show', $d))->assertForbidden();
+        $this->actingAs($this->demandeur)->get(route('demandes.show', $d))->assertOk();
     }
 }

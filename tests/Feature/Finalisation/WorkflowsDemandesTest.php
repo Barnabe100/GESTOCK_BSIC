@@ -48,7 +48,7 @@ class WorkflowsDemandesTest extends TestCase
     private function valider(Demande $d, $quantites)
     {
         return $this->actingAs($this->gestionnaire)->from('/demandes-gestionnaire')
-            ->put(route('demandes.valider', $d->id), $quantites === null ? [] : ['quantite_accordee' => $quantites]);
+            ->put(route('demandes.valider', $d), $quantites === null ? [] : ['quantite_accordee' => $quantites]);
     }
 
     // ---------------- C1 ----------------
@@ -111,14 +111,22 @@ class WorkflowsDemandesTest extends TestCase
         $this->assertSame(0, (int) $l1->fresh()->quantite_accordee);
         $this->assertSame('En attente validation finale', $d->fresh()->statut);
 
-        // Seconde saisie : message « modifiées » (S-13).
+        // Seconde saisie : message « modifiées » (S-13). Évolution du module
+        // Demandes, D8 : modifier une quantité déjà accordée exige un motif.
         $this->valider($d, [$l1->article_id => 0, $l2->article_id => 3])
+            ->assertSessionHas('error', 'Le motif de la modification des quantités accordées est obligatoire.');
+        $this->assertSame(4, (int) $l2->fresh()->quantite_accordee);
+        $this->actingAs($this->gestionnaire)->from('/demandes-gestionnaire')
+            ->put(route('demandes.valider', $d), [
+                'quantite_accordee' => [$l1->article_id => 0, $l2->article_id => 3],
+                'motif_modification' => 'Réduction après arbitrage',
+            ])
             ->assertSessionHas('success', 'Quantités accordées modifiées');
 
         // Livraison L1-4b : aucune sortie pour la ligne à 0.
         $d->forceFill(['statut' => 'En attente livraison', 'validation_finale' => 1])->save();
-        $this->actingAs($this->gestionnaire)->from('/demandes-gestionnaire')->post(route('demandes.livrer', $d->id));
-        $sorties = MouvementStock::where('type', 'SORTIE')->where('motif', 'Livraison demande N° '.$d->id)->get();
+        $this->actingAs($this->gestionnaire)->from('/demandes-gestionnaire')->post(route('demandes.livrer', $d));
+        $sorties = $d->fresh()->mouvementsDeStock()->where('type', 'SORTIE')->get();
         $this->assertCount(1, $sorties);
         $this->assertSame([(int) $l2->article_id, 3], [(int) $sorties[0]->article_id, (int) $sorties[0]->quantite]);
     }
@@ -131,22 +139,22 @@ class WorkflowsDemandesTest extends TestCase
             'validation_superieur' => 1, 'validation_gestionnaire' => 1]);
 
         // Personne d'autre, même gestionnaire : refus.
-        $this->actingAs($this->gestionnaire)->put(route('demandes.valider.demandeur', $d->id))->assertForbidden();
+        $this->actingAs($this->gestionnaire)->put(route('demandes.valider.demandeur', $d))->assertForbidden();
 
-        $this->actingAs($this->demandeur)->from('/mes-demandes')->put(route('demandes.valider.demandeur', $d->id))
+        $this->actingAs($this->demandeur)->from('/mes-demandes')->put(route('demandes.valider.demandeur', $d))
             ->assertRedirect('/mes-demandes')
             ->assertSessionHas('success', 'Quantités accordées acceptées.');
         $this->assertSame('En attente validation finale', $d->fresh()->statut);
 
         // Rejeu : refus (plus dans l'état attendu), jamais d'erreur 500.
-        $this->actingAs($this->demandeur)->put(route('demandes.valider.demandeur', $d->id))->assertForbidden();
+        $this->actingAs($this->demandeur)->put(route('demandes.valider.demandeur', $d))->assertForbidden();
     }
 
     public function test_valider_demandeur_hors_etat_refuse_sans_erreur_500(): void
     {
         foreach (['En préparation', 'En attente supérieur', 'En attente gestionnaire', 'En attente livraison'] as $statut) {
             $d = Demande::factory()->create(['user_id' => $this->demandeur->id, 'statut' => $statut]);
-            $this->actingAs($this->demandeur)->put(route('demandes.valider.demandeur', $d->id))->assertForbidden();
+            $this->actingAs($this->demandeur)->put(route('demandes.valider.demandeur', $d))->assertForbidden();
             $this->assertSame($statut, $d->fresh()->statut);
         }
     }

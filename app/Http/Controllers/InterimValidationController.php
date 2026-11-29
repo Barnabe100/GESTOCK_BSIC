@@ -16,6 +16,8 @@ use Illuminate\Validation\Rule;
  */
 class InterimValidationController extends Controller
 {
+    use Concerns\ResoutIdentifiantsPublics;
+
     public function index()
     {
         return view('users.interims', [
@@ -58,7 +60,9 @@ class InterimValidationController extends Controller
 
     public function revoquer($id)
     {
-        app(GestionInterims::class)->revoquer(InterimValidation::findOrFail($id), auth()->user());
+        // Lot 3 (D13) : identifiant public ULID ; un ancien identifiant numérique
+        // n'est pas accepté sur une action (404).
+        app(GestionInterims::class)->revoquer($this->trouverParIdentifiantPublic(InterimValidation::class, $id), auth()->user());
 
         return redirect()->route('interims.index')->with('success', 'Intérim révoqué.');
     }

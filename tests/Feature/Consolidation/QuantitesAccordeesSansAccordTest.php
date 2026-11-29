@@ -48,9 +48,9 @@ class QuantitesAccordeesSansAccordTest extends TestCase
             $statuts[] = $d->fresh()->statut;
         };
 
-        $this->actingAs($superieur)->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $d->id))->assertSessionHas('success');
+        $this->actingAs($superieur)->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $d))->assertSessionHas('success');
         $suivre();
-        $this->actingAs($gestionnaire)->from('/demandes-gestionnaire')->put(route('demandes.valider', $d->id),
+        $this->actingAs($gestionnaire)->from('/demandes-gestionnaire')->put(route('demandes.valider', $d),
             ['quantite_accordee' => [$riz->id => 7, $huile->id => 3, $sucre->id => 8]])
             ->assertSessionHas('success', 'Quantités accordées enregistrées');
         $suivre();
@@ -58,9 +58,9 @@ class QuantitesAccordeesSansAccordTest extends TestCase
         // Aucune étape d'accord : la demande passe directement en validation finale.
         $this->assertSame('En attente validation finale', $d->fresh()->statut);
 
-        $this->actingAs($validateur)->from('/demandes-validation-finale')->put(route('demandes.validation.finale', $d->id))->assertSessionHas('success');
+        $this->actingAs($validateur)->from('/demandes-validation-finale')->put(route('demandes.validation.finale', $d))->assertSessionHas('success');
         $suivre();
-        $this->actingAs($gestionnaire)->from('/demandes-gestionnaire')->post(route('demandes.livrer', $d->id));
+        $this->actingAs($gestionnaire)->from('/demandes-gestionnaire')->post(route('demandes.livrer', $d));
         $suivre();
 
         $this->assertNotContains('En attente accord demandeur', $statuts);
@@ -78,6 +78,6 @@ class QuantitesAccordeesSansAccordTest extends TestCase
         $this->assertSame(43, (int) $riz->fresh()->stock_disponible);
 
         // Le demandeur n'a aucune action d'accord à mener sur cette demande.
-        $this->actingAs($demandeur)->put(route('demandes.valider.demandeur', $d->id))->assertForbidden();
+        $this->actingAs($demandeur)->put(route('demandes.valider.demandeur', $d))->assertForbidden();
     }
 }

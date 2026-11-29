@@ -38,6 +38,12 @@
                     </div>
                 @endif
 
+                @if (session('warning'))
+                    <div class="alert alert-warning m-3">
+                        {{ session('warning') }}
+                    </div>
+                @endif
+
                 @yield('content')
             </div>
 

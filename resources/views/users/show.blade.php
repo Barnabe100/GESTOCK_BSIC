@@ -116,7 +116,7 @@
         @if (auth()->id() == $user->id)
             <div class="mt-3">
 
-                <a href="{{ route('users.edit', $user->id) }}" class="btn btn-warning">
+                <a href="{{ route('users.edit', $user) }}" class="btn btn-warning">
 
                     <i class="fas fa-key"></i>
 

@@ -19,7 +19,10 @@ use Tests\TestCase;
  * - uniquement tant que le supérieur n'a pas validé (validation_superieur = 0, D-1) ;
  * - quantité entière strictement positive, refus sans message (P-1, D-5) ;
  * - aucune opération sur les lignes ne crée de mouvement ni ne modifie le stock ;
- * - les contrôles et messages existants sont inchangés (D-6).
+ * - les contrôles et messages existants sont inchangés (D-6), sauf décisions D1 et D2
+ *   de l'évolution du module Demandes : le stock ne bloque plus le demandeur
+ *   (avertissement informatif) et les messages « … et stock mis à jour », inexacts,
+ *   sont corrigés.
  */
 class LignesDemandeTest extends TestCase
 {
@@ -130,7 +133,7 @@ class LignesDemandeTest extends TestCase
                 'quantite' => 3,
             ]);
 
-        $this->verifierResultatMatrice($reponse, $acteur, $demande, 'Article ajouté et stock mis à jour');
+        $this->verifierResultatMatrice($reponse, $acteur, $demande, 'Article ajouté à la demande.');
         $attendu = ($acteur === 'proprietaire' && ! $demande->validation_superieur) ? 1 : 0;
         $this->assertSame($attendu, ArticleDemande::where('demande_id', $demande->id)->count());
         $this->assertStockIntact();
@@ -144,7 +147,7 @@ class LignesDemandeTest extends TestCase
 
         $reponse = $this->actingAs($this->acteurs[$acteur])
             ->from($this->pageDemande($demande))
-            ->put(route('article-demandes.update', $ligne->id), [
+            ->put(route('article-demandes.update', $ligne), [
                 'article_id' => $this->autreArticle->id,
                 'quantite' => 7,
             ]);
@@ -167,9 +170,9 @@ class LignesDemandeTest extends TestCase
 
         $reponse = $this->actingAs($this->acteurs[$acteur])
             ->from($this->pageDemande($demande))
-            ->delete(route('article_demande.destroy', $ligne->id));
+            ->delete(route('article_demande.destroy', $ligne));
 
-        $this->verifierResultatMatrice($reponse, $acteur, $demande, 'Article supprimé et stock mis à jour');
+        $this->verifierResultatMatrice($reponse, $acteur, $demande, 'Article retiré de la demande.');
         $attendu = ($acteur === 'proprietaire' && ! $demande->validation_superieur) ? 0 : 1;
         $this->assertSame($attendu, ArticleDemande::whereKey($ligne->id)->count());
         $this->assertStockIntact();
@@ -240,7 +243,7 @@ class LignesDemandeTest extends TestCase
 
         $reponse = $this->actingAs($this->acteurs['proprietaire'])
             ->from($this->pageDemande($demande))
-            ->put(route('article-demandes.update', $ligne->id), $donnees);
+            ->put(route('article-demandes.update', $ligne), $donnees);
 
         $reponse->assertRedirect($this->pageDemande($demande));
         $reponse->assertSessionHasErrors('quantite');
@@ -317,8 +320,8 @@ class LignesDemandeTest extends TestCase
         $ligne = $this->ligne($demande);
 
         $this->post(route('article_demande.store'), ['demande_id' => $demande->id])->assertRedirect('/login');
-        $this->put(route('article-demandes.update', $ligne->id), [])->assertRedirect('/login');
-        $this->delete(route('article_demande.destroy', $ligne->id))->assertRedirect('/login');
+        $this->put(route('article-demandes.update', $ligne), [])->assertRedirect('/login');
+        $this->delete(route('article_demande.destroy', $ligne))->assertRedirect('/login');
         $this->assertSame(1, ArticleDemande::count());
     }
 
@@ -333,8 +336,8 @@ class LignesDemandeTest extends TestCase
 
         $this->actingAs($this->acteurs['proprietaire'])
             ->from($this->pageDemande($demande))
-            ->delete(route('article_demande.destroy', $ligne->id))
-            ->assertSessionHas('success', 'Article supprimé et stock mis à jour');
+            ->delete(route('article_demande.destroy', $ligne))
+            ->assertSessionHas('success', 'Article retiré de la demande.');
 
         $this->assertSame(0, ArticleDemande::count());
         $this->assertStockIntact();
@@ -354,7 +357,7 @@ class LignesDemandeTest extends TestCase
             $ligne = ArticleDemande::where('demande_id', $demande->id)->sole();
 
             $this->actingAs($proprietaire)->from($this->pageDemande($demande))
-                ->delete(route('article_demande.destroy', $ligne->id))->assertSessionHas('success');
+                ->delete(route('article_demande.destroy', $ligne))->assertSessionHas('success');
         }
 
         $this->assertSame(0, ArticleDemande::count());
@@ -375,7 +378,7 @@ class LignesDemandeTest extends TestCase
                 'demande_id' => $demande->id, 'article_id' => $this->article->id, 'quantite' => 3,
             ])
             ->assertRedirect($this->pageDemande($demande))
-            ->assertSessionHas('success', 'Article ajouté et stock mis à jour');
+            ->assertSessionHas('success', 'Article ajouté à la demande.');
 
         $ligne = ArticleDemande::sole();
         $this->assertSame(
@@ -403,24 +406,27 @@ class LignesDemandeTest extends TestCase
         $this->assertStockIntact();
     }
 
-    public function test_ajout_controle_de_stock_existant_inchange(): void
+    public function test_ajout_stock_insuffisant_accepte_avec_avertissement(): void
     {
         $demande = $this->demande();
         $proprietaire = $this->acteurs['proprietaire'];
 
+        // D1 : au-delà du stock, la ligne est créée ; avertissement non bloquant.
         $this->actingAs($proprietaire)->from($this->pageDemande($demande))
             ->post(route('article_demande.store'), [
                 'demande_id' => $demande->id, 'article_id' => $this->article->id, 'quantite' => self::STOCK + 1,
             ])
-            ->assertSessionHas('error', 'Stock insuffisant');
-        $this->assertSame(0, ArticleDemande::count());
+            ->assertSessionHas('success', 'Article ajouté à la demande.')
+            ->assertSessionHas('warning', \App\Http\Controllers\ArticleDemandeController::AVERTISSEMENT_STOCK);
+        $this->assertSame(self::STOCK + 1, (int) ArticleDemande::sole()->quantite);
 
-        // Limite incluse : quantité égale au stock acceptée.
+        // Limite incluse : quantité égale au stock, sans avertissement.
         $this->actingAs($proprietaire)->from($this->pageDemande($demande))
             ->post(route('article_demande.store'), [
-                'demande_id' => $demande->id, 'article_id' => $this->article->id, 'quantite' => self::STOCK,
+                'demande_id' => $demande->id, 'article_id' => $this->autreArticle->id, 'quantite' => self::STOCK,
             ])
-            ->assertSessionHas('success', 'Article ajouté et stock mis à jour');
+            ->assertSessionHas('success', 'Article ajouté à la demande.')
+            ->assertSessionMissing('warning');
         $this->assertStockIntact();
     }
 
@@ -436,7 +442,7 @@ class LignesDemandeTest extends TestCase
             ->post(route('article_demande.store'), [
                 'demande_id' => $demande->id, 'article_id' => $this->article->id, 'quantite' => self::STOCK,
             ])
-            ->assertSessionHas('success', 'Article ajouté et stock mis à jour');
+            ->assertSessionHas('success', 'Article ajouté à la demande.');
 
         $this->assertSame(3, ArticleDemande::where('article_id', $this->article->id)->count());
         $this->assertStockIntact();
@@ -451,7 +457,7 @@ class LignesDemandeTest extends TestCase
         ]);
 
         $this->actingAs($this->acteurs['proprietaire'])->from($this->pageDemande($demande))
-            ->put(route('article-demandes.update', $ligne->id), [
+            ->put(route('article-demandes.update', $ligne), [
                 'article_id' => $this->autreArticle->id, 'quantite' => 2,
             ])
             ->assertSessionHas('error', 'Cet article existe déjà dans la demande.');
@@ -460,18 +466,19 @@ class LignesDemandeTest extends TestCase
         $this->assertStockIntact();
     }
 
-    public function test_modification_controle_de_stock_existant_inchange(): void
+    public function test_modification_stock_insuffisant_acceptee_avec_avertissement(): void
     {
         $demande = $this->demande();
         $ligne = $this->ligne($demande, 4);
 
         $this->actingAs($this->acteurs['proprietaire'])->from($this->pageDemande($demande))
-            ->put(route('article-demandes.update', $ligne->id), [
+            ->put(route('article-demandes.update', $ligne), [
                 'article_id' => $this->article->id, 'quantite' => self::STOCK + 1,
             ])
-            ->assertSessionHas('error', 'Stock insuffisant pour cet article.');
+            ->assertSessionHas('success', 'Article modifié avec succès.')
+            ->assertSessionHas('warning', \App\Http\Controllers\ArticleDemandeController::AVERTISSEMENT_STOCK);
 
-        $this->assertSame(4, (int) $ligne->fresh()->quantite);
+        $this->assertSame(self::STOCK + 1, (int) $ligne->fresh()->quantite);
         $this->assertStockIntact();
     }
 
@@ -481,7 +488,7 @@ class LignesDemandeTest extends TestCase
         $ligne = $this->ligne($demande, 4);
 
         $this->actingAs($this->acteurs['proprietaire'])->from($this->pageDemande($demande))
-            ->put(route('article-demandes.update', $ligne->id), ['article_id' => 999999, 'quantite' => 2])
+            ->put(route('article-demandes.update', $ligne), ['article_id' => 999999, 'quantite' => 2])
             ->assertRedirect($this->pageDemande($demande))
             ->assertSessionHasErrors('article_id')
             ->assertSessionMissing('error');

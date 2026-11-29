@@ -48,7 +48,7 @@ class A1CommandesTest extends TestCase
 
     private function receptionner(User $par, Commande $c)
     {
-        return $this->actingAs($par)->from('/commandes')->put(route('commandes.livrer', $c->id), ['date_livraison' => '2026-11-10',
+        return $this->actingAs($par)->from('/commandes')->put(route('commandes.livrer', $c), ['date_livraison' => '2026-11-10',
             'quantites' => [$c->articles()->first()->id => 1], 'jeton_reception' => (string) Str::uuid()]);
     }
 
@@ -70,7 +70,7 @@ class A1CommandesTest extends TestCase
     public function test_bouton_de_reception_affiche_au_gestionnaire_seulement(): void
     {
         $c = $this->commande(['validation' => 1]);
-        $modale = 'data-bs-target="#livrer'.$c->id.'"';
+        $modale = 'data-bs-target="#livrer'.$c->ulid.'"';
 
         $this->actingAs($this->compte(['Gestionnaire']))->get(route('commandes.index'))->assertOk()->assertSee($modale, false);
         foreach ([['ValidateurCommande'], ['SuperAdmin'], ['Consultant']] as $roles) {
@@ -80,7 +80,7 @@ class A1CommandesTest extends TestCase
         // Aucun bouton quand la commande n'est pas validée.
         $nonValidee = $this->commande([]);
         $this->actingAs($this->compte(['Gestionnaire']))->get(route('commandes.index'))
-            ->assertDontSee('data-bs-target="#livrer'.$nonValidee->id.'"', false);
+            ->assertDontSee('data-bs-target="#livrer'.$nonValidee->ulid.'"', false);
     }
 
     public function test_validation_des_commandes_toujours_fonctionnelle(): void
@@ -88,9 +88,9 @@ class A1CommandesTest extends TestCase
         $gest = $this->compte(['Gestionnaire']);
         $c = $this->commande(['soumise_par' => $gest->id]);
 
-        $this->actingAs($this->compte(['ValidateurCommande']))->from('/commandes')->post(route('commandes.valider', $c->id))
+        $this->actingAs($this->compte(['ValidateurCommande']))->from('/commandes')->post(route('commandes.valider', $c))
             ->assertSessionHas('success', 'Commande validée');
-        $this->actingAs($this->compte(['SuperAdmin']))->from('/commandes')->post(route('commandes.valider', $this->commande(['soumise_par' => $gest->id])->id))
+        $this->actingAs($this->compte(['SuperAdmin']))->from('/commandes')->post(route('commandes.valider', $this->commande(['soumise_par' => $gest->id])))
             ->assertSessionHas('success', 'Commande validée');
     }
 
@@ -106,9 +106,9 @@ class A1CommandesTest extends TestCase
         $liste = $this->actingAs($consultant)->get(route('commandes.index'))->assertOk()->viewData('commandes')->pluck('id')->all();
         $this->assertSame([$receptionnee->id], $liste);
 
-        $this->actingAs($consultant)->get(route('commandes.show', $receptionnee->id))->assertOk();
-        $this->actingAs($consultant)->get(route('commandes.show', $partielle->id))->assertForbidden();
-        $this->actingAs($consultant)->get(route('commandes.show', $nonRecue->id))->assertForbidden();
+        $this->actingAs($consultant)->get(route('commandes.show', $receptionnee))->assertOk();
+        $this->actingAs($consultant)->get(route('commandes.show', $partielle))->assertForbidden();
+        $this->actingAs($consultant)->get(route('commandes.show', $nonRecue))->assertForbidden();
 
         // Les rôles du module gardent l'accès complet.
         foreach ([['Gestionnaire'], ['ValidateurCommande'], ['SuperAdmin']] as $roles) {
@@ -126,11 +126,11 @@ class A1CommandesTest extends TestCase
 
         $this->actingAs($consultant)->get(route('commandes.create'))->assertForbidden();
         $this->actingAs($consultant)->post(route('commandes.store'), ['numero_bon_commande' => 'X'])->assertForbidden();
-        $this->actingAs($consultant)->get(route('commandes.edit', $enPreparation->id))->assertForbidden();
-        $this->actingAs($consultant)->put(route('commandes.update', $enPreparation->id), ['libelle' => 'X'])->assertForbidden();
-        $this->actingAs($consultant)->delete(route('commandes.destroy', $enPreparation->id))->assertForbidden();
-        $this->actingAs($consultant)->put(route('commandes.soumettre', $enPreparation->id))->assertForbidden();
-        $this->actingAs($consultant)->post(route('commandes.valider', $aValider->id))->assertForbidden();
+        $this->actingAs($consultant)->get(route('commandes.edit', $enPreparation))->assertForbidden();
+        $this->actingAs($consultant)->put(route('commandes.update', $enPreparation), ['libelle' => 'X'])->assertForbidden();
+        $this->actingAs($consultant)->delete(route('commandes.destroy', $enPreparation))->assertForbidden();
+        $this->actingAs($consultant)->put(route('commandes.soumettre', $enPreparation))->assertForbidden();
+        $this->actingAs($consultant)->post(route('commandes.valider', $aValider))->assertForbidden();
         $this->receptionner($consultant, $receptionnee)->assertForbidden();
         $this->actingAs($consultant)->post(route('article_commande.store'), ['commande_id' => $enPreparation->id])->assertForbidden();
         // Arbitrage A : l'export est permis, filtré côté serveur (ExportCommandesConsultantTest).
@@ -140,9 +140,9 @@ class A1CommandesTest extends TestCase
 
         // L'interface ne propose aucune action au Consultant.
         $this->actingAs($consultant)->get(route('commandes.index'))->assertOk()
-            ->assertSee(route('commandes.show', $receptionnee->id), false)
+            ->assertSee(route('commandes.show', $receptionnee), false)
             ->assertDontSee(route('commandes.create'), false)
-            ->assertDontSee(route('commandes.edit', $receptionnee->id), false);
+            ->assertDontSee(route('commandes.edit', $receptionnee), false);
     }
 
     public function test_menu_commandes_affiche_au_consultant(): void

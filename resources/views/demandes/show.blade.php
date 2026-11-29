@@ -10,7 +10,8 @@
         <div class="card shadow-sm">
 
             <div class="card-header bg-primary text-white d-flex justify-content-between">
-                <h5>Détail demande</h5>
+                {{-- D16 : référence métier lisible, jamais l'identifiant interne. --}}
+                <h5>Détail demande {{ $demande->numero }}</h5>
 
                 @if ($demande->user_id == auth()->id())
                     <a href="{{ route('mes.demandes') }}" class="btn btn-light btn-sm">
@@ -80,34 +81,28 @@
 
         </div>
 
+        {{-- D7 : motif de rejet ACTIF, déduit du journal des décisions (dernier
+             événement = rejet, demande en préparation). Il disparaît dès la
+             nouvelle soumission ; les anciens motifs restent dans l'historique. --}}
         @php
-
-            $acteur = null;
-            $motif = null;
-
-            if (!empty($demande->commentaire_validation_finale)) {
-                $acteur = 'Demandeur';
-                $motif = $demande->commentaire_validation_finale;
-            } elseif (!empty($demande->commentaire_gestionnaire)) {
-                $acteur = 'Gestionnaire';
-                $motif = $demande->commentaire_gestionnaire;
-            } elseif (!empty($demande->commentaire_superieur)) {
-                $acteur = 'Supérieur hiérarchique';
-                $motif = $demande->commentaire_superieur;
-            }
-
+            $rejetActif = $demande->motifRejetActif();
         @endphp
 
-        @if ($motif)
+        @if ($rejetActif)
             <div class="alert alert-danger mt-3">
 
                 <strong>
-                    Motif du rejet : ({{ $acteur }})
+                    Motif du rejet : ({{ $rejetActif->libelleEtape() }})
                 </strong>
 
                 <hr>
 
-                {{ $motif }}
+                {{ $rejetActif->motif }}
+
+                <div class="small mt-2">
+                    Rejet du {{ $rejetActif->created_at->format('d/m/Y à H:i') }}
+                    par {{ $rejetActif->auteur ?? '—' }}
+                </div>
 
             </div>
         @endif
@@ -284,19 +279,6 @@
             </div>
         @endif
 
-        @if ($demande->commentaire_validation_finale && !$demande->validation_finale)
-            <div class="alert alert-danger">
-
-                <strong>
-
-                    Motif du rejet final :
-
-                </strong>
-
-                {{ $demande->commentaire_validation_finale }}
-
-            </div>
-        @endif
 
         <!-- 🔥 AJOUT ARTICLE -->
         @if ($demande->user_id == auth()->id())
@@ -314,7 +296,7 @@
                         <form method="POST" action="{{ route('article_demande.store') }}">
                             @csrf
 
-                            <input type="hidden" name="demande_id" value="{{ $demande->id }}">
+                            <input type="hidden" name="demande_id" value="{{ $demande->ulid }}">
 
                             <div class="row">
 
@@ -437,7 +419,7 @@
                                 <td>
 
                                     @if (!$demande->validation_superieur && $demande->user_id == auth()->id())
-                                        <form action="{{ route('article_demande.destroy', $ligne->id) }}" method="POST"
+                                        <form action="{{ route('article_demande.destroy', $ligne) }}" method="POST"
                                             style="display:inline-block">
 
                                             @csrf
@@ -452,7 +434,7 @@
                                         </form>
 
                                         <button class="btn btn-warning btn-sm" data-bs-toggle="modal"
-                                            data-bs-target="#editArticleDemande{{ $ligne->id }}" title="Modifier">
+                                            data-bs-target="#editArticleDemande{{ $ligne->ulid }}" title="Modifier">
 
                                             <i class="fas fa-edit"></i>
 
@@ -466,7 +448,7 @@
                                     @role(['Gestionnaire'])
                                         @if ($demande->validation_gestionnaire && !$demande->validation_finale)
                                             <button class="btn btn-warning btn-sm" data-bs-toggle="modal"
-                                                data-bs-target="#validationModal{{ $demande->id }}"
+                                                data-bs-target="#validationModal{{ $demande->ulid }}"
                                                 title="Modifier quantité accordeé">
 
                                                 <i class="fas fa-edit"></i>
@@ -476,7 +458,7 @@
                                     @endrole
 
                                     {{-- Modal modification article demandé --}}
-                                    <div class="modal fade" id="editArticleDemande{{ $ligne->id }}" tabindex="-1">
+                                    <div class="modal fade" id="editArticleDemande{{ $ligne->ulid }}" tabindex="-1">
 
                                         <div class="modal-dialog">
 
@@ -488,7 +470,7 @@
 
                                                 </div>
 
-                                                <form action="{{ route('article-demandes.update', $ligne->id) }}"
+                                                <form action="{{ route('article-demandes.update', $ligne) }}"
                                                     method="POST">
 
                                                     @csrf
@@ -503,7 +485,14 @@
                                                             <select name="article_id" class="form-control article-select2"
                                                                 required>
 
-                                                                @foreach ($articles as $article)
+                                                                {{-- D2 : l'article actuel de la ligne reste toujours proposé et
+                                                                     présélectionné, même s'il ne figure plus au catalogue. --}}
+                                                                @php
+                                                                    $optionsLigne = $articles->contains('id', $ligne->article_id)
+                                                                        ? $articles
+                                                                        : $articles->concat([$ligne->article]);
+                                                                @endphp
+                                                                @foreach ($optionsLigne as $article)
                                                                     <option value="{{ $article->id }}"
                                                                         {{ $ligne->article_id == $article->id ? 'selected' : '' }}>
                                                                         {{ $article->libelle }}
@@ -543,7 +532,11 @@
 
                                     </div>
                                     {{-- Debut modification quantité accordée --}}
-                                    <div class="modal fade" id="validationModal{{ $demande->id }}" tabindex="-1">
+                                    {{-- D3 : fenêtre (avec le stock disponible) rendue seulement pour le
+                                         gestionnaire qui peut l'ouvrir, une seule fois ; jamais transmise
+                                         au demandeur. --}}
+                                    @if ($loop->first && auth()->user()->hasRole('Gestionnaire') && $demande->validation_gestionnaire && !$demande->validation_finale)
+                                    <div class="modal fade" id="validationModal{{ $demande->ulid }}" tabindex="-1">
 
                                         <div class="modal-dialog modal-lg">
 
@@ -563,7 +556,7 @@
 
                                                 </div>
 
-                                                <form action="{{ route('demandes.valider', $demande->id) }}"
+                                                <form action="{{ route('demandes.valider', $demande) }}"
                                                     method="POST">
 
                                                     @csrf
@@ -633,7 +626,7 @@
                                                                             <input type="number"
                                                                                 name="quantite_accordee[{{ $item->article->id }}]"
                                                                                 class="form-control" min="0"
-                                                                                max="{{ min($item->quantite, $item->article->stock_disponible) }}"
+                                                                                max="{{ min($item->quantite, max($item->article->stock_disponible, $item->quantite_accordee ?? 0)) }}"
                                                                                 value="{{ $item->quantite_accordee ?? min($item->quantite, $item->article->stock_disponible) }}">
 
                                                                         </td>
@@ -644,6 +637,11 @@
                                                             </tbody>
 
                                                         </table>
+                                                        <div class="mb-3">
+                                                            <label>Motif de la modification des quantités déjà accordées</label>
+                                                            <textarea name="motif_modification" class="form-control" rows="3" maxlength="1000"
+                                                                placeholder="Obligatoire si une quantité déjà accordée est modifiée"></textarea>
+                                                        </div>
 
                                                     </div>
 
@@ -671,6 +669,7 @@
                                         </div>
 
                                     </div>
+                                    @endif
                                     {{-- Fin modification quantité accordée --}}
 
                                 </td>
@@ -695,7 +694,7 @@
                 @if ($demande->user_id == auth()->id() && $demande->statut == 'En préparation' && $demande->articles->isNotEmpty())
                     <div class="mt-3">
 
-                        <form action="{{ route('demandes.soumettre', $demande->id) }}" method="POST" class="d-inline">
+                        <form action="{{ route('demandes.soumettre', $demande) }}" method="POST" class="d-inline">
 
                             @csrf
                             @method('PUT')
@@ -718,6 +717,97 @@
             </div>
 
 
+
+        </div>
+
+        {{-- D6 et D9 : historique des décisions, visible par toute personne
+             autorisée à consulter cette demande (contrôle serveur de la fiche). --}}
+        <div class="card mt-4 shadow-sm">
+
+            <div class="card-header bg-secondary text-white">
+                Historique des décisions
+            </div>
+
+            <div class="card-body">
+
+                @if ($demande->historique->isEmpty())
+                    <p class="text-muted mb-0">Aucune décision enregistrée dans le journal pour cette demande.</p>
+                @else
+                    <table class="table table-bordered table-striped">
+
+                        <thead style="background-color: #c3c3ee;">
+                            <tr>
+                                <th>Date</th>
+                                <th>Étape</th>
+                                <th>Décision</th>
+                                <th>Auteur</th>
+                                <th>Statut</th>
+                                <th>Motif / détails</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach ($demande->historique as $evenement)
+                                <tr>
+                                    <td>{{ $evenement->created_at->format('d/m/Y H:i') }}</td>
+                                    <td>{{ $evenement->libelleEtape() }}</td>
+                                    <td>{{ $evenement->libelleAction() }}</td>
+                                    <td>{{ $evenement->auteur ?? '—' }}</td>
+                                    <td>
+                                        {{ $evenement->statut_avant ?? '—' }} → {{ $evenement->statut_apres ?? '—' }}
+                                    </td>
+                                    <td>
+                                        @if ($evenement->motif)
+                                            {{ $evenement->motif }}
+                                        @endif
+
+                                        @if (in_array($evenement->action, ['validation_gestionnaire', 'modification_quantites'], true) && !empty($evenement->donnees['lignes']))
+                                            <ul class="mb-0 ps-3">
+                                                @foreach ($evenement->donnees['lignes'] as $l)
+                                                    <li>
+                                                        {{ $l['article'] ?? 'Article' }} : accordée
+                                                        {{ $l['avant'] ?? '—' }} → {{ $l['apres'] }}
+                                                        (demandée {{ $l['quantite_demandee'] }})
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        @elseif ($evenement->action === 'livraison' && !empty($evenement->donnees['lignes']))
+                                            <ul class="mb-0 ps-3">
+                                                @foreach ($evenement->donnees['lignes'] as $l)
+                                                    <li>{{ $l['article'] ?? 'Article' }} : {{ $l['quantite_livree'] }} livré(s)</li>
+                                                @endforeach
+                                            </ul>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+
+                    </table>
+                @endif
+
+                {{-- D10 : motifs saisis avant le journal, conservés et consultables,
+                     jamais présentés comme un rejet en cours. --}}
+                @php
+                    $motifsAnciens = collect([
+                        'Supérieur hiérarchique' => $demande->commentaire_superieur,
+                        'Gestionnaire' => $demande->commentaire_gestionnaire,
+                        'Valideur final' => $demande->commentaire_validation_finale,
+                    ])->filter();
+                @endphp
+
+                @if ($motifsAnciens->isNotEmpty() && ! $demande->historique->contains(fn ($e) => $e->estUnRejet()))
+                    <div class="text-muted small mt-2">
+                        Motifs enregistrés avant la mise en place du journal (auteur et date non disponibles) :
+                        <ul class="mb-0 ps-3">
+                            @foreach ($motifsAnciens as $niveau => $texte)
+                                <li>{{ $niveau }} : {{ $texte }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+            </div>
 
         </div>
 

@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AIdentifiantPublic;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Commande extends Model
 {
     use HasFactory;
+    use AIdentifiantPublic;
 
     protected $fillable = [
         'numero_bon_commande',

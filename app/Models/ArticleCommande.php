@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AIdentifiantPublic;
+
 use Illuminate\Database\Eloquent\Model;
 
 class ArticleCommande extends Model
 {
+    use AIdentifiantPublic;
     protected $table = 'article_commande';
 
     protected $fillable = [

@@ -144,7 +144,7 @@
                         <form method="POST" action="{{ route('article_commande.store') }}">
                             @csrf
 
-                            <input type="hidden" name="commande_id" value="{{ $commande->id }}">
+                            <input type="hidden" name="commande_id" value="{{ $commande->ulid }}">
 
                             <div class="row">
 
@@ -347,7 +347,7 @@
 
 
                                         @if (!$commande->validation)
-                                            <form method="POST" action="{{ route('article_commande.destroy', $ligne->id) }}"
+                                            <form method="POST" action="{{ route('article_commande.destroy', $ligne) }}"
                                                 style="display:inline-block">
 
                                                 @csrf
@@ -367,7 +367,7 @@
 
                                         @if (!$commande->validation)
                                             <button class="btn btn-warning btn-sm" data-bs-toggle="modal"
-                                                data-bs-target="#editArticleCommande{{ $ligne->id }}">
+                                                data-bs-target="#editArticleCommande{{ $ligne->ulid }}">
 
                                                 <i class="fas fa-edit"></i>
 
@@ -379,7 +379,7 @@
                                         @endif
 
 
-                                        <div class="modal fade" id="editArticleCommande{{ $ligne->id }}" tabindex="-1">
+                                        <div class="modal fade" id="editArticleCommande{{ $ligne->ulid }}" tabindex="-1">
 
                                             <div class="modal-dialog">
 
@@ -398,7 +398,7 @@
 
                                                     </div>
 
-                                                    <form action="{{ route('article-commandes.update', $ligne->id) }}"
+                                                    <form action="{{ route('article-commandes.update', $ligne) }}"
                                                         method="POST">
 
                                                         @csrf
@@ -418,7 +418,7 @@
                                                                     <label>Quantité</label>
 
                                                                     <input type="number" name="quantite"
-                                                                        id="quantiteEdit{{ $ligne->id }}"
+                                                                        id="quantiteEdit{{ $ligne->ulid }}"
                                                                         class="form-control" value="{{ $ligne->quantite }}"
                                                                         required>
                                                                 </div>
@@ -427,7 +427,7 @@
                                                                     <label>Prix unitaire</label>
 
                                                                     <input type="number" name="prix_unitaire"
-                                                                        id="prixEdit{{ $ligne->id }}" class="form-control"
+                                                                        id="prixEdit{{ $ligne->ulid }}" class="form-control"
                                                                         value="{{ $ligne->prix_unitaire }}" required>
                                                                 </div>
 
@@ -439,7 +439,7 @@
 
                                                                     <label>Montant</label>
 
-                                                                    <input type="text" id="montantEdit{{ $ligne->id }}"
+                                                                    <input type="text" id="montantEdit{{ $ligne->ulid }}"
                                                                         class="form-control bg-light"
                                                                         value="{{ number_format($ligne->quantite * $ligne->prix_unitaire, 0, ',', ' ') }}"
                                                                         readonly>
@@ -448,7 +448,7 @@
 
                                                                 <div class="col-md-6 mb-3 d-flex align-items-end">
 
-                                                                    <small id="resteEdit{{ $ligne->id }}" class="fw-bold">
+                                                                    <small id="resteEdit{{ $ligne->ulid }}" class="fw-bold">
                                                                     </small>
 
                                                                 </div>
@@ -464,7 +464,7 @@
                                                                 Fermer
                                                             </button>
 
-                                                            <button type="submit" id="btnEdit{{ $ligne->id }}"
+                                                            <button type="submit" id="btnEdit{{ $ligne->ulid }}"
                                                                 class="btn btn-primary">
                                                                 Enregistrer
                                                             </button>
@@ -507,7 +507,7 @@
                 @if (auth()->user()->hasRole('Gestionnaire') && $commande->statut == 'En préparation' && $commande->articles->isNotEmpty() && $montantUtilise == $commande->montant)
                     <div class="mt-3">
 
-                        <form action="{{ route('commandes.soumettre', $commande->id) }}" method="POST">
+                        <form action="{{ route('commandes.soumettre', $commande) }}" method="POST">
 
                             @csrf
                             @method('PUT')
@@ -671,12 +671,12 @@
 
                 function calculEdit() {
 
-                    let quantite = parseFloat($('#quantiteEdit{{ $ligne->id }}').val()) || 0;
-                    let prix = parseFloat($('#prixEdit{{ $ligne->id }}').val()) || 0;
+                    let quantite = parseFloat($('#quantiteEdit{{ $ligne->ulid }}').val()) || 0;
+                    let prix = parseFloat($('#prixEdit{{ $ligne->ulid }}').val()) || 0;
 
                     let nouveauMontant = quantite * prix;
 
-                    $('#montantEdit{{ $ligne->id }}').val(
+                    $('#montantEdit{{ $ligne->ulid }}').val(
                         nouveauMontant.toLocaleString('fr-FR')
                     );
 
@@ -684,9 +684,9 @@
 
                     if (reste >= 0) {
 
-                        $('#btnEdit{{ $ligne->id }}').prop('disabled', false);
+                        $('#btnEdit{{ $ligne->ulid }}').prop('disabled', false);
 
-                        $('#resteEdit{{ $ligne->id }}')
+                        $('#resteEdit{{ $ligne->ulid }}')
                             .removeClass('text-danger')
                             .addClass('text-success')
                             .text(
@@ -696,9 +696,9 @@
 
                     } else {
 
-                        $('#btnEdit{{ $ligne->id }}').prop('disabled', true);
+                        $('#btnEdit{{ $ligne->ulid }}').prop('disabled', true);
 
-                        $('#resteEdit{{ $ligne->id }}')
+                        $('#resteEdit{{ $ligne->ulid }}')
                             .removeClass('text-success')
                             .addClass('text-danger')
                             .text(
@@ -710,20 +710,20 @@
 
                 }
 
-                $('#quantiteEdit{{ $ligne->id }}').on('input', calculEdit);
+                $('#quantiteEdit{{ $ligne->ulid }}').on('input', calculEdit);
 
                 let quantiteInitiale = {{ $ligne->quantite }};
                 let prixInitial = {{ $ligne->prix_unitaire }};
 
-                $('#prixEdit{{ $ligne->id }}').on('input', calculEdit);
+                $('#prixEdit{{ $ligne->ulid }}').on('input', calculEdit);
 
                 calculEdit();
 
-                $('#editArticleCommande{{ $ligne->id }}').on('hidden.bs.modal', function() {
+                $('#editArticleCommande{{ $ligne->ulid }}').on('hidden.bs.modal', function() {
 
                     // Remettre les valeurs initiales
-                    $('#quantiteEdit{{ $ligne->id }}').val(quantiteInitiale);
-                    $('#prixEdit{{ $ligne->id }}').val(prixInitial);
+                    $('#quantiteEdit{{ $ligne->ulid }}').val(quantiteInitiale);
+                    $('#prixEdit{{ $ligne->ulid }}').val(prixInitial);
 
                     // Recalculer le montant et le reste
                     calculEdit();

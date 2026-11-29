@@ -185,7 +185,7 @@
                                             @if (
                                                 $demande->user_id == auth()->id() ||
                                                     auth()->user()->hasAnyRole(['SuperAdmin', 'Gestionnaire']))
-                                                <a href="{{ route('demandes.show', $demande->id) }}" title="Détail"
+                                                <a href="{{ route('demandes.show', $demande) }}" title="Détail"
                                                     class="btn btn-info btn-sm">
                                                     <i class="fas fa-eye"></i>
                                                 </a>
@@ -194,7 +194,7 @@
                                                 $demande->user_id == auth()->id() ||
                                                     auth()->user()->hasAnyRole(['SuperAdmin']))
                                                 @if (!$demande->validation_superieur)
-                                                    <a href="{{ route('demandes.edit', $demande->id) }}" title="Editer"
+                                                    <a href="{{ route('demandes.edit', $demande) }}" title="Editer"
                                                         class="btn btn-warning btn-sm">
                                                         <i class="fas fa-edit"></i>
                                                     </a>
@@ -202,7 +202,7 @@
                                             @endif
 
                                             @role('SuperAdmin')
-                                                <form action="{{ route('demandes.destroy', $demande->id) }}" method="POST"
+                                                <form action="{{ route('demandes.destroy', $demande) }}" method="POST"
                                                     style="display:inline-block">
 
                                                     @csrf
@@ -219,7 +219,7 @@
                                             @if (auth()->user()->hasAnyRole(['Gestionnaire', 'SuperAdmin']))
                                                 @if (!$demande->validation_gestionnaire)
                                                     <button class="btn btn-success btn-sm" data-bs-toggle="modal"
-                                                        data-bs-target="#validationModal{{ $demande->id }}"
+                                                        data-bs-target="#validationModal{{ $demande->ulid }}"
                                                         title="Valider">
 
                                                         <i class="fas fa-check"></i>
@@ -230,7 +230,7 @@
 
 
 
-                                                <div class="modal fade" id="validationModal{{ $demande->id }}"
+                                                <div class="modal fade" id="validationModal{{ $demande->ulid }}"
                                                     tabindex="-1">
 
                                                     <div class="modal-dialog modal-lg">
@@ -251,7 +251,7 @@
 
                                                             </div>
 
-                                                            <form action="{{ route('demandes.valider', $demande->id) }}"
+                                                            <form action="{{ route('demandes.valider', $demande) }}"
                                                                 method="POST">
 
                                                                 @csrf
@@ -322,7 +322,7 @@
                                                                                             name="quantite_accordee[{{ $item->article->id }}]"
                                                                                             class="form-control"
                                                                                             min="0"
-                                                                                            max="{{ min($item->quantite, $item->article->stock_disponible) }}"
+                                                                                            max="{{ min($item->quantite, max($item->article->stock_disponible, $item->quantite_accordee ?? 0)) }}"
                                                                                             value="{{ $item->quantite_accordee ?? min($item->quantite, $item->article->stock_disponible) }}">
 
                                                                                     </td>
@@ -366,7 +366,7 @@
 
                                                 @if (!$demande->validation_gestionnaire && $demande->statut == 'En attente gestionnaire')
                                                     <button class="btn btn-danger btn-sm" data-bs-toggle="modal"
-                                                        data-bs-target="#rejetModal{{ $demande->id }}">
+                                                        data-bs-target="#rejetModal{{ $demande->ulid }}">
 
                                                         <i class="fas fa-times"></i>
 
@@ -374,7 +374,7 @@
                                                 @endif
                                                 <!-- Modal rejet -->
 
-                                                <div class="modal fade" id="rejetModal{{ $demande->id }}"
+                                                <div class="modal fade" id="rejetModal{{ $demande->ulid }}"
                                                     tabindex="-1" aria-hidden="true">
 
                                                     <div class="modal-dialog">
@@ -397,7 +397,7 @@
                                                             </div>
 
                                                             <form
-                                                                action="{{ route('demandes.rejeter.gestionnaire', $demande->id) }}"
+                                                                action="{{ route('demandes.rejeter.gestionnaire', $demande) }}"
                                                                 method="POST">
 
                                                                 @csrf
@@ -442,7 +442,7 @@
 
 
                                                 @if ($demande->validation_finale && !$demande->livraison)
-                                                    <form action="{{ route('demandes.livrer', $demande->id) }}"
+                                                    <form action="{{ route('demandes.livrer', $demande) }}"
                                                         method="POST" style="display:inline-block">
                                                         @csrf
 
@@ -459,7 +459,7 @@
                                                 ($estMesDemandes ?? false) &&
                                                     $demande->user_id == auth()->id() &&
                                                     $demande->statut == 'En attente accord demandeur')
-                                                <form action="{{ route('demandes.valider.demandeur', $demande->id) }}"
+                                                <form action="{{ route('demandes.valider.demandeur', $demande) }}"
                                                     method="POST" class="d-inline">
 
                                                     @csrf
@@ -477,7 +477,7 @@
                                             {{-- confirmation demande recepteur --}}
                                             @if ($demande->statut == 'En attente réception demandeur' && $demande->user_id == auth()->id())
                                                 <button class="btn btn-success btn-sm" data-bs-toggle="modal"
-                                                    data-bs-target="#receptionModal{{ $demande->id }}"
+                                                    data-bs-target="#receptionModal{{ $demande->ulid }}"
                                                     title="Confirmer réception">
 
                                                     <i class="fas fa-check-circle"></i>
@@ -486,7 +486,7 @@
                                                 </button>
                                             @endif
 
-                                            <div class="modal fade" id="receptionModal{{ $demande->id }}">
+                                            <div class="modal fade" id="receptionModal{{ $demande->ulid }}">
 
                                                 <div class="modal-dialog">
 
@@ -504,7 +504,7 @@
 
 
                                                         <form
-                                                            action="{{ route('demandes.confirmer.reception', $demande->id) }}"
+                                                            action="{{ route('demandes.confirmer.reception', $demande) }}"
                                                             method="POST">
 
                                                             @csrf
@@ -609,7 +609,7 @@
 
                                         <td>
 
-                                            <a href="{{ route('demandes.show', $demande->id) }}"
+                                            <a href="{{ route('demandes.show', $demande) }}"
                                                 class="btn btn-info btn-sm" title="Détail">
 
                                                 <i class="fas fa-eye"></i>
@@ -689,7 +689,7 @@
 
                                         <td>
 
-                                            <a href="{{ route('demandes.show', $demande->id) }}"
+                                            <a href="{{ route('demandes.show', $demande) }}"
                                                 class="btn btn-info btn-sm" title="Détail">
 
                                                 <i class="fas fa-eye"></i>
@@ -774,7 +774,7 @@
 
                                         <td>
 
-                                            <a href="{{ route('demandes.show', $demande->id) }}"
+                                            <a href="{{ route('demandes.show', $demande) }}"
                                                 class="btn btn-info btn-sm" title="Détail">
 
                                                 <i class="fas fa-eye"></i>
@@ -854,7 +854,7 @@
 
                                         <td>
 
-                                            <a href="{{ route('demandes.show', $demande->id) }}"
+                                            <a href="{{ route('demandes.show', $demande) }}"
                                                 class="btn btn-info btn-sm" title="Détail">
 
                                                 <i class="fas fa-eye"></i>

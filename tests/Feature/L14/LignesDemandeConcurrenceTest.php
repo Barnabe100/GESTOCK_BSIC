@@ -154,7 +154,7 @@ PHP;
 
         $this->verifierVerrouPendant('updating', $demande, fn () => $this->actingAs($this->proprietaire)
             ->from('/demandes/'.$demande->id)
-            ->put(route('article-demandes.update', $ligne->id), [
+            ->put(route('article-demandes.update', $ligne), [
                 'article_id' => $this->article->id, 'quantite' => 6,
             ]));
 
@@ -170,7 +170,7 @@ PHP;
 
         $this->verifierVerrouPendant('deleting', $demande, fn () => $this->actingAs($this->proprietaire)
             ->from('/demandes/'.$demande->id)
-            ->delete(route('article_demande.destroy', $ligne->id)));
+            ->delete(route('article_demande.destroy', $ligne)));
 
         $this->assertNull(ArticleDemande::find($ligne->id));
         $this->assertSame(50, (int) $this->article->fresh()->stock_disponible);
@@ -199,8 +199,8 @@ PHP;
 
         // L'autre connexion verrouille la demande et y ajoute l'article, puis valide 1,5 s plus tard.
         $autre = $this->transactionConcurrente($demande->id,
-            'INSERT INTO article_demande (demande_id, article_id, quantite, archiver, created_at, updated_at) VALUES (?, ?, 3, 0, NOW(), NOW())',
-            [$demande->id, $this->article->id]);
+            'INSERT INTO article_demande (ulid, demande_id, article_id, quantite, archiver, created_at, updated_at) VALUES (?, ?, ?, 3, 0, NOW(), NOW())',
+            [strtolower((string) \Illuminate\Support\Str::ulid()), $demande->id, $this->article->id]);
 
         $debut = microtime(true);
         $this->actingAs($this->proprietaire)
@@ -229,7 +229,7 @@ PHP;
 
         $this->actingAs($this->proprietaire)
             ->from('/demandes/'.$demande->id)
-            ->put(route('article-demandes.update', $ligne->id), [
+            ->put(route('article-demandes.update', $ligne), [
                 'article_id' => $this->article->id, 'quantite' => 6,
             ])
             ->assertNotFound();
@@ -251,7 +251,7 @@ PHP;
 
         $this->actingAs($this->proprietaire)
             ->from('/demandes/'.$demande->id)
-            ->delete(route('article_demande.destroy', $ligne->id))
+            ->delete(route('article_demande.destroy', $ligne))
             ->assertSessionHas('error', 'Cette demande ne peut plus être modifiée.');
         $autre->wait();
 

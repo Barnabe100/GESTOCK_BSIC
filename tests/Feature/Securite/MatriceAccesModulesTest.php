@@ -98,10 +98,10 @@ class MatriceAccesModulesTest extends TestCase
 
         $attendus = [
             // [méthode, url fabriquée, rôles autorisés]
-            ['post', fn () => '/commandes/'.$nouvelleCommande()->id.'/valider', ['ValidateurCommande', 'SuperAdmin']],
-            ['delete', fn () => '/commandes/'.$nouvelleCommande()->id, ['SuperAdmin']],
+            ['post', fn () => '/commandes/'.$nouvelleCommande()->ulid.'/valider', ['ValidateurCommande', 'SuperAdmin']],
+            ['delete', fn () => '/commandes/'.$nouvelleCommande()->ulid, ['SuperAdmin']],
             // A1 (décision validée) : réception par le Gestionnaire seulement.
-            ['put', fn () => '/commandes/'.$nouvelleCommande()->id.'/livrer', ['Gestionnaire']],
+            ['put', fn () => '/commandes/'.$nouvelleCommande()->ulid.'/livrer', ['Gestionnaire']],
             ['post', fn () => '/article-commande', ['Gestionnaire', 'SuperAdmin']],
             ['put', fn () => '/articles/'.$article->id.'/rebut', ['Gestionnaire', 'SuperAdmin']],
         ];
@@ -126,7 +126,7 @@ class MatriceAccesModulesTest extends TestCase
         $commande = Commande::forceCreate(['numero_bon_commande' => 'BC-1', 'date' => now()->toDateString(), 'montant' => 100,
             'fournisseur_id' => Fournisseur::factory()->create()->id, 'validation' => 0, 'livraison' => 0, 'statut' => 'En préparation', 'archiver' => 0]);
 
-        $this->actingAs($this->compte('ValidateurCommande'))->post(route('commandes.valider', $commande->id))->assertForbidden();
+        $this->actingAs($this->compte('ValidateurCommande'))->post(route('commandes.valider', $commande))->assertForbidden();
         $this->assertFalse((bool) $commande->fresh()->validation);
     }
 

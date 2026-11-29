@@ -118,17 +118,17 @@
 
                                     <td class="text-nowrap">
 
-                                        <a href="{{ route('users.show', $user->id) }}" title="Détail"
+                                        <a href="{{ route('users.show', $user) }}" title="Détail"
                                             class="btn btn-info btn-sm">
                                             <i class="fas fa-eye"></i>
                                         </a>
 
-                                        <a href="{{ route('users.edit', $user->id) }}" title="Editer"
+                                        <a href="{{ route('users.edit', $user) }}" title="Editer"
                                             class="btn btn-warning btn-sm">
                                             <i class="fas fa-edit"></i>
                                         </a>
 
-                                        <form action="{{ route('users.destroy', $user->id) }}" method="POST"
+                                        <form action="{{ route('users.destroy', $user) }}" method="POST"
                                             style="display:inline-block">
 
                                             @csrf
@@ -142,7 +142,7 @@
                                         </form>
 
                                         @if ($user->estDesactive())
-                                            <form action="{{ route('users.reactiver', $user->id) }}" method="POST"
+                                            <form action="{{ route('users.reactiver', $user) }}" method="POST"
                                                 style="display:inline-block">
                                                 @csrf
                                                 @method('PATCH')
@@ -152,7 +152,7 @@
                                                 </button>
                                             </form>
                                         @elseif (!$user->bloque)
-                                            <form action="{{ route('users.bloquer', $user->id) }}" method="POST"
+                                            <form action="{{ route('users.bloquer', $user) }}" method="POST"
                                                 style="display:inline-block">
                                                 @csrf
                                                 @method('PATCH')
@@ -161,7 +161,7 @@
                                                 </button>
                                             </form>
                                         @else
-                                            <form action="{{ route('users.debloquer', $user->id) }}" method="POST"
+                                            <form action="{{ route('users.debloquer', $user) }}" method="POST"
                                                 style="display:inline-block">
                                                 @csrf
                                                 @method('PATCH')

@@ -109,7 +109,7 @@
                                         {{-- Consultation : capacité voir-commandes (y compris Consultant) --}}
                                         @if (auth()->user()->can('voir-commandes'))
                                             <!-- VOIR -->
-                                            <a href="{{ route('commandes.show', $commande->id) }}" title="Détail"
+                                            <a href="{{ route('commandes.show', $commande) }}" title="Détail"
                                                 class="btn btn-info btn-sm">
                                                 <i class="fas fa-eye"></i>
                                             </a>
@@ -119,7 +119,7 @@
                                                 auth()->user()->hasAnyRole(['SuperAdmin', 'Gestionnaire']))
                                             <!-- EDIT -->
                                             @if (!$commande->validation)
-                                                <a href="{{ route('commandes.edit', $commande->id) }}" title="Editer"
+                                                <a href="{{ route('commandes.edit', $commande) }}" title="Editer"
                                                     class="btn btn-warning btn-sm">
                                                     <i class="fas fa-edit"></i>
                                                 </a>
@@ -132,7 +132,7 @@
                                         @role('SuperAdmin')
                                             <!-- SUPPRIMER -->
                                             @if (!$commande->validation)
-                                                <form action="{{ route('commandes.destroy', $commande->id) }}" method="POST"
+                                                <form action="{{ route('commandes.destroy', $commande) }}" method="POST"
                                                     style="display:inline-block">
 
                                                     @csrf
@@ -151,7 +151,7 @@
                                         @if (auth()->user()->hasAnyRole(['ValidateurCommande', 'SuperAdmin']))
                                             {{-- Décision 3.6 : jamais la validation de sa propre soumission --}}
                                             @if (!$commande->validation && $commande->statut == 'Prête pour validation' && $commande->soumise_par != auth()->id())
-                                                <form action="{{ route('commandes.valider', $commande->id) }}"
+                                                <form action="{{ route('commandes.valider', $commande) }}"
                                                     method="POST" style="display:inline-block">
                                                     @csrf
                                                     <button type="button" title="Valider" class="btn btn-success btn-sm"
@@ -168,7 +168,7 @@
 
                                             {{-- @if ($commande->validation && !$commande->livraison) --}}
                                             @if ($commande->validation && $commande->articles->sum('quantite_restante') > 0)
-                                                {{-- <form action="{{ route('commandes.livrer', $commande->id) }}"
+                                                {{-- <form action="{{ route('commandes.livrer', $commande) }}"
                                                     method="POST" style="display:inline-block">
                                                     @csrf
                                                     <button type="button" title="Recevoir" class="btn btn-success btn-sm"
@@ -178,13 +178,13 @@
                                                 </form> --}}
 
                                                 <button class="btn btn-primary btn-sm" data-bs-toggle="modal"
-                                                    data-bs-target="#livrer{{ $commande->id }}">
+                                                    data-bs-target="#livrer{{ $commande->ulid }}">
 
                                                     <i class="fas fa-box-open"></i>
 
                                                 </button>
 
-                                                <div class="modal fade" id="livrer{{ $commande->id }}">
+                                                <div class="modal fade" id="livrer{{ $commande->ulid }}">
 
                                                     <div class="modal-dialog modal-xl">
 
@@ -202,7 +202,7 @@
 
                                                             </div>
 
-                                                            <form action="{{ route('commandes.livrer', $commande->id) }}"
+                                                            <form action="{{ route('commandes.livrer', $commande) }}"
                                                                 method="POST">
 
                                                                 @csrf

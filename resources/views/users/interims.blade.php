@@ -132,7 +132,7 @@
                                     </td>
                                     <td>
                                         @if (!$i->revoque_le && !$i->fin_le->lt(now()->startOfDay()))
-                                            <form action="{{ route('interims.revoquer', $i->id) }}" method="POST"
+                                            <form action="{{ route('interims.revoquer', $i) }}" method="POST"
                                                 style="display:inline-block">
                                                 @csrf
                                                 @method('PATCH')

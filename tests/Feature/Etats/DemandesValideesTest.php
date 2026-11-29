@@ -81,9 +81,10 @@ class DemandesValideesTest extends TestCase
         $this->attendu[$objet] = $validee;
     }
 
-    private function id(string $objet): int
+    /** Identifiant public (ULID) de la demande, utilisé dans les URL (lot 3). */
+    private function id(string $objet): string
     {
-        return Demande::where('objet', $objet)->value('id');
+        return Demande::where('objet', $objet)->value('ulid');
     }
 
     private function valideesAttendues(): array
@@ -168,8 +169,8 @@ class DemandesValideesTest extends TestCase
         foreach ($this->attendu as $objet => $validee) {
             $this->assertSame($validee ? 'Validée' : 'En attente', $lignes[$objet]['validation'], $objet);
         }
-        $this->assertSame(['objet', 'date', 'utilisateur', 'validation', 'description'], array_keys($lignes->first()));
-        $this->assertSame(['Objet', 'Date', 'Utilisateur', 'Validation', 'Description'], (new DemandesExport)->headings());
+        $this->assertSame(['numero', 'objet', 'date', 'utilisateur', 'validation', 'description'], array_keys($lignes->first()));
+        $this->assertSame(['Numéro', 'Objet', 'Date', 'Utilisateur', 'Validation', 'Description'], (new DemandesExport)->headings());
 
         // Les deux formats passent par la même classe ; routes et droits inchangés.
         $this->actingAs($this->gestionnaire)->get(route('demandes.export.excel'))->assertOk();

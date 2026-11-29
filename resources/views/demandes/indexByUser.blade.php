@@ -81,17 +81,17 @@
 
                                     <td>
 
-                                        <a href="{{ route('demandes.show', $demande->id) }}" title="Détail"
+                                        <a href="{{ route('demandes.show', $demande) }}" title="Détail"
                                             class="btn btn-info btn-sm">
                                             <i class="fas fa-eye"></i>
                                         </a>
 
-                                        <a href="{{ route('demandes.edit', $demande->id) }}" title="Editer"
+                                        <a href="{{ route('demandes.edit', $demande) }}" title="Editer"
                                             class="btn btn-warning btn-sm">
                                             <i class="fas fa-edit"></i>
                                         </a>
                                         @role('SuperAdmin')
-                                            <form action="{{ route('demandes.destroy', $demande->id) }}" method="POST"
+                                            <form action="{{ route('demandes.destroy', $demande) }}" method="POST"
                                                 style="display:inline-block">
 
                                                 @csrf
@@ -107,7 +107,7 @@
 
                                         @if (auth()->user()->hasAnyRole(['ValidateurDemande', 'SuperAdmin']))
                                             @if (!$demande->validation)
-                                                <form action="{{ route('demandes.valider', $demande->id) }}" method="POST"
+                                                <form action="{{ route('demandes.valider', $demande) }}" method="POST"
                                                     style="display:inline-block">
                                                     @csrf
 
@@ -121,7 +121,7 @@
                                             @endif
 
                                             @if ($demande->validation && !$demande->livraison)
-                                                <form action="{{ route('demandes.livrer', $demande->id) }}" method="POST"
+                                                <form action="{{ route('demandes.livrer', $demande) }}" method="POST"
                                                     style="display:inline-block">
                                                     @csrf
 

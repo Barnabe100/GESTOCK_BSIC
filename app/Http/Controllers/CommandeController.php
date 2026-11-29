@@ -16,6 +16,8 @@ use App\Models\ReceptionCommande;
 
 class CommandeController extends Controller
 {
+    use Concerns\ResoutIdentifiantsPublics;
+
 
 
     // public function __construct()
@@ -123,13 +125,18 @@ class CommandeController extends Controller
     public function show($id)
     {
         //$commande = Commande::with('fournisseur')->findOrFail($id);
-        $commande = Commande::with([
+        $commande = $this->trouverParIdentifiantPublic(Commande::class, $id, fn ($q) => $q->with([
             'fournisseur',
             'articles.article'
-        ])->findOrFail($id);
+        ]));
 
         // A1 : accès direct à une commande non réceptionnée refusé au Consultant.
         abort_unless($this->accesComplet() || $commande->livraison, 403);
+
+        // D14 : ancienne URL numérique, une fois l'accès vérifié -> URL ULID (302).
+        if ($redirection = $this->versUrlCanonique($commande, $id)) {
+            return $redirection;
+        }
 
         //$articles = Article::where('archiver', 0)->get();
         $articles = Article::whereNotNull('prix_unitaire')
@@ -142,7 +149,13 @@ class CommandeController extends Controller
     // 🔥 EDIT
     public function edit($id)
     {
-        $commande = Commande::findOrFail($id);
+        $commande = $this->trouverParIdentifiantPublic(Commande::class, $id);
+
+        // D14 : ancienne URL numérique -> URL ULID (302), après les contrôles
+        // d'accès existants (middleware de la route).
+        if ($redirection = $this->versUrlCanonique($commande, $id)) {
+            return $redirection;
+        }
         $fournisseurs = Fournisseur::where('archiver', 0)->get();
 
         return view('commandes.edit', compact('commande', 'fournisseurs'));
@@ -151,7 +164,7 @@ class CommandeController extends Controller
     // 🔥 UPDATE
     public function update(Request $request, $id)
     {
-        $commande = Commande::findOrFail($id);
+        $commande = $this->trouverParIdentifiantPublic(Commande::class, $id);
 
         // 🔥 bloquer si déjà validée
         if ($commande->validation) {
@@ -177,14 +190,15 @@ class CommandeController extends Controller
             'fournisseur_id' => $request->fournisseur_id,
         ]);
 
-        return redirect()->route('commandes.index', $id)
+        // Lot 3 (D13) : plus d'identifiant numérique ajouté à l'URL de la liste.
+        return redirect()->route('commandes.index')
             ->with('success', 'Commande modifiée');
     }
 
     // 🔥 SUPPRESSION LOGIQUE
     public function destroy($id)
     {
-        $commande = Commande::findOrFail($id);
+        $commande = $this->trouverParIdentifiantPublic(Commande::class, $id);
 
         if ($commande->validation) {
             return back()->with('error', 'Impossible de supprimer une commande validée');
@@ -202,7 +216,7 @@ class CommandeController extends Controller
     public function valider($id)
     {
         return DB::transaction(function () use ($id) {
-            $commande = Commande::whereKey($id)->lockForUpdate()->firstOrFail();
+            $commande = $this->trouverParIdentifiantPublicVerrouille(Commande::class, $id);
 
             if ($commande->validation) {
                 return back()->with('error', 'Déjà validée');
@@ -258,7 +272,7 @@ class CommandeController extends Controller
         $jeton = (string) $request->input('jeton_reception');
 
         return DB::transaction(function () use ($request, $id, $jeton) {
-            $commande = Commande::whereKey($id)->lockForUpdate()->firstOrFail();
+            $commande = $this->trouverParIdentifiantPublicVerrouille(Commande::class, $id);
 
             if (! $commande->validation) {
                 return back()->with('error', 'Validez d’abord la commande');
@@ -339,6 +353,10 @@ class CommandeController extends Controller
                     'quantite' => $quantiteRecue,
                     'prix_unitaire' => $ligne->prix_unitaire,
                     'motif' => 'Réception commande N° '.$commande->numero_bon_commande,
+                    // Correctif final D2 : origine générique du mouvement.
+                    'source_type' => \App\Stock\OrigineMouvement::COMMANDE,
+                    'source_id' => $commande->id,
+                    'reference_source' => $commande->numero_bon_commande,
                     'date_mouvement' => $dateReception,
                 ]);
             }
@@ -357,7 +375,7 @@ class CommandeController extends Controller
 
     public function soumettre($id)
     {
-        $commande = Commande::with('articles')->findOrFail($id);
+        $commande = $this->trouverParIdentifiantPublic(Commande::class, $id, fn ($q) => $q->with('articles'));
 
         // La commande doit être en préparation
         if ($commande->statut != 'En préparation') {

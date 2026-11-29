@@ -13,6 +13,28 @@ use Illuminate\Support\Facades\DB;
 
 class ArticleDemandeController extends Controller
 {
+    use Concerns\ResoutIdentifiantsPublics;
+
+    public const MESSAGE_AJOUT = 'Article ajouté à la demande.';
+
+    public const MESSAGE_SUPPRESSION = 'Article retiré de la demande.';
+
+    public const MESSAGE_HORS_CATALOGUE = 'Cet article n’est pas disponible au catalogue des demandes.';
+
+    /**
+     * D1 et D3 : avertissement informatif, jamais bloquant. Le stock est lu
+     * côté serveur ; sa valeur n'est jamais transmise au demandeur.
+     */
+    public const AVERTISSEMENT_STOCK = 'Le stock disponible est actuellement insuffisant pour la quantité demandée. '
+        .'Vous pouvez poursuivre votre demande : la disponibilité sera vérifiée lors de la livraison.';
+
+    private function avecAvertissementStock($reponse, Article $article, int $quantite)
+    {
+        return $quantite > (int) $article->stock_disponible
+            ? $reponse->with('warning', self::AVERTISSEMENT_STOCK)
+            : $reponse;
+    }
+
     /**
      * Ajouter un article à une demande
      *
@@ -25,7 +47,7 @@ class ArticleDemandeController extends Controller
     {
         return DB::transaction(function () use ($request) {
 
-            $demande = $this->demandeVerrouillee($request->demande_id);
+            $demande = $this->demandeVerrouillee($this->demandeDuFormulaire($request->demande_id));
 
             if ($refus = $this->refusSiNonModifiable($demande)) {
                 return $refus;
@@ -37,6 +59,12 @@ class ArticleDemandeController extends Controller
 
             $article = Article::findOrFail($request->article_id);
 
+            // D2 : seuls les articles du catalogue (paramétrés, non archivés)
+            // peuvent être demandés, y compris par une requête construite.
+            if (! $article->estEligibleCatalogue()) {
+                return back()->withInput()->with('error', self::MESSAGE_HORS_CATALOGUE);
+            }
+
             $existe = ArticleDemande::where('demande_id', $demande->id)
                 ->where('article_id', $request->article_id)
                 ->exists();
@@ -47,12 +75,8 @@ class ArticleDemandeController extends Controller
                     ->with('error', 'Cet article est déjà présent dans cette demande.');
             }
 
-            // Vérifier stock (contrôle existant, inchangé : indicatif, sans réservation)
-            if ($request->quantite > $article->stock_disponible) {
-                return back()->with('error', 'Stock insuffisant');
-            }
-
-            // Créer la ligne, sans aucun mouvement de stock
+            // Créer la ligne, sans aucun mouvement de stock. D1 : un stock
+            // insuffisant ne bloque plus le demandeur (contrôle à la livraison).
             ArticleDemande::create([
                 'demande_id' => $demande->id,
                 'article_id' => $request->article_id,
@@ -60,7 +84,11 @@ class ArticleDemandeController extends Controller
                 'archiver' => 0
             ]);
 
-            return back()->with('success', 'Article ajouté et stock mis à jour');
+            return $this->avecAvertissementStock(
+                back()->with('success', self::MESSAGE_AJOUT),
+                $article,
+                (int) $request->quantite
+            );
         });
     }
 
@@ -135,24 +163,14 @@ class ArticleDemandeController extends Controller
                 $request->article_id
             );
 
-            // Vérifier stock disponible (contrôle existant, inchangé)
-
-            if (
-
-                $request->quantite >
-                $article->stock_disponible
-
-            ) {
-
-                return back()->with(
-
-                    'error',
-
-                    'Stock insuffisant pour cet article.'
-
-                );
+            // D2 : un nouvel article doit appartenir au catalogue. L'article
+            // actuel de la ligne reste accepté tel quel (sa quantité peut être
+            // corrigée même s'il a été archivé depuis l'ajout).
+            if ((int) $request->article_id !== (int) $ligne->article_id && ! $article->estEligibleCatalogue()) {
+                return back()->with('error', self::MESSAGE_HORS_CATALOGUE);
             }
 
+            // D1 : plus de blocage lié au stock (contrôle à la livraison).
             $ligne->update([
 
                 'article_id' =>
@@ -163,12 +181,10 @@ class ArticleDemandeController extends Controller
 
             ]);
 
-            return back()->with(
-
-                'success',
-
-                'Article modifié avec succès.'
-
+            return $this->avecAvertissementStock(
+                back()->with('success', 'Article modifié avec succès.'),
+                $article,
+                (int) $request->quantite
             );
         });
     }
@@ -195,7 +211,7 @@ class ArticleDemandeController extends Controller
 
             $ligne->delete();
 
-            return back()->with('success', 'Article supprimé et stock mis à jour');
+            return back()->with('success', self::MESSAGE_SUPPRESSION);
         });
     }
 
@@ -203,6 +219,21 @@ class ArticleDemandeController extends Controller
      * Relit la demande avec un verrou exclusif (SELECT ... FOR UPDATE),
      * jusqu'à la fin de la transaction en cours. 404 si elle n'existe pas.
      */
+    /**
+     * Champ du formulaire d'ajout (corps de requête, pas une URL) : la vue envoie
+     * l'ULID public ; l'identifiant interne reste accepté. 404 sinon.
+     */
+    private function demandeDuFormulaire($valeur)
+    {
+        $valeur = (string) $valeur;
+
+        if (\Illuminate\Support\Str::isUlid($valeur)) {
+            return Demande::where('ulid', strtolower($valeur))->value('id') ?? abort(404);
+        }
+
+        return ctype_digit($valeur) ? (int) $valeur : abort(404);
+    }
+
     private function demandeVerrouillee($demandeId): Demande
     {
         return Demande::whereKey($demandeId)
@@ -217,7 +248,8 @@ class ArticleDemandeController extends Controller
      */
     private function demandeDeLaLigne($id)
     {
-        $demandeId = ArticleDemande::whereKey($id)->value('demande_id');
+        // Lot 3 (D13) : la ligne est désignée par son ULID public.
+        $demandeId = $this->trouverParIdentifiantPublic(ArticleDemande::class, $id)->demande_id;
 
         if ($demandeId === null) {
             abort(404);
@@ -233,7 +265,7 @@ class ArticleDemandeController extends Controller
      */
     private function ligneVerrouillee($id, Demande $demande): ArticleDemande
     {
-        return ArticleDemande::whereKey($id)
+        return ArticleDemande::where('ulid', strtolower((string) $id))
             ->where('demande_id', $demande->id)
             ->lockForUpdate()
             ->firstOrFail();

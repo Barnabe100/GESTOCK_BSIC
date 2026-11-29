@@ -171,8 +171,8 @@ class ComptesRolesRegularisationTest extends TestCase
 
         // Après l'opération, un administrateur retire puis réattribue Demandeur.
         $form = fn (array $roles) => ['name' => 'R', 'prenom' => 'P', 'email' => $retouche->email, 'roles' => $roles];
-        $this->actingAs($admin)->put(route('users.update', $retouche->id), $form(['ValidateurCommande']))->assertRedirect(route('users.index'));
-        $this->actingAs($admin)->put(route('users.update', $retouche->id), $form(['ValidateurCommande', 'Demandeur']))->assertRedirect(route('users.index'));
+        $this->actingAs($admin)->put(route('users.update', $retouche), $form(['ValidateurCommande']))->assertRedirect(route('users.index'));
+        $this->actingAs($admin)->put(route('users.update', $retouche), $form(['ValidateurCommande', 'Demandeur']))->assertRedirect(route('users.index'));
 
         // Simulation d'annulation : rien n'est écrit.
         $avant = $this->empreinte();

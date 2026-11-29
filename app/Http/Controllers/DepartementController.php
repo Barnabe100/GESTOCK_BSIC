@@ -10,6 +10,22 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class DepartementController extends Controller
 {
+    /**
+     * Anomalie B : GET /departements/{id}/services (appel AJAX des formulaires
+     * d'organisation, partials/public/scripts.blade.php). La route existait mais
+     * appelait cette méthode, absente : erreur 500.
+     *
+     * Services du département, triés par nom ; seuls l'identifiant et le nom
+     * sont transmis (même périmètre que /services/par-departement/{id} :
+     * utilisateurs authentifiés). Département inexistant : 404.
+     */
+    public function services($id)
+    {
+        $departement = Departement::findOrFail($id);
+
+        return $departement->services()->orderBy('nom')->get(['id', 'nom']);
+    }
+
     public function index()
     {
         //$departements = Departement::all();

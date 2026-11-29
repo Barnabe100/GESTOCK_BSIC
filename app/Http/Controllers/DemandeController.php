@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Demandes\JournalDemandes;
+use App\Stock\OrigineMouvement;
+
 use App\Models\Demande;
 use App\Models\Article;
 use Illuminate\Http\Request;
@@ -20,6 +23,14 @@ use HasRoles;
 
 class DemandeController extends Controller
 {
+    use Concerns\ResoutIdentifiantsPublics;
+
+    /** D6 : service unique d'écriture du journal des décisions. */
+    private function journal(): JournalDemandes
+    {
+        return app(JournalDemandes::class);
+    }
+
 
     public function index()
     {
@@ -147,10 +158,9 @@ class DemandeController extends Controller
                 'user',
                 'articles.article'
             )
-                ->where(
-                    'statut',
-                    'Rejetée gestionnaire'
-                )
+                // Anomalie C : rejets ACTUELS du gestionnaire (journal), au lieu de
+                // l'ancien statut « Rejetée gestionnaire » que le circuit n'écrit plus.
+                ->rejeteeActuellementPar(JournalDemandes::REJET_GESTIONNAIRE)
                 ->where(
                     'archiver',
                     0
@@ -269,11 +279,10 @@ class DemandeController extends Controller
             ->latest()
             ->get();
 
+        // Anomalie C : rejets ACTUELS du niveau supérieur, dans son périmètre
+        // (journal), au lieu de l'ancien statut « Rejetée » jamais écrit.
         $rejetees = (clone $baseQuery)
-            ->where(
-                'statut',
-                'Rejetée'
-            )->where(
+            ->rejeteeActuellementPar(JournalDemandes::REJET_SUPERIEUR)->where(
                 'archiver',
                 0
             )
@@ -349,16 +358,21 @@ class DemandeController extends Controller
 
         //dd($superieur->id);
 
-        $demande = Demande::create([
-            //'date' => $request->date,
-            'date' => Carbon::today(),
-            'objet' => $request->objet,
-            'description' => $request->description,
-            'user_id' => auth()->id(),
-            'superieur_id' => $superieur?->id,
-            //'statut' => 'En attente supérieur',
-            'statut' => 'En préparation',
-        ]);
+        // D6 : la création et son événement de journal sont atomiques.
+        DB::transaction(function () use ($request, $superieur) {
+            $demande = Demande::create([
+                //'date' => $request->date,
+                'date' => Carbon::today(),
+                'objet' => $request->objet,
+                'description' => $request->description,
+                'user_id' => auth()->id(),
+                'superieur_id' => $superieur?->id,
+                //'statut' => 'En attente supérieur',
+                'statut' => 'En préparation',
+            ]);
+
+            $this->journal()->consigner($demande, JournalDemandes::CREATION, null);
+        });
 
 
 
@@ -370,11 +384,16 @@ class DemandeController extends Controller
 
     public function edit($id)
     {
-        $demande = Demande::findOrFail($id);
+        $demande = $this->trouverParIdentifiantPublic(Demande::class, $id);
 
         // Socle des droits : propriétaire ou SuperAdmin (règle de l'interface),
         // tant que le supérieur n'a pas validé.
         $this->authorize('update', $demande);
+
+        // D14 : ancienne URL numérique, une fois l'accès vérifié -> URL ULID (302).
+        if ($redirection = $this->versUrlCanonique($demande, $id)) {
+            return $redirection;
+        }
 
         return view(
             'demandes.edit',
@@ -386,12 +405,13 @@ class DemandeController extends Controller
     {
         // Socle des droits (P0-04) : propriétaire ou SuperAdmin, avant
         // validation du supérieur.
-        $this->authorize('update', Demande::findOrFail($id));
+        $demande = $this->trouverParIdentifiantPublic(Demande::class, $id);
+        $this->authorize('update', $demande);
 
 
         // N03 : même règle qu'à la création, appliquée au DEMANDEUR (et non à
         // l'utilisateur qui modifie, qui peut être un SuperAdmin).
-        $demandeur = Demande::findOrFail($id)->user;
+        $demandeur = $demande->user;
         $superieur = $this->superieurPour($demandeur);
 
         if (!$superieur && ! ($demandeur && $this->estSeulValidateurDeSonEntite($demandeur))) {
@@ -400,8 +420,6 @@ class DemandeController extends Controller
                 'Aucun supérieur défini.'
             );
         }
-        $demande = Demande::findOrFail($id);
-
         $demande->update([
             //'date' => $request->date,
             'objet' => $request->objet,
@@ -433,23 +451,28 @@ class DemandeController extends Controller
     {
         $user = auth()->user();
 
-        $articles = Article::whereNotNull('prix_unitaire')
-            ->whereNotNull('stock_securite')
-            ->where('stock_disponible', '>', 0)
-            ->where('archiver', 0)
+        // D2 : catalogue des articles paramétrés et non archivés, quel que soit
+        // leur stock (le stock n'est plus un critère d'exclusion).
+        $articles = Article::eligiblesCatalogue()
             ->orderBy('libelle')
-            ->get();
+            ->get(['id', 'libelle']);
 
-        $demande = Demande::with([
+        $demande = $this->trouverParIdentifiantPublic(Demande::class, $id, fn ($q) => $q->with([
             'user',
-            'articles.article'
-        ])->findOrFail($id);
+            'articles.article',
+            'historique',
+        ]));
 
         abort_unless(
             $user->peutVoirDemande($demande),
             403,
             'Vous n\'êtes pas autorisé à consulter cette demande.'
         );
+
+        // D14 : ancienne URL numérique, une fois l'accès vérifié -> URL ULID (302).
+        if ($redirection = $this->versUrlCanonique($demande, $id)) {
+            return $redirection;
+        }
 
         return view(
             'demandes.show',
@@ -462,7 +485,7 @@ class DemandeController extends Controller
 
     public function destroy($id)
     {
-        $demande = Demande::findOrFail($id);
+        $demande = $this->trouverParIdentifiantPublic(Demande::class, $id);
 
         // Socle des droits (P0-04) : archivage réservé au SuperAdmin
         // (règle de l'interface).
@@ -477,7 +500,7 @@ class DemandeController extends Controller
 
     public function destroyArticle($id)
     {
-        ArticleDemande::findOrFail($id)->delete();
+        $this->trouverParIdentifiantPublic(ArticleDemande::class, $id)->delete();
 
         return back()->with('success', 'Article supprimé de la demande');
     }
@@ -488,23 +511,34 @@ class DemandeController extends Controller
         $id
     ) {
         return DB::transaction(function () use ($request, $id) {
-            $demande = Demande::whereKey($id)->lockForUpdate()->firstOrFail();
+            $demande = $this->trouverParIdentifiantPublicVerrouille(Demande::class, $id);
 
             // Socle des droits : gestionnaire (ou SuperAdmin), jamais sur sa
             // propre demande ; seulement en attente du gestionnaire (interface).
             $this->authorize('deciderGestionnaire', $demande);
             abort_unless($demande->statut === 'En attente gestionnaire', 403);
 
+            // D5 : motif obligatoire, contrôlé côté serveur, avant toute écriture.
+            [$motif, $erreur] = JournalDemandes::validerMotif($request->commentaire);
+            if ($erreur) {
+                return back()->with('error', $erreur);
+            }
+
+            $statutAvant = $demande->statut;
+
             // Décision validée : une demande rejetée retourne « En préparation »
-            // pour correction et nouvelle soumission.
+            // pour correction et nouvelle soumission. La colonne historique
+            // commentaire_gestionnaire reste alimentée (D10) ; le journal est la
+            // référence (D6, D7).
             $demande->update([
-                'commentaire_gestionnaire' =>
-                $request->commentaire,
+                'commentaire_gestionnaire' => $motif,
                 'statut' => 'En préparation',
                 'validation_superieur' => 0,
                 'validation_gestionnaire' => 0,
                 'validation_finale' => 0,
             ]);
+
+            $this->journal()->consigner($demande, JournalDemandes::REJET_GESTIONNAIRE, $statutAvant, $motif);
 
             return back()->with(
                 'success',
@@ -534,7 +568,7 @@ class DemandeController extends Controller
     public function valider(Request $request, $id)
     {
         return DB::transaction(function () use ($request, $id) {
-            $demande = Demande::whereKey($id)->lockForUpdate()->firstOrFail();
+            $demande = $this->trouverParIdentifiantPublicVerrouille(Demande::class, $id);
 
             // Socle des droits : gestionnaire (ou SuperAdmin), jamais sur sa
             // propre demande.
@@ -594,10 +628,80 @@ class DemandeController extends Controller
                 if (filter_var($quantite, FILTER_VALIDATE_INT) === false || (int) $quantite < 0) {
                     return back()->with('error', 'La quantité accordée doit être un nombre entier positif ou nul.');
                 }
+
+                // D4 (décision validée) : jamais plus que la quantité demandée,
+                // contrôlé côté serveur, indépendamment du formulaire.
+                $ligne = $lignes->firstWhere('article_id', (int) $articleId);
+
+                if ((int) $quantite > (int) $ligne->quantite) {
+                    return back()->with('error', sprintf(
+                        'La quantité accordée pour « %s » (%d) ne peut pas dépasser la quantité demandée (%d).',
+                        optional($ligne->article)->libelle ?? 'article',
+                        (int) $quantite,
+                        (int) $ligne->quantite
+                    ));
+                }
             }
 
             // S-13 : le message distingue la première saisie d'une modification.
             $premiereSaisie = ! $demande->validation_gestionnaire;
+            $statutAvant = $demande->statut;
+
+            // D8 : anciennes et nouvelles valeurs de chaque ligne saisie. Changer
+            // une quantité DÉJÀ accordée (y compris la ramener à zéro) est une
+            // décision volontaire du gestionnaire : motif obligatoire, journalisé.
+            // Les quantités demandées ne sont jamais touchées.
+            $lignesSaisies = [];
+            foreach ($quantitesAccordees as $articleId => $quantite) {
+                $ligne = $lignes->firstWhere('article_id', (int) $articleId);
+                $lignesSaisies[] = [
+                    'article_id' => (int) $articleId,
+                    'article' => optional($ligne->article)->libelle,
+                    'quantite_demandee' => (int) $ligne->quantite,
+                    'avant' => $ligne->quantite_accordee === null ? null : (int) $ligne->quantite_accordee,
+                    'apres' => (int) $quantite,
+                ];
+            }
+            $quantitesModifiees = collect($lignesSaisies)
+                ->filter(fn ($l) => $l['avant'] !== null && $l['avant'] !== $l['apres'])
+                ->isNotEmpty();
+
+            // Correctif final D3 : une quantité attribuée (nouvelle ou modifiée)
+            // ne dépasse jamais le stock disponible AU MOMENT de l'attribution.
+            // Les articles sont relus sous verrou (même ordre que la livraison :
+            // demande, lignes, articles par identifiant croissant), ce qui
+            // sérialise la saisie avec toute modification concurrente du stock.
+            // Une quantité conservée et non modifiée (D4) n'est pas recontrôlée :
+            // le contrôle réel reste celui de la livraison.
+            $stocks = Article::whereIn('id', array_column($lignesSaisies, 'article_id'))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->pluck('stock_disponible', 'id');
+
+            foreach ($lignesSaisies as $l) {
+                $attribuee = $l['avant'] === null || $l['avant'] !== $l['apres'];
+                $stock = (int) ($stocks[$l['article_id']] ?? 0);
+
+                if ($attribuee && $l['apres'] > $stock) {
+                    return back()->with('error', sprintf(
+                        'La quantité accordée pour « %s » (%d) dépasse le stock disponible (%d).',
+                        $l['article'] ?? 'article',
+                        $l['apres'],
+                        $stock
+                    ));
+                }
+            }
+
+            $motifModification = null;
+            if ($quantitesModifiees) {
+                [$motifModification, $erreur] = JournalDemandes::validerMotif(
+                    $request->input('motif_modification'),
+                    'Le motif de la modification des quantités accordées'
+                );
+                if ($erreur) {
+                    return back()->with('error', $erreur);
+                }
+            }
 
             foreach (
                 $quantitesAccordees
@@ -655,6 +759,19 @@ class DemandeController extends Controller
                 ]);
             }
 
+            // D6 et D8 : validation du gestionnaire, ou modification motivée des
+            // quantités déjà accordées ; une resaisie identique n'est pas une
+            // décision et n'est pas journalisée.
+            if ($premiereSaisie || $quantitesModifiees) {
+                $this->journal()->consigner(
+                    $demande,
+                    $premiereSaisie ? JournalDemandes::VALIDATION_GESTIONNAIRE : JournalDemandes::MODIFICATION_QUANTITES,
+                    $statutAvant,
+                    $motifModification,
+                    ['lignes' => $lignesSaisies, 'quantites_modifiees' => $quantitesModifiees]
+                );
+            }
+
             return back()->with(
 
                 'success',
@@ -685,9 +802,7 @@ class DemandeController extends Controller
 
             // Demande relue sous verrou exclusif : une seconde livraison
             // simultanée attend ici, puis relit l'état réel.
-            $demande = Demande::whereKey($id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $demande = $this->trouverParIdentifiantPublicVerrouille(Demande::class, $id);
 
             // Socle des droits : livraison réservée aux rôles de l'interface
             // (Gestionnaire, SuperAdmin).
@@ -716,12 +831,14 @@ class DemandeController extends Controller
 
             // Rejeu : une sortie de cette demande existe déjà (indicateur
             // « livraison » remis à zéro, ou livraison partielle de l'ancien
-            // code). Motif exact, tel qu'écrit plus bas depuis le 31/05/2026.
-            $motif = 'Livraison demande N° ' . $demande->id;
+            // code). Correctif final D2 : l'origine est reconnue par la source
+            // enregistrée (DEMANDE + identifiant interne), et, pour les sorties
+            // antérieures, par l'ancien motif exact « Livraison demande N° {id} ».
+            $motif = OrigineMouvement::motifLivraisonDemande($demande);
 
             if (
-                MouvementStock::where('type', 'SORTIE')
-                    ->where('motif', $motif)
+                $demande->mouvementsDeStock()
+                    ->where('type', 'SORTIE')
                     ->exists()
             ) {
                 return back()->with(
@@ -822,10 +939,16 @@ class DemandeController extends Controller
                     'type' => 'SORTIE',
                     'quantite' => $quantiteLivree,
                     'motif' => $motif,
+                    // D2 : origine générique, indépendante du texte du motif.
+                    'source_type' => OrigineMouvement::DEMANDE,
+                    'source_id' => $demande->id,
+                    'reference_source' => $demande->numero,
                     'date_mouvement' => now()
                 ]);
             }
 
+
+            $statutAvant = $demande->statut;
 
             $demande->update([
                 'livraison' => 1,
@@ -835,6 +958,18 @@ class DemandeController extends Controller
                 'commentaire_gestionnaire' => null,
                 'commentaire_validation_finale' => null,
             ]);
+
+            // D6 : la livraison est journalisée dans la même transaction (le
+            // journal, lui, n'est jamais effacé). Une tentative relancée après
+            // un conflit n'y laisse aucune trace.
+            $this->journal()->consigner($demande, JournalDemandes::LIVRAISON, $statutAvant, null, [
+                'lignes' => array_map(fn ($l) => [
+                    'article_id' => (int) $l[0]->article_id,
+                    'article' => optional($articles->get($l[0]->article_id))->libelle,
+                    'quantite_livree' => $l[1],
+                ], $aLivrer),
+            ]);
+
             return back()->with(
                 'success',
                 'Demande livrée'
@@ -846,7 +981,7 @@ class DemandeController extends Controller
     public function validerSuperieur($id)
     {
         return DB::transaction(function () use ($id) {
-            $demande = Demande::with('user')->whereKey($id)->lockForUpdate()->firstOrFail();
+            $demande = $this->trouverParIdentifiantPublicVerrouille(Demande::class, $id, fn ($q) => $q->with('user'));
 
             // Socle des droits : supérieur hiérarchique du demandeur (rôle
             // Superieur, même entité), jamais sur sa propre demande.
@@ -861,12 +996,16 @@ class DemandeController extends Controller
 
             abort_unless($demande->statut === 'En attente supérieur', 403);
 
+            $statutAvant = $demande->statut;
+
             $demande->update([
                 'validation_superieur' => 1,
                 'superieur_id' => auth()->id(),
                 'date_validation_superieur' => now(),
                 'statut' => 'En attente gestionnaire'
             ]);
+
+            $this->journal()->consigner($demande, JournalDemandes::VALIDATION_SUPERIEUR, $statutAvant);
 
             return back()->with(
                 'success',
@@ -879,17 +1018,27 @@ class DemandeController extends Controller
     public function rejeterSuperieur(Request $request, $id)
     {
         return DB::transaction(function () use ($request, $id) {
-            $demande = Demande::with('user')->whereKey($id)->lockForUpdate()->firstOrFail();
+            $demande = $this->trouverParIdentifiantPublicVerrouille(Demande::class, $id, fn ($q) => $q->with('user'));
 
             $this->authorize('deciderSuperieur', $demande);
             abort_unless($demande->statut === 'En attente supérieur', 403);
 
+            // D5 : motif obligatoire, contrôlé côté serveur, avant toute écriture.
+            [$motif, $erreur] = JournalDemandes::validerMotif($request->commentaire);
+            if ($erreur) {
+                return back()->with('error', $erreur);
+            }
+
+            $statutAvant = $demande->statut;
+
             // Décision validée : retour « En préparation » après un rejet.
             $demande->update([
                 'validation_superieur' => 0,
-                'commentaire_superieur' => $request->commentaire,
+                'commentaire_superieur' => $motif,
                 'statut' => 'En préparation'
             ]);
+
+            $this->journal()->consigner($demande, JournalDemandes::REJET_SUPERIEUR, $statutAvant, $motif);
 
             return back()->with(
                 'success',
@@ -907,26 +1056,33 @@ class DemandeController extends Controller
 
         $user = auth()->user();
 
-        $demande = Demande::with('user')->findOrFail($id);
+        // D6 : confirmation et événement de journal atomiques, demande verrouillée.
+        return DB::transaction(function () use ($request, $user, $id) {
+            $demande = $this->trouverParIdentifiantPublicVerrouille(Demande::class, $id, fn ($q) => $q->with('user'));
 
-        abort_unless(
-            $user->peutConfirmerReception($demande),
-            403,
-            'Vous n\'êtes pas autorisé à confirmer cette réception.'
-        );
+            abort_unless(
+                $user->peutConfirmerReception($demande),
+                403,
+                'Vous n\'êtes pas autorisé à confirmer cette réception.'
+            );
 
-        $demande->update([
-            'confirmation_reception' => 1,
-            'date_reception'         => now(),
-            'reception_par'          => auth()->id(),
-            'commentaire_reception' => $request->commentaire,
-            'statut' => 'Livrée - Demande clôturée'
-        ]);
+            $statutAvant = $demande->statut;
 
-        return back()->with(
-            'success',
-            'Réception confirmée avec succès.'
-        );
+            $demande->update([
+                'confirmation_reception' => 1,
+                'date_reception'         => now(),
+                'reception_par'          => auth()->id(),
+                'commentaire_reception' => $request->commentaire,
+                'statut' => 'Livrée - Demande clôturée'
+            ]);
+
+            $this->journal()->consigner($demande, JournalDemandes::RECEPTION, $statutAvant, $request->commentaire);
+
+            return back()->with(
+                'success',
+                'Réception confirmée avec succès.'
+            );
+        });
     }
 
     // VUE Validation finale
@@ -974,10 +1130,9 @@ class DemandeController extends Controller
             'user',
             'articles.article'
         )
-            ->where(
-                'statut',
-                'Rejetée validation finale'
-            )
+            // Anomalie C : rejets ACTUELS de la validation finale (journal), au
+            // lieu de l'ancien statut « Rejetée validation finale » jamais écrit.
+            ->rejeteeActuellementPar(JournalDemandes::REJET_FINAL)
             ->where(
                 'archiver',
                 0
@@ -1000,7 +1155,7 @@ class DemandeController extends Controller
         $id
     ) {
         return DB::transaction(function () use ($request, $id) {
-            $demande = Demande::whereKey($id)->lockForUpdate()->firstOrFail();
+            $demande = $this->trouverParIdentifiantPublicVerrouille(Demande::class, $id);
 
             // Socle des droits : valideur final, jamais sur sa propre demande ;
             // seulement en attente de validation finale, jamais après livraison.
@@ -1012,15 +1167,26 @@ class DemandeController extends Controller
                 403
             );
 
+            // D5 : motif obligatoire, contrôlé côté serveur, avant toute écriture.
+            [$motif, $erreur] = JournalDemandes::validerMotif($request->motif_rejet);
+            if ($erreur) {
+                return back()->with('error', $erreur);
+            }
+
+            $statutAvant = $demande->statut;
+
             // Décision validée : retour « En préparation » après un rejet.
+            // D8 : les quantités accordées sont CONSERVÉES (aucune écriture sur
+            // les lignes) ; seul le gestionnaire peut ensuite les modifier.
             $demande->update([
                 'validation_finale' => 0,
                 'validation_gestionnaire' => 0,
                 'validation_superieur' => 0,
-                'commentaire_validation_finale' =>
-                $request->motif_rejet,
+                'commentaire_validation_finale' => $motif,
                 'statut' => 'En préparation'
             ]);
+
+            $this->journal()->consigner($demande, JournalDemandes::REJET_FINAL, $statutAvant, $motif);
 
             return back()->with(
                 'success',
@@ -1033,7 +1199,7 @@ class DemandeController extends Controller
     public function validationFinale($id)
     {
         return DB::transaction(function () use ($id) {
-            $demande = Demande::whereKey($id)->lockForUpdate()->firstOrFail();
+            $demande = $this->trouverParIdentifiantPublicVerrouille(Demande::class, $id);
 
             // Socle des droits : valideur final, jamais sur sa propre demande.
             $this->authorize('deciderFinale', $demande);
@@ -1056,12 +1222,16 @@ class DemandeController extends Controller
 
             abort_unless($demande->statut === 'En attente validation finale', 403);
 
+            $statutAvant = $demande->statut;
+
             $demande->update([
                 'validation_finale' => 1,
                 'validateur_final_id' => auth()->id(),
                 'date_validation_finale' => now(),
                 'statut' => 'En attente livraison'
             ]);
+
+            $this->journal()->consigner($demande, JournalDemandes::VALIDATION_FINALE, $statutAvant);
 
             return back()
                 ->with(
@@ -1086,7 +1256,7 @@ class DemandeController extends Controller
     public function validerDemandeur($id)
     {
         return DB::transaction(function () use ($id) {
-            $demande = Demande::whereKey($id)->lockForUpdate()->firstOrFail();
+            $demande = $this->trouverParIdentifiantPublicVerrouille(Demande::class, $id);
 
             $this->authorize('accepterQuantites', $demande);
 
@@ -1109,41 +1279,54 @@ class DemandeController extends Controller
     //Soumettre une demande
     public function soumettre($id)
     {
-        $demande = Demande::with('articles')->findOrFail($id);
+        // D6 : soumission et événement de journal atomiques ; la demande est
+        // verrouillée comme pour les autres transitions du circuit.
+        return DB::transaction(function () use ($id) {
+            $demande = $this->trouverParIdentifiantPublicVerrouille(Demande::class, $id);
 
-        // Vérifier que l'utilisateur est le propriétaire
-        if ($demande->user_id != auth()->id()) {
-            abort(403);
-        }
+            // Vérifier que l'utilisateur est le propriétaire
+            if ($demande->user_id != auth()->id()) {
+                abort(403);
+            }
 
-        // Vérifier que la demande est encore en préparation
-        if ($demande->statut != 'En préparation') {
-            return redirect()->back()->with(
-                'error',
-                'Cette demande ne peut plus être soumise.'
+            // Vérifier que la demande est encore en préparation
+            if ($demande->statut != 'En préparation') {
+                return redirect()->back()->with(
+                    'error',
+                    'Cette demande ne peut plus être soumise.'
+                );
+            }
+
+            // Vérifier qu'il existe au moins un article
+            if (! $demande->articles()->exists()) {
+                return redirect()->back()->with(
+                    'error',
+                    'Veuillez ajouter au moins un article avant de soumettre la demande.'
+                );
+            }
+
+            $statutAvant = $demande->statut;
+
+            // Soumettre la demande
+            $demande->update([
+                'statut' => 'En attente supérieur',
+            ]);
+
+            // D7 : après un rejet, la soumission est une « nouvelle soumission » ;
+            // l'événement ajouté rend le motif de rejet inactif sans l'effacer.
+            $this->journal()->consigner(
+                $demande,
+                $this->journal()->aDejaEteRejetee($demande) ? JournalDemandes::NOUVELLE_SOUMISSION : JournalDemandes::SOUMISSION,
+                $statutAvant
             );
-        }
 
-        // Vérifier qu'il existe au moins un article
-        if ($demande->articles->isEmpty()) {
-            return redirect()->back()->with(
-                'error',
-                'Veuillez ajouter au moins un article avant de soumettre la demande.'
+            return redirect()->route('mes.demandes')->with(
+                'success',
+                'La demande a été soumise au supérieur hiérarchique avec succès.'
             );
-        }
-
-        // Soumettre la demande
-        $demande->update([
-            'statut' => 'En attente supérieur',
-        ]);
-
-        return redirect()->route('mes.demandes')->with(
-            'success',
-            'La demande a été soumise au supérieur hiérarchique avec succès.'
-        );
+        });
     }
 
-    //Export Excel
     public function exportExcel()
     {
         return Excel::download(

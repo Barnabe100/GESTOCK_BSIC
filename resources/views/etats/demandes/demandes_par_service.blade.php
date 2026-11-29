@@ -71,6 +71,9 @@
 
             <tr>
 
+                {{-- Correctif final D5 : référence métier de la demande. --}}
+                <th>N° demande</th>
+
                 <th>Objet</th>
 
                 <th>Date</th>
@@ -90,13 +93,19 @@
             @foreach ($demandes as $demande)
                 <tr>
 
+                    <td style="white-space: nowrap;">
+
+                        {{ $demande->numero }}
+
+                    </td>
+
                     <td>
 
                         {{ $demande->objet }}
 
                     </td>
 
-                    <td>
+                    <td style="white-space: nowrap;">
 
                         {{ $demande->date }}
 

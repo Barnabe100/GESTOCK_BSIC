@@ -125,9 +125,9 @@ class ConsultantSocleTest extends TestCase
         $cible = $this->compte(['Demandeur']);
 
         // Le rôle apparaît dans le formulaire existant (Role::all()), sans nouvelle interface.
-        $this->actingAs($admin)->get(route('users.edit', $cible->id))->assertOk()->assertSee('value="Consultant"', false);
+        $this->actingAs($admin)->get(route('users.edit', $cible))->assertOk()->assertSee('value="Consultant"', false);
 
-        $this->actingAs($admin)->put(route('users.update', $cible->id), ['name' => 'C', 'prenom' => 'P', 'email' => $cible->email,
+        $this->actingAs($admin)->put(route('users.update', $cible), ['name' => 'C', 'prenom' => 'P', 'email' => $cible->email,
             'roles' => ['Demandeur', 'Consultant']])->assertRedirect(route('users.index'));
 
         $this->assertTrue($cible->fresh()->hasAllRoles(['Demandeur', 'Consultant']));

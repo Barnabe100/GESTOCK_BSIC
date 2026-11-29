@@ -113,10 +113,10 @@ class ExportCommandesConsultantTest extends TestCase
         $consultant = $this->compte(['Consultant']);
         $partielle = Commande::where('numero_bon_commande', 'BC-PARTIELLE')->firstOrFail();
 
-        $this->actingAs($consultant)->get(route('commandes.show', $partielle->id))->assertForbidden();
-        $this->actingAs($consultant)->from('/commandes')->put(route('commandes.livrer', $partielle->id), ['date_livraison' => '2026-11-10',
+        $this->actingAs($consultant)->get(route('commandes.show', $partielle))->assertForbidden();
+        $this->actingAs($consultant)->from('/commandes')->put(route('commandes.livrer', $partielle), ['date_livraison' => '2026-11-10',
             'quantites' => [$partielle->articles()->first()->id => 1], 'jeton_reception' => (string) Str::uuid()])->assertForbidden();
-        $this->actingAs($consultant)->post(route('commandes.valider', $partielle->id))->assertForbidden();
+        $this->actingAs($consultant)->post(route('commandes.valider', $partielle))->assertForbidden();
 
         // Boutons d'export affichés au Consultant dans la liste des commandes.
         $this->actingAs($consultant)->get(route('commandes.index'))->assertOk()

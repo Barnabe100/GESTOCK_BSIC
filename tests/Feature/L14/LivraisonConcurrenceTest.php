@@ -68,7 +68,7 @@ class LivraisonConcurrenceTest extends TestCase
 
     private function livrer(Demande $demande)
     {
-        return $this->actingAs($this->gestionnaire)->from('/demandes-gestionnaire')->post(route('demandes.livrer', $demande->id));
+        return $this->actingAs($this->gestionnaire)->from('/demandes-gestionnaire')->post(route('demandes.livrer', $demande));
     }
 
     /**
@@ -94,7 +94,7 @@ PHP;
             'APP_BASE' => base_path(), 'APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql',
             'DB_DATABASE' => config('database.connections.mysql.database'),
             'SESSION_DRIVER' => 'array', 'CACHE_DRIVER' => 'array',
-            'C_UTILISATEUR' => (string) $this->gestionnaire->id, 'C_DEMANDE' => (string) $demande->id,
+            'C_UTILISATEUR' => (string) $this->gestionnaire->id, 'C_DEMANDE' => (string) $demande->ulid,
         ], null, 60);
         $p->start();
         $p->waitUntil(fn ($type, $sortie) => str_contains($sortie, '"debut"'));
@@ -112,7 +112,8 @@ PHP;
 
     private function sorties(Demande $demande): array
     {
-        return MouvementStock::where('type', 'SORTIE')->where('motif', 'Livraison demande N° '.$demande->id)->orderBy('id')
+        // Correctif final D2 : sorties retrouvées par leur origine.
+        return $demande->mouvementsDeStock()->where('type', 'SORTIE')->orderBy('id')
             ->get(['article_id', 'quantite'])->map(fn ($m) => [(int) $m->article_id, (int) $m->quantite])->all();
     }
 

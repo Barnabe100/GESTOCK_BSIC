@@ -14,7 +14,7 @@
 
             <div class="card-body">
 
-                <form method="POST" action="{{ route('commandes.update', $commande->id) }}">
+                <form method="POST" action="{{ route('commandes.update', $commande) }}">
                     @csrf
                     @method('PUT')
 

@@ -69,7 +69,7 @@ class DoubleComptageStockTest extends TestCase
             $parLigne[ArticleCommande::where('commande_id', $c->id)->where('article_id', $articleId)->value('id')] = $q;
         }
 
-        return $this->actingAs($this->receptionnaire)->from('/commandes')->put(route('commandes.livrer', $c->id),
+        return $this->actingAs($this->receptionnaire)->from('/commandes')->put(route('commandes.livrer', $c),
             ['date_livraison' => '2026-11-10', 'quantites' => $parLigne, 'jeton_reception' => $jeton ?? (string) Str::uuid()]);
     }
 

@@ -50,18 +50,18 @@
                                     <td>@include('includes.statut-demande')</td>
                                     <td>
                                         @if (auth()->user()->peutVoirDemande($demande))
-                                            <a href="{{ route('demandes.show', $demande->id) }}"
+                                            <a href="{{ route('demandes.show', $demande) }}"
                                                 class="btn btn-info btn-sm"><i class="fas fa-eye"></i></a>
                                         @endif
 
                                         @if (auth()->user()->peutConfirmerReception($demande))
                                             <button class="btn btn-success btn-sm" data-bs-toggle="modal"
-                                                data-bs-target="#receptionModal{{ $demande->id }}">
+                                                data-bs-target="#receptionModal{{ $demande->ulid }}">
                                                 <i class="fas fa-check-circle"></i>
                                             </button>
                                         @endif
 
-                                        <div class="modal fade" id="receptionModal{{ $demande->id }}">
+                                        <div class="modal fade" id="receptionModal{{ $demande->ulid }}">
                                             <div class="modal-dialog">
                                                 <div class="modal-content">
                                                     <div class="modal-header bg-success text-white">
@@ -69,7 +69,7 @@
                                                         <button type="button" class="btn-close"
                                                             data-bs-dismiss="modal"></button>
                                                     </div>
-                                                    <form action="{{ route('demandes.confirmer.reception', $demande->id) }}"
+                                                    <form action="{{ route('demandes.confirmer.reception', $demande) }}"
                                                         method="POST">
                                                         @csrf
                                                         @method('PUT')

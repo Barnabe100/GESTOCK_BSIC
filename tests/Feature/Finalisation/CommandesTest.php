@@ -64,7 +64,7 @@ class CommandesTest extends TestCase
 
     private function receptionner(User $par, Commande $c, array $quantites, ?string $jeton = null, string $date = '2026-11-25')
     {
-        return $this->actingAs($par)->from('/commandes')->put(route('commandes.livrer', $c->id),
+        return $this->actingAs($par)->from('/commandes')->put(route('commandes.livrer', $c),
             ['date_livraison' => $date, 'quantites' => $quantites, 'jeton_reception' => $jeton ?? (string) Str::uuid()]);
     }
 
@@ -74,12 +74,12 @@ class CommandesTest extends TestCase
     {
         foreach ([$this->validateur, $this->compte(['SuperAdmin']), $this->compte(['Demandeur'])] as $autre) {
             $c = $this->commande([[$this->article(), 2]]);
-            $this->actingAs($autre)->put(route('commandes.soumettre', $c->id))->assertForbidden();
+            $this->actingAs($autre)->put(route('commandes.soumettre', $c))->assertForbidden();
             $this->assertSame('En préparation', $c->fresh()->statut);
         }
 
         $c = $this->commande([[$this->article(), 2]]);
-        $this->actingAs($this->gestionnaire)->put(route('commandes.soumettre', $c->id))->assertRedirect(route('commandes.index'));
+        $this->actingAs($this->gestionnaire)->put(route('commandes.soumettre', $c))->assertRedirect(route('commandes.index'));
         $this->assertSame('Prête pour validation', $c->fresh()->statut);
         $this->assertSame($this->gestionnaire->id, (int) $c->fresh()->soumise_par);
     }
@@ -89,11 +89,11 @@ class CommandesTest extends TestCase
         // Un Gestionnaire qui est aussi ValidateurCommande soumet, puis tente de valider.
         $double = $this->compte(['Gestionnaire', 'ValidateurCommande']);
         $c = $this->commande([[$this->article(), 2]]);
-        $this->actingAs($double)->put(route('commandes.soumettre', $c->id));
-        $this->actingAs($double)->post(route('commandes.valider', $c->id))->assertForbidden();
+        $this->actingAs($double)->put(route('commandes.soumettre', $c));
+        $this->actingAs($double)->post(route('commandes.valider', $c))->assertForbidden();
         $this->assertFalse((bool) $c->fresh()->validation);
 
-        $this->actingAs($this->validateur)->from('/commandes')->post(route('commandes.valider', $c->id))
+        $this->actingAs($this->validateur)->from('/commandes')->post(route('commandes.valider', $c))
             ->assertSessionHas('success', 'Commande validée');
         $this->assertTrue((bool) $c->fresh()->validation);
         $this->assertSame($this->validateur->id, (int) $c->fresh()->validee_par);
@@ -107,16 +107,16 @@ class CommandesTest extends TestCase
         $sansPermission = $this->compte(['ValidateurCommande']);
         \Spatie\Permission\Models\Role::findByName('ValidateurCommande')->revokePermissionTo('valider-commande');
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
-        $this->actingAs($sansPermission->fresh())->post(route('commandes.valider', $c->id))->assertForbidden();
+        $this->actingAs($sansPermission->fresh())->post(route('commandes.valider', $c))->assertForbidden();
 
         // Permission sans le rôle (le Superieur l'avait reçue par erreur, N-13) : refus.
         $superieur = $this->compte(['Superieur']);
         $superieur->givePermissionTo('valider-commande');
-        $this->actingAs($superieur)->post(route('commandes.valider', $c->id))->assertForbidden();
+        $this->actingAs($superieur)->post(route('commandes.valider', $c))->assertForbidden();
         $this->assertFalse((bool) $c->fresh()->validation);
 
         // SuperAdmin (rôle et toutes les permissions), autre que le soumetteur : accepté.
-        $this->actingAs($this->compte(['SuperAdmin']))->from('/commandes')->post(route('commandes.valider', $c->id))
+        $this->actingAs($this->compte(['SuperAdmin']))->from('/commandes')->post(route('commandes.valider', $c))
             ->assertSessionHas('success', 'Commande validée');
     }
 
@@ -127,7 +127,7 @@ class CommandesTest extends TestCase
         $c = $this->commande([[$this->article(), 4]], ['statut' => 'Prête pour validation', 'validation' => 1]);
         $ligne = $c->articles()->first();
 
-        $this->actingAs($this->gestionnaire)->from('/commandes/'.$c->id)->put(route('article-commandes.update', $ligne->id), ['quantite' => 1, 'prix_unitaire' => 100])
+        $this->actingAs($this->gestionnaire)->from('/commandes/'.$c->id)->put(route('article-commandes.update', $ligne), ['quantite' => 1, 'prix_unitaire' => 100])
             ->assertSessionHas('error', 'Commande déjà validée');
         $this->assertSame(4, (int) $ligne->fresh()->quantite);
 
@@ -160,7 +160,7 @@ class CommandesTest extends TestCase
 
         // Quantité négative ou date absente : refus, rien d'écrit.
         $this->receptionner($this->gestionnaire, $c, [$l1->id => -1])->assertSessionHasErrors('quantites.'.$l1->id);
-        $this->actingAs($this->gestionnaire)->put(route('commandes.livrer', $c->id), ['quantites' => [$l1->id => 1], 'jeton_reception' => (string) Str::uuid()])
+        $this->actingAs($this->gestionnaire)->put(route('commandes.livrer', $c), ['quantites' => [$l1->id => 1], 'jeton_reception' => (string) Str::uuid()])
             ->assertSessionHasErrors('date_livraison');
         // Aucune quantité saisie.
         $this->receptionner($this->gestionnaire, $c, [$l1->id => 0])->assertSessionHas('error', 'Aucune quantité reçue n’a été saisie.');
@@ -191,7 +191,7 @@ class CommandesTest extends TestCase
         $this->assertSame(1, ReceptionCommande::count());
 
         // Sans jeton : refus (le formulaire en fournit toujours un).
-        $this->actingAs($this->gestionnaire)->put(route('commandes.livrer', $c->id), ['date_livraison' => '2026-11-25', 'quantites' => [$ligne->id => 1]])
+        $this->actingAs($this->gestionnaire)->put(route('commandes.livrer', $c), ['date_livraison' => '2026-11-25', 'quantites' => [$ligne->id => 1]])
             ->assertSessionHasErrors('jeton_reception');
         $this->assertSame(1, MouvementStock::count());
     }

@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\Gate;
 
 class UserController extends Controller
 {
+    use Concerns\ResoutIdentifiantsPublics;
+
     /** Messages de validation de l'adresse e-mail (création et modification). */
     public const MESSAGES_EMAIL = [
         'email.required' => 'L\'adresse e-mail est obligatoire.',
@@ -130,18 +132,28 @@ class UserController extends Controller
 
     public function show($id)
     {
-        $user = User::with(['roles', 'agence', 'departement', 'service'])->findOrFail($id);
+        $user = $this->trouverParIdentifiantPublic(User::class, $id, fn ($q) => $q->with(['roles', 'agence', 'departement', 'service']));
 
         $this->authorize('view', $user);
+
+        // D14 : ancienne URL numérique, une fois l'accès vérifié -> URL ULID (302).
+        if ($redirection = $this->versUrlCanonique($user, $id)) {
+            return $redirection;
+        }
 
         return view('users.show', compact('user'));
     }
 
     public function edit($id)
     {
-        $user = User::findOrFail($id);
+        $user = $this->trouverParIdentifiantPublic(User::class, $id);
 
         $this->authorize('update', $user);
+
+        // D14 : ancienne URL numérique, une fois l'accès vérifié -> URL ULID (302).
+        if ($redirection = $this->versUrlCanonique($user, $id)) {
+            return $redirection;
+        }
 
         $roles = Role::all();
         $agences = Agence::all();
@@ -157,7 +169,7 @@ class UserController extends Controller
 
     public function update(Request $request, $id)
     {
-        $user = User::findOrFail($id);
+        $user = $this->trouverParIdentifiantPublic(User::class, $id);
 
         $this->authorize('update', $user);
 
@@ -328,7 +340,7 @@ class UserController extends Controller
     }
     public function destroy($id)
     {
-        $user = User::findOrFail($id);
+        $user = $this->trouverParIdentifiantPublic(User::class, $id);
 
         // Q9 (décision validée) : un compte qui porte un historique métier
         // n'est jamais supprimé physiquement ; il est désactivé et conservé.
@@ -376,7 +388,7 @@ class UserController extends Controller
     //Blocage et deblocage d'un utilisateur
     public function bloquer($id)
     {
-        $user = User::findOrFail($id);
+        $user = $this->trouverParIdentifiantPublic(User::class, $id);
 
         $this->authorize('bloquer', $user);
 
@@ -393,7 +405,7 @@ class UserController extends Controller
 
     public function debloquer($id)
     {
-        $user = User::findOrFail($id);
+        $user = $this->trouverParIdentifiantPublic(User::class, $id);
 
         $this->authorize('bloquer', $user);
 
@@ -411,7 +423,7 @@ class UserController extends Controller
     // Q9 : réactivation d'un compte désactivé (utilisateurs habilités seulement)
     public function reactiver($id)
     {
-        $user = User::findOrFail($id);
+        $user = $this->trouverParIdentifiantPublic(User::class, $id);
 
         $this->authorize('desactiver', $user);
 

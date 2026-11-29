@@ -183,7 +183,7 @@
 
                                                 <!-- détail -->
 
-                                                <a href="{{ route('demandes.show', $demande->id) }}"
+                                                <a href="{{ route('demandes.show', $demande) }}"
                                                     class="btn btn-info btn-sm">
 
                                                     <i class="fas fa-eye"></i>
@@ -192,7 +192,7 @@
 
                                                 <!-- validation finale -->
 
-                                                <form action="{{ route('demandes.validation.finale', $demande->id) }}"
+                                                <form action="{{ route('demandes.validation.finale', $demande) }}"
                                                     method="POST" class="d-inline">
 
                                                     @csrf
@@ -217,7 +217,7 @@
                                                 <!-- rejet final -->
 
                                                 <button type="button" title="Rejeter" class="btn btn-danger btn-sm"
-                                                    data-bs-toggle="modal" data-bs-target="#rejetModal{{ $demande->id }}">
+                                                    data-bs-toggle="modal" data-bs-target="#rejetModal{{ $demande->ulid }}">
 
                                                     <i class="fas fa-times"></i>
 
@@ -228,13 +228,13 @@
                                         </tr>
 
 
-                                        <div class="modal fade" id="rejetModal{{ $demande->id }}" tabindex="-1">
+                                        <div class="modal fade" id="rejetModal{{ $demande->ulid }}" tabindex="-1">
 
                                             <div class="modal-dialog">
 
                                                 <div class="modal-content">
 
-                                                    <form action="{{ route('demandes.rejet.finale', $demande->id) }}"
+                                                    <form action="{{ route('demandes.rejet.finale', $demande) }}"
                                                         method="POST">
 
                                                         @csrf
@@ -266,7 +266,7 @@
 
                                                             </label>
 
-                                                            <textarea name="motif_rejet" class="form-control" rows="4" required></textarea>
+                                                            <textarea name="motif_rejet" class="form-control" rows="4" maxlength="1000" required></textarea>
 
                                                         </div>
 
@@ -371,7 +371,7 @@
 
                                             <td>
 
-                                                <a href="{{ route('demandes.show', $demande->id) }}"
+                                                <a href="{{ route('demandes.show', $demande) }}"
                                                     class="btn btn-info btn-sm">
 
                                                     <i class="fas fa-eye"></i>
@@ -458,7 +458,7 @@
 
                                             <td>
 
-                                                <a href="{{ route('demandes.show', $demande->id) }}"
+                                                <a href="{{ route('demandes.show', $demande) }}"
                                                     class="btn btn-info btn-sm">
 
                                                     <i class="fas fa-eye"></i>

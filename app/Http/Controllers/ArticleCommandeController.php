@@ -13,10 +13,17 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class ArticleCommandeController extends Controller
 {
+    use Concerns\ResoutIdentifiantsPublics;
 
 
     public function store(Request $request)
     {
+        // Lot 3 (D13) : le formulaire envoie l'ULID public de la commande ; il est
+        // converti en clé interne avant les contrôles existants (inchangés).
+        if (\Illuminate\Support\Str::isUlid((string) $request->input('commande_id'))) {
+            $request->merge(['commande_id' => Commande::where('ulid', strtolower($request->input('commande_id')))->value('id')]);
+        }
+
         // Quantité et prix contrôlés côté serveur (plus de ligne à −5).
         $request->validate([
             'commande_id' => 'required|integer|exists:commandes,id',
@@ -119,7 +126,7 @@ class ArticleCommandeController extends Controller
         $id
     ) {
 
-        $ligne = ArticleCommande::findOrFail($id);
+        $ligne = $this->trouverParIdentifiantPublic(ArticleCommande::class, $id);
 
         $commande = $ligne->commande;
 
@@ -205,7 +212,7 @@ class ArticleCommandeController extends Controller
 
     public function destroy($id)
     {
-        $ligne = ArticleCommande::findOrFail($id);
+        $ligne = $this->trouverParIdentifiantPublic(ArticleCommande::class, $id);
 
         // Socle des droits : aucune ligne supprimée d'une commande validée
         // (condition de l'interface), message existant.

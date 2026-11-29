@@ -20,6 +20,54 @@ class Article extends Model
         'type_article_id',
     ];
 
+    protected $casts = [
+        'parametre_le' => 'datetime',
+    ];
+
+    /**
+     * Anomalie A : le premier paramétrage complet (prix, stock initial et stock
+     * de sécurité renseignés) est mémorisé une fois pour toutes dans
+     * `parametre_le`. Il n'est jamais effacé par l'application.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Article $article) {
+            if ($article->parametre_le === null && $article->estCompletementParametre()) {
+                $article->parametre_le = now();
+            }
+
+            if ($article->isDirty('parametre_le') && $article->getOriginal('parametre_le') !== null) {
+                $article->parametre_le = $article->getOriginal('parametre_le');
+            }
+        });
+    }
+
+    /** Valeurs ACTUELLES complètes (prix, stock initial, stock de sécurité). */
+    public function estCompletementParametre(): bool
+    {
+        return $this->prix_unitaire !== null
+            && $this->stock_initial !== null
+            && $this->stock_securite !== null;
+    }
+
+    /**
+     * D2 et anomalie A (décisions validées) : articles proposés aux demandeurs.
+     *
+     * Un article est éligible dès qu'il a été correctement paramétré AU MOINS
+     * UNE FOIS (`parametre_le` renseigné) et tant qu'il n'est pas archivé.
+     * Ni le stock actuel (même nul) ni le prix actuel (même effacé) ne retirent
+     * l'éligibilité ; le contrôle réel du stock a lieu à la livraison.
+     */
+    public function scopeEligiblesCatalogue($query)
+    {
+        return $query->where('archiver', 0)->whereNotNull('parametre_le');
+    }
+
+    public function estEligibleCatalogue(): bool
+    {
+        return ! $this->archiver && $this->parametre_le !== null;
+    }
+
     public function categorie()
     {
         return $this->belongsTo(Categorie::class);

@@ -2,12 +2,43 @@
 
 namespace App\Models;
 
+use App\Demandes\NumerotationDemandes;
+use App\Models\Concerns\AIdentifiantPublic;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Demande extends Model
 {
     use HasFactory;
+    use AIdentifiantPublic;
+
+    /**
+     * D12 : numéro métier attribué à la création, de façon centralisée et
+     * atomique, puis immuable pendant toute la vie de la demande.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Demande $demande) {
+            if (empty($demande->numero)) {
+                $annee = (int) ($demande->created_at ?? now())->format('Y');
+                $demande->numero = app(NumerotationDemandes::class)->prochainNumero($annee);
+            }
+        });
+
+        static::updating(function (Demande $demande) {
+            if ($demande->isDirty('numero') && $demande->getOriginal('numero') !== null) {
+                throw new \LogicException('Le numéro d’une demande ne peut pas être modifié.');
+            }
+        });
+
+        // Correctif final D2 : une demande à l'origine d'un mouvement de stock
+        // n'est jamais supprimée physiquement (archivage seulement).
+        static::deleting(function (Demande $demande) {
+            if ($demande->aGenereDesMouvementsDeStock()) {
+                throw new \LogicException('Cette demande a généré des mouvements de stock : elle ne peut pas être supprimée, seulement archivée.');
+            }
+        });
+    }
 
     protected $fillable = [
         'date',
@@ -105,6 +136,56 @@ class Demande extends Model
             User::class,
             'validateur_final_id'
         );
+    }
+
+    /**
+     * Correctif final D2 : mouvements de stock issus de cette demande (origine
+     * enregistrée, ou ancien motif exact des livraisons antérieures).
+     */
+    public function mouvementsDeStock()
+    {
+        return MouvementStock::where(function ($q) {
+            $q->where(fn ($s) => $s->where('source_type', \App\Stock\OrigineMouvement::DEMANDE)->where('source_id', $this->id))
+                ->orWhere(fn ($s) => $s->whereNull('source_type')->where('type', 'SORTIE')
+                    ->where('motif', \App\Stock\OrigineMouvement::ancienMotifLivraisonDemande($this)));
+        });
+    }
+
+    public function aGenereDesMouvementsDeStock(): bool
+    {
+        return $this->mouvementsDeStock()->exists();
+    }
+
+    /** D6 : journal des décisions, dans l'ordre chronologique. */
+    public function historique()
+    {
+        return $this->hasMany(HistoriqueDemande::class)->orderBy('id');
+    }
+
+    /**
+     * Anomalie C : demandes ACTUELLEMENT rejetées à un niveau donné, c'est-à-dire
+     * renvoyées en préparation pour correction et dont le dernier événement du
+     * journal est un rejet de ce niveau ($action : rejet_superieur,
+     * rejet_gestionnaire, rejet_final). Même définition que le motif actif (D7) :
+     * dès la nouvelle soumission (ou un rejet d'un autre niveau), la demande
+     * quitte cette liste ; l'ancienne décision reste dans l'historique.
+     */
+    public function scopeRejeteeActuellementPar($query, string $action)
+    {
+        return $query->where('statut', 'En préparation')
+            ->whereExists(function ($q) use ($action) {
+                $q->selectRaw('1')
+                    ->from('historique_demandes as h')
+                    ->whereColumn('h.demande_id', 'demandes.id')
+                    ->where('h.action', $action)
+                    ->whereRaw('h.id = (SELECT MAX(h2.id) FROM historique_demandes h2 WHERE h2.demande_id = demandes.id)');
+            });
+    }
+
+    /** D7 : motif de rejet actif, déduit du journal (jamais des colonnes commentaire_*). */
+    public function motifRejetActif(): ?HistoriqueDemande
+    {
+        return app(\App\Demandes\JournalDemandes::class)->motifActif($this);
     }
 
     public function articleDemandes()

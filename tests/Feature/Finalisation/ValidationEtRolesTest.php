@@ -58,7 +58,7 @@ class ValidationEtRolesTest extends TestCase
         $sup2 = $this->compte('Demandeur');
         $demandeur = $this->compte('Demandeur');
         foreach ([$sup1, $sup2] as $s) {
-            $this->actingAs($admin)->put(route('users.update', $s->id), ['name' => 'S', 'prenom' => 'P', 'email' => $s->email,
+            $this->actingAs($admin)->put(route('users.update', $s), ['name' => 'S', 'prenom' => 'P', 'email' => $s->email,
                 'agence_id' => $this->agence->id, 'superieur' => 1, 'roles' => ['Demandeur']])->assertRedirect(route('users.index'));
         }
         $this->assertTrue($sup1->fresh()->hasRole('Superieur'));
@@ -66,15 +66,15 @@ class ValidationEtRolesTest extends TestCase
 
         // Demande d'un demandeur : l'un OU l'autre supérieur valide (alternatifs).
         $d1 = $this->demande($demandeur);
-        $this->actingAs($sup2->fresh())->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $d1->id))
+        $this->actingAs($sup2->fresh())->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $d1))
             ->assertSessionHas('success', 'Demande validée.');
         $this->assertSame('En attente gestionnaire', $d1->fresh()->statut);
 
         // Demande du supérieur 1 : refus pour lui-même, validation par son collègue.
         $d2 = $this->demande($sup1);
-        $this->actingAs($sup1->fresh())->put(route('demandes.valider.superieur', $d2->id))->assertForbidden();
-        $this->actingAs($sup1->fresh())->put(route('demandes.rejeter.superieur', $d2->id))->assertForbidden();
-        $this->actingAs($sup2->fresh())->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $d2->id))
+        $this->actingAs($sup1->fresh())->put(route('demandes.valider.superieur', $d2))->assertForbidden();
+        $this->actingAs($sup1->fresh())->put(route('demandes.rejeter.superieur', $d2))->assertForbidden();
+        $this->actingAs($sup2->fresh())->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $d2))
             ->assertSessionHas('success', 'Demande validée.');
         $this->assertSame($sup2->id, (int) $d2->fresh()->superieur_id);
 
@@ -92,13 +92,13 @@ class ValidationEtRolesTest extends TestCase
         $sup2 = $this->compte(['Demandeur', 'Superieur'], ['superieur' => 1]);
         $troisieme = $this->compte('Demandeur');
 
-        $this->actingAs($admin)->from('/users/'.$troisieme->id.'/edit')->put(route('users.update', $troisieme->id), ['name' => 'T', 'prenom' => 'P',
+        $this->actingAs($admin)->from('/users/'.$troisieme->id.'/edit')->put(route('users.update', $troisieme), ['name' => 'T', 'prenom' => 'P',
             'email' => $troisieme->email, 'agence_id' => $this->agence->id, 'superieur' => 1, 'roles' => ['Demandeur']])
             ->assertSessionHas('error', 'Deux supérieurs sont déjà désignés pour cette entité. Indiquez le supérieur remplacé.');
         $this->assertFalse($troisieme->fresh()->hasRole('Superieur'));
 
         // Délégation (supérieur absent) : remplacement explicite, avec historique.
-        $this->actingAs($admin)->put(route('users.update', $troisieme->id), ['name' => 'T', 'prenom' => 'P', 'email' => $troisieme->email,
+        $this->actingAs($admin)->put(route('users.update', $troisieme), ['name' => 'T', 'prenom' => 'P', 'email' => $troisieme->email,
             'agence_id' => $this->agence->id, 'superieur' => 1, 'superieur_remplace_id' => $sup1->id, 'roles' => ['Demandeur']])
             ->assertRedirect(route('users.index'));
         $this->assertFalse($sup1->fresh()->hasRole('Superieur'));
@@ -111,7 +111,7 @@ class ValidationEtRolesTest extends TestCase
         // Un remplacé d'une autre entité est refusé.
         $ailleurs = $this->compte(['Demandeur', 'Superieur'], ['superieur' => 1, 'agence_id' => Agence::factory()->create()->id]);
         $quatrieme = $this->compte('Demandeur');
-        $this->actingAs($admin)->put(route('users.update', $quatrieme->id), ['name' => 'Q', 'prenom' => 'P', 'email' => $quatrieme->email,
+        $this->actingAs($admin)->put(route('users.update', $quatrieme), ['name' => 'Q', 'prenom' => 'P', 'email' => $quatrieme->email,
             'agence_id' => $this->agence->id, 'superieur' => 1, 'superieur_remplace_id' => $ailleurs->id, 'roles' => ['Demandeur']])
             ->assertSessionHas('error', 'Le supérieur remplacé doit être un supérieur en fonction de la même entité.');
         $this->assertTrue($ailleurs->fresh()->hasRole('Superieur'));
@@ -142,9 +142,9 @@ class ValidationEtRolesTest extends TestCase
         $demA = $this->compte('Demandeur', ['agence_id' => $siege->id, 'departement_id' => $depA->id]);
         $demB = $this->compte('Demandeur', ['agence_id' => $siege->id, 'departement_id' => $depB->id]);
 
-        $this->actingAs($supA)->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $this->demande($demA)->id))
+        $this->actingAs($supA)->from('/demandes-a-valider')->put(route('demandes.valider.superieur', $this->demande($demA)))
             ->assertSessionHas('success', 'Demande validée.');
-        $this->actingAs($supA)->put(route('demandes.valider.superieur', $this->demande($demB)->id))->assertForbidden();
+        $this->actingAs($supA)->put(route('demandes.valider.superieur', $this->demande($demB)))->assertForbidden();
     }
 
     // ---------------- Q1 : SuperAdmin ----------------
@@ -160,8 +160,8 @@ class ValidationEtRolesTest extends TestCase
 
         foreach ($etats as [$valider, $rejeter, $attr]) {
             $d = $this->demande($sa, $attr);
-            $this->actingAs($sa)->put(route('demandes.'.$valider, $d->id), ['quantite_accordee' => [$d->articles()->first()->article_id => 1]])->assertForbidden();
-            $this->actingAs($sa)->put(route('demandes.'.$rejeter, $d->id))->assertForbidden();
+            $this->actingAs($sa)->put(route('demandes.'.$valider, $d), ['quantite_accordee' => [$d->articles()->first()->article_id => 1]])->assertForbidden();
+            $this->actingAs($sa)->put(route('demandes.'.$rejeter, $d))->assertForbidden();
             $this->assertSame($attr['statut'], $d->fresh()->statut);
         }
     }
@@ -174,18 +174,18 @@ class ValidationEtRolesTest extends TestCase
         $prete = ['statut' => 'En attente livraison', 'validation_superieur' => 1, 'validation_gestionnaire' => 1, 'validation_finale' => 1];
 
         $d = $this->demande($gest, $prete);
-        $this->actingAs($gest)->from('/demandes-gestionnaire')->post(route('demandes.livrer', $d->id))->assertRedirect('/demandes-gestionnaire');
+        $this->actingAs($gest)->from('/demandes-gestionnaire')->post(route('demandes.livrer', $d))->assertRedirect('/demandes-gestionnaire');
         $this->assertSame(1, (int) $d->fresh()->livraison);
 
         // Sans la permission de livraison, même sa propre demande : refus.
         $dem = $this->compte('Demandeur');
         $d2 = $this->demande($dem, $prete);
-        $this->actingAs($dem)->post(route('demandes.livrer', $d2->id))->assertForbidden();
+        $this->actingAs($dem)->post(route('demandes.livrer', $d2))->assertForbidden();
         $this->assertSame(0, (int) $d2->fresh()->livraison);
 
         // La livraison ne donne aucun droit de validation sur sa propre demande.
         $d3 = $this->demande($gest, ['statut' => 'En attente gestionnaire', 'validation_superieur' => 1]);
-        $this->actingAs($gest)->put(route('demandes.valider', $d3->id), ['quantite_accordee' => [$d3->articles()->first()->article_id => 1]])->assertForbidden();
+        $this->actingAs($gest)->put(route('demandes.valider', $d3), ['quantite_accordee' => [$d3->articles()->first()->article_id => 1]])->assertForbidden();
     }
 
     // ---------------- Rôles : Admin, auto-attribution, historique ----------------
@@ -195,25 +195,25 @@ class ValidationEtRolesTest extends TestCase
         $admin = $this->compte('Admin');
         $cible = $this->compte('Demandeur');
 
-        $this->actingAs($admin)->put(route('users.update', $cible->id), ['name' => 'C', 'prenom' => 'P', 'email' => $cible->email,
+        $this->actingAs($admin)->put(route('users.update', $cible), ['name' => 'C', 'prenom' => 'P', 'email' => $cible->email,
             'roles' => ['Demandeur', 'Admin']])->assertRedirect(route('users.index'));
         $this->assertTrue($cible->fresh()->hasRole('Admin'));
         $this->assertDatabaseHas('historique_roles', ['user_id' => $cible->id, 'role' => 'Admin', 'action' => 'attribue', 'origine' => 'formulaire', 'effectue_par' => $admin->id]);
 
         // Retrait tracé également.
-        $this->actingAs($admin)->put(route('users.update', $cible->id), ['name' => 'C', 'prenom' => 'P', 'email' => $cible->email, 'roles' => ['Demandeur']]);
+        $this->actingAs($admin)->put(route('users.update', $cible), ['name' => 'C', 'prenom' => 'P', 'email' => $cible->email, 'roles' => ['Demandeur']]);
         $this->assertDatabaseHas('historique_roles', ['user_id' => $cible->id, 'role' => 'Admin', 'action' => 'retire', 'effectue_par' => $admin->id]);
 
         // Jamais à soi-même, quel que soit le rôle.
         foreach (['Admin', 'SuperAdmin'] as $role) {
             $acteur = $this->compte($role);
-            $this->actingAs($acteur)->put(route('users.update', $acteur->id), ['name' => 'X', 'prenom' => 'P', 'email' => $acteur->email,
+            $this->actingAs($acteur)->put(route('users.update', $acteur), ['name' => 'X', 'prenom' => 'P', 'email' => $acteur->email,
                 'roles' => [$role, 'Gestionnaire']]);
             $this->assertFalse($acteur->fresh()->hasRole('Gestionnaire'));
         }
 
         // Le rôle SuperAdmin reste réservé au SuperAdmin.
-        $this->actingAs($admin)->put(route('users.update', $cible->id), ['name' => 'C', 'prenom' => 'P', 'email' => $cible->email,
+        $this->actingAs($admin)->put(route('users.update', $cible), ['name' => 'C', 'prenom' => 'P', 'email' => $cible->email,
             'roles' => ['SuperAdmin']])->assertForbidden();
         $this->assertSame(0, HistoriqueRole::where('role', 'SuperAdmin')->count());
     }

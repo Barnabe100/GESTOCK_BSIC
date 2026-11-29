@@ -100,7 +100,7 @@
                 @foreach ($demandes->groupBy(fn($d) => $d->user->agence->nom ?? 'Sans agence') as $agence => $listeDemandes)
                     <tr>
 
-                        <td colspan="7" class="agence-row">
+                        <td colspan="8" class="agence-row">
 
                             AGENCE :
                             {{ strtoupper($agence) }}
@@ -119,6 +119,9 @@
 
                                 $categories[$categorie][] = [
                                     'date' => $demande->date,
+
+                                    // Correctif final D5 : référence métier de la demande.
+                                    'numero' => $demande->numero,
 
                                     'article' => $ligne->article->libelle,
 
@@ -155,7 +158,7 @@
                         @endphp
                         <tr>
 
-                            <td colspan="7"
+                            <td colspan="8"
                                 style="
                         background:#f2f2f2;
                         font-weight:bold;
@@ -175,6 +178,12 @@
                             <th>
 
                                 DATE
+
+                            </th>
+
+                            <th>
+
+                                N° DEMANDE
 
                             </th>
 
@@ -225,9 +234,15 @@
                         @foreach ($lignes as $ligne)
                             <tr>
 
-                                <td>
+                                <td style="white-space: nowrap;">
 
                                     {{ $ligne['date'] }}
+
+                                </td>
+
+                                <td style="white-space: nowrap;">
+
+                                    {{ $ligne['numero'] }}
 
                                 </td>
 
@@ -278,7 +293,7 @@
 
                         <tr>
 
-                            <td colspan="6"
+                            <td colspan="7"
                                 style="
                         text-align:left;
                         font-weight:bold;
@@ -312,7 +327,7 @@
 
                     <tr>
 
-                        <td colspan="6"
+                        <td colspan="7"
                             style="
                     text-align:left;
                     font-weight:bold;
@@ -338,7 +353,7 @@
             @else
                 <tr>
 
-                    <td colspan="7"
+                    <td colspan="8"
                         style="
                 font-weight:bold;
                 background-color:#f2f2f2;

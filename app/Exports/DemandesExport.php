@@ -19,6 +19,9 @@ class DemandesExport implements FromCollection, WithHeadings, WithStyles
 
                 return [
 
+                    // D16 : référence métier de la demande.
+                    'numero' => $demande->numero,
+
                     'objet' => $demande->objet,
 
                     'date' => $demande->date,
@@ -37,6 +40,7 @@ class DemandesExport implements FromCollection, WithHeadings, WithStyles
     public function headings(): array
     {
         return [
+            'Numéro',
             'Objet',
             'Date',
             'Utilisateur',
