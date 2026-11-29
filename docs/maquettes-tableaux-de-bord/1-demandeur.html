@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Maquette GESTOK : tableau de bord du demandeur</title>
+    <link rel="stylesheet" href="maquettes.css">
+</head>
+<body>
+<div class="cadre">
+    <nav class="menu">
+        <div class="logo">GESTOK</div>
+        <a href="#" class="actif">Tableau de bord</a>
+        <a href="#">Mes demandes</a>
+        <a href="#">Demandes de l'agence</a>
+    </nav>
+    <div class="principal">
+        <div class="barre"><span class="bouton-menu">≡</span><span>Awa OUEDRAOGO ▾</span></div>
+        <div class="bandeau-maquette">MAQUETTE, proposition soumise à validation. Toutes les données sont <b>fictives</b>.</div>
+        <main class="contenu">
+            <div class="titre-page">
+                <div>
+                    <h1>Bonjour Awa</h1>
+                    <p>Suivi de vos demandes de fournitures.</p>
+                </div>
+                <div>
+                    <a class="btn succes" href="#">+ Nouvelle demande</a>
+                    <a class="btn clair" href="#">Toutes mes demandes</a>
+                </div>
+            </div>
+
+            <div class="alerte-bloc danger">
+                <b>1 demande rejetée est à corriger.</b> DEM-2026-000131, « Cartouches imprimante » : motif du supérieur hiérarchique
+                « Merci de préciser le besoin réel du service. » (28/11/2026). <a href="#">Corriger la demande</a>
+            </div>
+
+            <section class="kpis">
+                <div class="kpi gris"><div class="libelle">En préparation</div><div class="valeur">2</div><div class="detail">dont 1 rejetée à corriger</div></div>
+                <div class="kpi alerte"><div class="libelle">En cours de validation</div><div class="valeur">3</div><div class="detail">supérieur 1 · gestionnaire 1 · validation finale 1</div></div>
+                <div class="kpi info"><div class="libelle">À réceptionner</div><div class="valeur">1</div><div class="detail">livrée, réception à confirmer</div></div>
+                <div class="kpi succes"><div class="libelle">Clôturées</div><div class="valeur">14</div><div class="detail">depuis le 1er janvier 2026</div></div>
+            </section>
+
+            <div class="grille">
+                <div>
+                    <div class="carte">
+                        <div class="entete">Mes demandes en cours <span class="muet" style="color:#dbe6ff">6 demandes</span></div>
+                        <div class="corps">
+                            <table>
+                                <thead><tr><th>Numéro</th><th>Objet</th><th>Étape actuelle</th><th style="width:150px">Avancement</th><th>Dernière action</th></tr></thead>
+                                <tbody>
+                                <tr><td class="nowrap">DEM-2026-000131</td><td>Cartouches imprimante</td><td><span class="badge danger">À corriger</span></td><td><div class="etapes"><span class="rejet"></span><span></span><span></span><span></span><span></span></div></td><td class="nowrap">28/11 · rejet</td></tr>
+                                <tr><td class="nowrap">DEM-2026-000140</td><td>Papeterie réunion</td><td><span class="badge clair">En préparation</span></td><td><div class="etapes"><span class="encours"></span><span></span><span></span><span></span><span></span></div></td><td class="nowrap">29/11 · création</td></tr>
+                                <tr><td class="nowrap">DEM-2026-000128</td><td>Classeurs archives</td><td><span class="badge attente">Supérieur</span></td><td><div class="etapes"><span class="fait"></span><span class="encours"></span><span></span><span></span><span></span></div></td><td class="nowrap">27/11 · soumission</td></tr>
+                                <tr><td class="nowrap">DEM-2026-000122</td><td>Agrafeuses</td><td><span class="badge info">Gestionnaire</span></td><td><div class="etapes"><span class="fait"></span><span class="fait"></span><span class="encours"></span><span></span><span></span></div></td><td class="nowrap">26/11 · validation</td></tr>
+                                <tr><td class="nowrap">DEM-2026-000117</td><td>Toner salle B</td><td><span class="badge sombre">Validation finale</span></td><td><div class="etapes"><span class="fait"></span><span class="fait"></span><span class="fait"></span><span class="encours"></span><span></span></div></td><td class="nowrap">25/11 · quantités</td></tr>
+                                <tr><td class="nowrap">DEM-2026-000109</td><td>Ramettes A4</td><td><span class="badge gris">À réceptionner</span></td><td><div class="etapes"><span class="fait"></span><span class="fait"></span><span class="fait"></span><span class="fait"></span><span class="encours"></span></div></td><td class="nowrap">24/11 · livrée <a class="btn petit" href="#">Confirmer</a></td></tr>
+                                </tbody>
+                            </table>
+                            <div class="legende"><span><i style="background:#198754"></i>étape franchie</span><span><i style="background:#ffc107"></i>étape en cours</span><span><i style="background:#dc3545"></i>rejet à corriger</span><span>Étapes : demandeur, supérieur, gestionnaire, validation finale, livraison et réception</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <div class="carte">
+                        <div class="entete gris">Dernières activités</div>
+                        <div class="corps">
+                            <ul class="fil">
+                                <li class="rejet"><b>28/11 14:05</b> · DEM-2026-000131 rejetée par le supérieur hiérarchique</li>
+                                <li class="ok"><b>27/11 09:12</b> · DEM-2026-000128 soumise</li>
+                                <li class="ok"><b>26/11 16:40</b> · DEM-2026-000122 validée par le supérieur</li>
+                                <li class="ok"><b>24/11 11:03</b> · DEM-2026-000109 livrée</li>
+                                <li><b>22/11 10:20</b> · DEM-2026-000101 réception confirmée par M. KABORE</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="carte">
+                        <div class="entete gris">Dernières demandes clôturées</div>
+                        <div class="corps">
+                            <table>
+                                <tbody>
+                                <tr><td class="nowrap">DEM-2026-000101</td><td>Stylos</td><td class="nowrap">22/11</td></tr>
+                                <tr><td class="nowrap">DEM-2026-000094</td><td>Chemises cartonnées</td><td class="nowrap">15/11</td></tr>
+                                <tr><td class="nowrap">DEM-2026-000088</td><td>Toner salle A</td><td class="nowrap">09/11</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-conception">
+                <b>Données utilisées :</b> demandes du compte connecté uniquement (statut, ULID pour les liens, numéro métier), motif de rejet actif
+                (journal), événements du journal de ses demandes. <b>Jamais transmis :</b> stock disponible, seuils, quantités des autres demandeurs,
+                montants, indicateurs globaux.
+            </div>
+        </main>
+        <footer>© 2026 GESTION DE STOCKS · maquette</footer>
+    </div>
+</div>
+</body>
+</html>

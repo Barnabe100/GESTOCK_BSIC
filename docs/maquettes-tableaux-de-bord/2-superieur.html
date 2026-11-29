@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Maquette GESTOK : tableau de bord du supérieur</title>
+    <link rel="stylesheet" href="maquettes.css">
+</head>
+<body>
+<div class="cadre">
+    <nav class="menu">
+        <div class="logo">GESTOK</div>
+        <a href="#" class="actif">Tableau de bord</a>
+        <a href="#">Demandes à valider</a>
+        <a href="#">Mes demandes</a>
+        <a href="#">Demandes de l'agence</a>
+    </nav>
+    <div class="principal">
+        <div class="barre"><span class="bouton-menu">≡</span><span>Issa SAWADOGO ▾</span></div>
+        <div class="bandeau-maquette">MAQUETTE, proposition soumise à validation. Toutes les données sont <b>fictives</b>.</div>
+        <main class="contenu">
+            <div class="titre-page">
+                <div>
+                    <h1>Validation hiérarchique</h1>
+                    <p>Périmètre : Agence Koudougou (titulaire) · Agence Kaya (remplacement temporaire jusqu'au 15/12/2026)</p>
+                </div>
+                <div><a class="btn" href="#">Ouvrir la liste à valider</a></div>
+            </div>
+
+            <div class="alerte-bloc attention"><b>2 demandes attendent votre décision depuis plus de 3 jours ouvrés.</b> Délai calculé depuis la soumission (journal des décisions).</div>
+
+            <section class="kpis">
+                <div class="kpi alerte"><div class="libelle">À valider</div><div class="valeur">5</div><div class="detail">dont 2 depuis plus de 3 jours</div></div>
+                <div class="kpi danger"><div class="libelle">Rejetées en cours de correction</div><div class="valeur">1</div><div class="detail">rejets actifs du niveau supérieur</div></div>
+                <div class="kpi succes"><div class="libelle">Validées ce mois-ci</div><div class="valeur">18</div><div class="detail">par vous ou le second titulaire</div></div>
+                <div class="kpi info"><div class="libelle">Délai moyen de décision</div><div class="valeur">1,4 j</div><div class="detail">30 derniers jours</div></div>
+            </section>
+
+            <div class="carte">
+                <div class="entete">À traiter en priorité <span class="muet" style="color:#dbe6ff">triées par ancienneté</span></div>
+                <div class="corps">
+                    <table>
+                        <thead><tr><th>Numéro</th><th>Demandeur</th><th>Entité</th><th>Objet</th><th>Soumise le</th><th>Attente</th><th>Actions</th></tr></thead>
+                        <tbody>
+                        <tr><td class="nowrap">DEM-2026-000118</td><td>B. ZONGO</td><td>Koudougou</td><td>Encre et toner</td><td class="nowrap">24/11/2026</td><td><span class="badge danger">5 j</span></td><td class="nowrap"><a class="btn petit" href="#">Voir</a> <a class="btn petit succes" href="#">Valider</a> <a class="btn petit danger" href="#">Rejeter</a></td></tr>
+                        <tr><td class="nowrap">DEM-2026-000121</td><td>M. TRAORE</td><td>Kaya (intérim)</td><td>Classeurs</td><td class="nowrap">25/11/2026</td><td><span class="badge danger">4 j</span></td><td class="nowrap"><a class="btn petit" href="#">Voir</a> <a class="btn petit succes" href="#">Valider</a> <a class="btn petit danger" href="#">Rejeter</a></td></tr>
+                        <tr><td class="nowrap">DEM-2026-000128</td><td>A. OUEDRAOGO</td><td>Koudougou</td><td>Classeurs archives</td><td class="nowrap">27/11/2026</td><td><span class="badge attente">2 j</span></td><td class="nowrap"><a class="btn petit" href="#">Voir</a> <a class="btn petit succes" href="#">Valider</a> <a class="btn petit danger" href="#">Rejeter</a></td></tr>
+                        <tr><td class="nowrap">DEM-2026-000133</td><td>S. KABORE</td><td>Koudougou</td><td>Papier A3</td><td class="nowrap">28/11/2026</td><td><span class="badge clair">1 j</span></td><td class="nowrap"><a class="btn petit" href="#">Voir</a> <a class="btn petit succes" href="#">Valider</a> <a class="btn petit danger" href="#">Rejeter</a></td></tr>
+                        <tr><td class="nowrap">DEM-2026-000136</td><td><b>Vous</b></td><td>Koudougou</td><td>Fournitures direction</td><td class="nowrap">29/11/2026</td><td><span class="badge clair">0 j</span></td><td class="nowrap"><a class="btn petit" href="#">Voir</a> <span class="muet">décision par le second titulaire</span></td></tr>
+                        </tbody>
+                    </table>
+                    <p class="muet">Les boutons n'apparaissent que si le serveur autorise l'action (politique deciderSuperieur). Votre propre demande n'est jamais validable par vous.</p>
+                </div>
+            </div>
+
+            <div class="grille">
+                <div class="carte">
+                    <div class="entete gris">Circuit des demandes de votre périmètre</div>
+                    <div class="corps">
+                        <div class="entonnoir">
+                            <div><b>4</b><small>En préparation</small></div>
+                            <div><b>5</b><small>Supérieur</small></div>
+                            <div><b>3</b><small>Gestionnaire</small></div>
+                            <div><b>2</b><small>Validation finale</small></div>
+                            <div><b>1</b><small>Livraison</small></div>
+                            <div><b>2</b><small>Réception</small></div>
+                        </div>
+                        <p class="muet">Nombre de demandes non archivées à chaque étape, pour les entités de votre périmètre.</p>
+                    </div>
+                </div>
+                <div class="carte">
+                    <div class="entete gris">Vos dernières décisions</div>
+                    <div class="corps">
+                        <ul class="fil">
+                            <li class="ok"><b>29/11</b> · DEM-2026-000122 validée</li>
+                            <li class="rejet"><b>28/11</b> · DEM-2026-000131 rejetée : « préciser le besoin »</li>
+                            <li class="ok"><b>27/11</b> · DEM-2026-000119 validée</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-conception">
+                <b>Données utilisées :</b> demandes des entités de validation du supérieur et de ses remplacements en vigueur (règles N03 et Q3
+                existantes), journal des décisions pour les délais. <b>Exclu :</b> nombre d'utilisateurs, montants des commandes, stocks
+                (aujourd'hui visibles car le rôle Supérieur ouvre le tableau de bord global).
+            </div>
+        </main>
+        <footer>© 2026 GESTION DE STOCKS · maquette</footer>
+    </div>
+</div>
+</body>
+</html>

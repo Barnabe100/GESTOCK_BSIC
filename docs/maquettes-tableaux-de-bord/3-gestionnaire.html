@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Maquette GESTOK : tableau de bord du gestionnaire</title>
+    <link rel="stylesheet" href="maquettes.css">
+</head>
+<body>
+<div class="cadre">
+    <nav class="menu">
+        <div class="logo">GESTOK</div>
+        <a href="#" class="actif">Tableau de bord</a>
+        <a href="#">Demandes</a>
+        <a href="#">Commandes</a>
+        <a href="#">Articles</a>
+        <a href="#">Mouvements stock</a>
+        <a href="#">États</a>
+    </nav>
+    <div class="principal">
+        <div class="barre"><span class="bouton-menu">≡</span><span>Gaston STOCK ▾</span></div>
+        <div class="bandeau-maquette">MAQUETTE, proposition soumise à validation. Toutes les données sont <b>fictives</b>.</div>
+        <main class="contenu">
+            <div class="titre-page">
+                <div>
+                    <h1>Pilotage des stocks et des demandes</h1>
+                    <p>Ce qui attend une action de votre part, par ordre de priorité.</p>
+                </div>
+                <div>
+                    <a class="btn" href="#">Nouvelle commande</a>
+                    <a class="btn clair" href="#">Mouvements</a>
+                    <a class="btn clair" href="#">États</a>
+                </div>
+            </div>
+
+            <section class="kpis">
+                <div class="kpi alerte"><div class="libelle">Quantités à attribuer</div><div class="valeur">6</div><div class="detail">demandes validées par le supérieur</div></div>
+                <div class="kpi primaire"><div class="libelle">À livrer</div><div class="valeur">4</div><div class="detail">dont <b>1 bloquée</b> par le stock</div></div>
+                <div class="kpi info"><div class="libelle">Réceptions en attente</div><div class="valeur">3</div><div class="detail">livrées, non confirmées</div></div>
+                <div class="kpi gris"><div class="libelle">Commandes en préparation</div><div class="valeur">2</div><div class="detail">1 prête à soumettre</div></div>
+                <div class="kpi succes"><div class="libelle">Commandes à réceptionner</div><div class="valeur">3</div><div class="detail">validées, non livrées</div></div>
+                <div class="kpi danger"><div class="libelle">Ruptures · critiques</div><div class="valeur">2 · 7</div><div class="detail">articles actifs</div></div>
+            </section>
+
+            <div class="grille">
+                <div>
+                    <div class="carte">
+                        <div class="entete">File de travail</div>
+                        <div class="corps">
+                            <table>
+                                <thead><tr><th>Priorité</th><th>Numéro</th><th>Demandeur</th><th>Étape</th><th>Depuis</th><th>Action</th></tr></thead>
+                                <tbody>
+                                <tr><td><span class="badge danger">Bloquée</span></td><td class="nowrap">DEM-2026-000102</td><td>Kaya</td><td>À livrer : stock insuffisant (Toner noir)</td><td>3 j</td><td><a class="btn petit clair" href="#">Commander</a></td></tr>
+                                <tr><td><span class="badge attente">Haute</span></td><td class="nowrap">DEM-2026-000117</td><td>Koudougou</td><td>À livrer</td><td>2 j</td><td><a class="btn petit succes" href="#">Livrer</a></td></tr>
+                                <tr><td><span class="badge attente">Haute</span></td><td class="nowrap">DEM-2026-000122</td><td>Koudougou</td><td>Quantités à attribuer</td><td>2 j</td><td><a class="btn petit" href="#">Attribuer</a></td></tr>
+                                <tr><td><span class="badge clair">Normale</span></td><td class="nowrap">DEM-2026-000125</td><td>Siège</td><td>Quantités à attribuer, re-soumise après rejet final</td><td>1 j</td><td><a class="btn petit" href="#">Attribuer</a></td></tr>
+                                <tr><td><span class="badge clair">Normale</span></td><td class="nowrap">BC-2026-014</td><td>Fournisseur : Papeterie Centrale</td><td>Commande validée à réceptionner</td><td>1 j</td><td><a class="btn petit" href="#">Réceptionner</a></td></tr>
+                                </tbody>
+                            </table>
+                            <p class="muet">« Bloquée » : une quantité accordée dépasse le stock disponible actuel ; la livraison serait refusée (règle tout ou rien).</p>
+                        </div>
+                    </div>
+                    <div class="carte">
+                        <div class="entete gris">Sorties et entrées des 6 derniers mois (quantités)</div>
+                        <div class="corps">
+                            <svg viewBox="0 0 560 170" width="100%" role="img" aria-label="Graphique fictif des entrées et sorties">
+                                <g font-size="11" fill="#6c757d">
+                                    <text x="40" y="165">juin</text><text x="125" y="165">juil.</text><text x="210" y="165">août</text>
+                                    <text x="295" y="165">sept.</text><text x="380" y="165">oct.</text><text x="465" y="165">nov.</text>
+                                </g>
+                                <g>
+                                    <rect x="35" y="60" width="22" height="90" fill="#198754"/><rect x="60" y="80" width="22" height="70" fill="#dc3545"/>
+                                    <rect x="120" y="90" width="22" height="60" fill="#198754"/><rect x="145" y="70" width="22" height="80" fill="#dc3545"/>
+                                    <rect x="205" y="40" width="22" height="110" fill="#198754"/><rect x="230" y="75" width="22" height="75" fill="#dc3545"/>
+                                    <rect x="290" y="85" width="22" height="65" fill="#198754"/><rect x="315" y="60" width="22" height="90" fill="#dc3545"/>
+                                    <rect x="375" y="50" width="22" height="100" fill="#198754"/><rect x="400" y="65" width="22" height="85" fill="#dc3545"/>
+                                    <rect x="460" y="70" width="22" height="80" fill="#198754"/><rect x="485" y="45" width="22" height="105" fill="#dc3545"/>
+                                </g>
+                            </svg>
+                            <div class="legende"><span><i style="background:#198754"></i>Entrées (réceptions)</span><span><i style="background:#dc3545"></i>Sorties (livraisons et rebuts)</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <div class="carte">
+                        <div class="entete danger">Alertes de stock</div>
+                        <div class="corps">
+                            <table>
+                                <thead><tr><th>Article</th><th>Dispo.</th><th>Seuil</th><th>Accordé non livré</th></tr></thead>
+                                <tbody>
+                                <tr><td>Toner noir</td><td><span class="badge danger">0</span></td><td>5</td><td>6</td></tr>
+                                <tr><td>Papier A3</td><td><span class="badge danger">0</span></td><td>10</td><td>0</td></tr>
+                                <tr><td>Ramettes A4</td><td><span class="badge attente">8</span></td><td>20</td><td>12</td></tr>
+                                <tr><td>Agrafes</td><td><span class="badge attente">3</span></td><td>5</td><td>2</td></tr>
+                                </tbody>
+                            </table>
+                            <p class="muet">Articles actifs, stock ≤ seuil de sécurité. « Accordé non livré » : quantités accordées des demandes non encore livrées.</p>
+                        </div>
+                    </div>
+                    <div class="carte">
+                        <div class="entete gris">Activité récente</div>
+                        <div class="corps">
+                            <ul class="fil">
+                                <li class="ok"><b>29/11 10:02</b> · Réception BC-2026-012 (40 ramettes)</li>
+                                <li class="ok"><b>28/11 15:30</b> · Livraison DEM-2026-000109</li>
+                                <li><b>28/11 11:12</b> · Quantités modifiées DEM-2026-000117 : « budget »</li>
+                                <li class="rejet"><b>27/11 09:40</b> · Rejet final DEM-2026-000125</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-conception">
+                <b>Données utilisées :</b> demandes aux étapes gestionnaire et livraison, réceptions en attente, commandes par statut, articles
+                actifs sous le seuil, mouvements (origine DEMANDE, COMMANDE, MISE_AU_REBUT) et journal des décisions. <b>Exclu :</b> administration
+                des comptes et nombre d'utilisateurs.
+            </div>
+        </main>
+        <footer>© 2026 GESTION DE STOCKS · maquette</footer>
+    </div>
+</div>
+</body>
+</html>

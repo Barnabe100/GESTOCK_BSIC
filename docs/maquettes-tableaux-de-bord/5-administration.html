@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Maquette GESTOK : tableau de bord de l'administration</title>
+    <link rel="stylesheet" href="maquettes.css">
+</head>
+<body>
+<div class="cadre">
+    <nav class="menu">
+        <div class="logo">GESTOK</div>
+        <a href="#" class="actif">Tableau de bord</a>
+        <a href="#">Utilisateurs</a>
+        <a href="#">Remplaçants temporaires</a>
+        <a href="#">Organisation</a>
+        <a href="#">Demandes</a>
+        <a href="#">Commandes</a>
+        <a href="#">États</a>
+    </nav>
+    <div class="principal">
+        <div class="barre"><span class="bouton-menu">≡</span><span>Super ADMINISTRATEUR ▾</span></div>
+        <div class="bandeau-maquette">MAQUETTE, proposition soumise à validation. Toutes les données sont <b>fictives</b>.</div>
+        <main class="contenu">
+            <div class="titre-page">
+                <div>
+                    <h1>Administration et pilotage</h1>
+                    <p>Comptes, organisation, circuit de validation et synthèse de l'activité.</p>
+                </div>
+                <div><a class="btn" href="#">Créer un utilisateur</a> <a class="btn clair" href="#">Désigner un remplaçant</a></div>
+            </div>
+
+            <div class="alerte-bloc danger"><b>2 entités n'ont aucun supérieur habilité</b> (Agence Banfora, Service Courrier) : leurs demandes ne peuvent pas être validées.</div>
+            <div class="alerte-bloc attention"><b>3 comptes n'ont aucun rôle</b> · <b>1 remplacement temporaire expire dans 5 jours</b> · protections en base : <b>présentes</b> (gestok:verifier-protections-base).</div>
+
+            <section class="kpis">
+                <div class="kpi"><div class="libelle">Comptes actifs</div><div class="valeur">148</div><div class="detail">6 bloqués · 4 désactivés</div></div>
+                <div class="kpi alerte"><div class="libelle">Demandes en cours</div><div class="valeur">27</div><div class="detail">non clôturées, non archivées</div></div>
+                <div class="kpi succes"><div class="libelle">Demandes clôturées</div><div class="valeur">412</div><div class="detail">année 2026</div></div>
+                <div class="kpi info"><div class="libelle">Commandes livrées</div><div class="valeur">54</div><div class="detail">3 en attente de réception</div></div>
+                <div class="kpi gris"><div class="libelle">Montant des commandes</div><div class="valeur">18,4 M</div><div class="detail">FCFA, année 2026, hors archives</div></div>
+            </section>
+
+            <div class="grille">
+                <div>
+                    <div class="carte">
+                        <div class="entete">Circuit des demandes (toute l'organisation)</div>
+                        <div class="corps">
+                            <div class="entonnoir">
+                                <div><b>9</b><small>En préparation</small></div>
+                                <div><b>7</b><small>Supérieur</small></div>
+                                <div><b>5</b><small>Gestionnaire</small></div>
+                                <div><b>3</b><small>Validation finale</small></div>
+                                <div><b>2</b><small>Livraison</small></div>
+                                <div><b>1</b><small>Réception</small></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="carte">
+                        <div class="entete gris">Demandes et commandes par mois (année en cours)</div>
+                        <div class="corps">
+                            <svg viewBox="0 0 560 160" width="100%" role="img" aria-label="Graphique fictif mensuel">
+                                <g fill="#0d6efd"><rect x="20" y="70" width="28" height="70"/><rect x="65" y="55" width="28" height="85"/><rect x="110" y="80" width="28" height="60"/><rect x="155" y="45" width="28" height="95"/><rect x="200" y="60" width="28" height="80"/><rect x="245" y="50" width="28" height="90"/><rect x="290" y="75" width="28" height="65"/><rect x="335" y="40" width="28" height="100"/><rect x="380" y="55" width="28" height="85"/><rect x="425" y="45" width="28" height="95"/><rect x="470" y="35" width="28" height="105"/></g>
+                                <polyline fill="none" stroke="#ffc107" stroke-width="3" points="34,120 79,110 124,118 169,100 214,112 259,104 304,115 349,96 394,108 439,100 484,92"/>
+                                <g font-size="10" fill="#6c757d"><text x="22" y="155">janv.</text><text x="160" y="155">avr.</text><text x="295" y="155">juil.</text><text x="430" y="155">oct.</text></g>
+                            </svg>
+                            <div class="legende"><span><i style="background:#0d6efd"></i>Demandes créées</span><span><i style="background:#ffc107"></i>Commandes</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <div class="carte">
+                        <div class="entete sombre">Raccourcis d'administration</div>
+                        <div class="corps">
+                            <div class="raccourcis">
+                                <a href="#">Utilisateurs</a>
+                                <a href="#">Comptes sans rôle</a>
+                                <a href="#">Remplaçants</a>
+                                <a href="#">Agences et départements</a>
+                                <a href="#">Importer des comptes</a>
+                                <a href="#">États</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="carte">
+                        <div class="entete gris">Dernières actions d'administration</div>
+                        <div class="corps">
+                            <ul class="fil">
+                                <li><b>29/11</b> · Rôle Superieur attribué à I. SAWADOGO</li>
+                                <li><b>28/11</b> · Remplacement temporaire : Agence Kaya jusqu'au 15/12</li>
+                                <li class="rejet"><b>27/11</b> · Compte bloqué : M. NIKIEMA</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-conception">
+                <b>Données utilisées :</b> comptes et rôles (historique des rôles), remplacements temporaires, structure organisationnelle,
+                synthèses des demandes et commandes non archivées. <b>Séparation des responsabilités :</b> aucun bouton opérationnel (valider,
+                livrer, réceptionner) ; ces actions restent dans leurs écrans métier, avec les politiques existantes. <b>À arbitrer :</b> montant
+                des commandes visible par l'Admin et le SuperAdmin seulement, ou aussi par d'autres rôles.
+            </div>
+        </main>
+        <footer>© 2026 GESTION DE STOCKS · maquette</footer>
+    </div>
+</div>
+</body>
+</html>
