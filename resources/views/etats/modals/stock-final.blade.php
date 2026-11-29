@@ -71,7 +71,8 @@
 
                 </form>
 
-                <form method="GET" action="{{ route('etats.stock_final.pdf') }}" target="_blank">
+                <form method="GET" action="{{ route('etats.stock_final.pdf') }}" target="_blank" data-visionneuse-pdf
+                    data-visionneuse-titre="Etat de stock final">
 
                     {{-- @csrf --}}
 

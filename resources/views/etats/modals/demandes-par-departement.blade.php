@@ -134,21 +134,17 @@
 
         );
 
-        window.open(
+        var url = "{{ route('etats.demandes.par_departement.pdf') }}" + '?' + params.toString();
 
-            "{{ route('etats.demandes.par_departement.pdf') }}"
-
-            +
-
-            '?'
-
-            +
-
-            params.toString(),
-
-            '_blank'
-
-        );
+        // Visionneuse PDF intégrée ; nouvel onglet seulement si elle est indisponible.
+        if (window.GestokPdf) {
+            GestokPdf.ouvrir(url, {
+                titre: 'Etat des demandes par département',
+                declencheur: document.getElementById('formDemandesDepartement')
+            });
+        } else {
+            window.open(url, '_blank');
+        }
 
     }
 </script>

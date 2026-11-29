@@ -108,7 +108,8 @@
 
                 <!-- PDF -->
 
-                <form method="GET" action="{{ route('etats.sorties_stock.pdf') }}" target="_blank">
+                <form method="GET" action="{{ route('etats.sorties_stock.pdf') }}" target="_blank" data-visionneuse-pdf
+                    data-visionneuse-titre="Etat des sorties de stock">
 
                     {{-- @csrf --}}
 

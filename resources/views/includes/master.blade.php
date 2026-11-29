@@ -51,6 +51,9 @@
 
     @stack('scripts')
 
+    {{-- Visionneuse PDF centralisée (tous les modules) --}}
+    @include('partials.public.visionneuse-pdf')
+
     <footer class="text-white text-center py-3 mt-4" style="background-color: #5060f1;">
 
         <small>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Etats;
 
+use App\Pdf\ReponsePdf;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -20,6 +21,11 @@ use Throwable;
  * - erreur technique : journalisée, retour à l'écran des états avec un
  *   message distinct ;
  * - données présentes : génération inchangée.
+ *
+ * Demande émise par la visionneuse PDF intégrée (ReponsePdf::demandeParVisionneuse) :
+ * les trois refus sont rendus en JSON (aucun document, message affiché sur la
+ * page d'origine), avec les mêmes messages ; le contrôle et la génération
+ * restent une seule requête (aucune double requête).
  */
 trait GenereEtats
 {
@@ -47,7 +53,9 @@ trait GenereEtats
         ]);
 
         if ($validateur->fails()) {
-            throw new HttpResponseException(redirect()->to($this->urlRetourEtat($request, $etat))->withErrors($validateur));
+            throw new HttpResponseException(ReponsePdf::demandeParVisionneuse($request)
+                ? ReponsePdf::refus('criteres_invalides', MessagesEtats::CRITERES_INVALIDES, $validateur->errors()->toArray())
+                : redirect()->to($this->urlRetourEtat($request, $etat))->withErrors($validateur));
         }
 
         return $validateur->validated();
@@ -65,8 +73,9 @@ trait GenereEtats
             $vide = $estVide ? $estVide($resultat) : count($resultat) === 0;
 
             if ($vide) {
-                return redirect()->to($this->urlRetourEtat($request, $etat))
-                    ->with('etat_vide', MessagesEtats::AUCUNE_DONNEE);
+                return ReponsePdf::demandeParVisionneuse($request)
+                    ? ReponsePdf::refus('aucune_donnee', MessagesEtats::AUCUNE_DONNEE)
+                    : redirect()->to($this->urlRetourEtat($request, $etat))->with('etat_vide', MessagesEtats::AUCUNE_DONNEE);
             }
 
             return $generer($resultat);
@@ -75,8 +84,9 @@ trait GenereEtats
         } catch (Throwable $e) {
             report($e);
 
-            return redirect()->to($this->urlRetourEtat($request, $etat))
-                ->with('error', MessagesEtats::ERREUR_TECHNIQUE);
+            return ReponsePdf::demandeParVisionneuse($request)
+                ? ReponsePdf::refus('erreur_technique', MessagesEtats::ERREUR_TECHNIQUE, [], 500)
+                : redirect()->to($this->urlRetourEtat($request, $etat))->with('error', MessagesEtats::ERREUR_TECHNIQUE);
         }
     }
 
@@ -98,7 +108,11 @@ trait GenereEtats
         return $article->stock_initial;
     }
 
-    /** PDF d'un état, avec le pied de page habituel (date de génération, pagination). */
+    /**
+     * PDF d'un état, avec le pied de page habituel (date de génération,
+     * pagination), servi par la réponse PDF commune (visionneuse, téléchargement,
+     * aucun cache).
+     */
     protected function pdfEtat(string $vue, array $variables, string $prefixe)
     {
         $pdf = Pdf::loadView($vue, $variables);
@@ -107,7 +121,7 @@ trait GenereEtats
         $canvas->page_text(25, 820, 'Généré le : '.now()->format('d/m/Y à H:i:s'), null, 9, [0, 0, 0]);
         $canvas->page_text(500, 820, 'Page {PAGE_NUM}/{PAGE_COUNT}', null, 9, [0, 0, 0]);
 
-        return $pdf->stream($prefixe.'_'.Carbon::now()->format('Ymd_His').'.pdf');
+        return ReponsePdf::document($pdf, $prefixe.'_'.Carbon::now()->format('Ymd_His').'.pdf', request());
     }
 
     /** Écran des états, rouvert sur l'état demandé avec ses critères. */
@@ -118,6 +132,6 @@ trait GenereEtats
             fn ($v) => $v !== null && $v !== ''
         );
 
-        return route('etats.index', ['etat' => $etat] + $criteres);
+        return route('etats.index', ($etat !== '' ? ['etat' => $etat] : []) + $criteres);
     }
 }

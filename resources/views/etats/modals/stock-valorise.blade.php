@@ -77,7 +77,8 @@
 
                 <!-- PDF -->
 
-                <form method="GET" action="{{ route('etats.stocks_valorises.pdf') }}" target="_blank">
+                <form method="GET" action="{{ route('etats.stocks_valorises.pdf') }}" target="_blank" data-visionneuse-pdf
+                    data-visionneuse-titre="Etat valorisé des stocks">
 
                     {{-- @csrf --}}
 

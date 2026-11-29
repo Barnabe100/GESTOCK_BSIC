@@ -119,12 +119,17 @@
             )
         );
 
-        window.open(
-            "{{ route('etats.demandes.par_agence.pdf') }}" +
-            '?' +
-            params.toString(),
-            '_blank'
-        );
+        var url = "{{ route('etats.demandes.par_agence.pdf') }}" + '?' + params.toString();
+
+        // Visionneuse PDF intégrée ; nouvel onglet seulement si elle est indisponible.
+        if (window.GestokPdf) {
+            GestokPdf.ouvrir(url, {
+                titre: 'Etat des demandes par agence',
+                declencheur: document.getElementById('formDemandesAgence')
+            });
+        } else {
+            window.open(url, '_blank');
+        }
     }
 </script>
 

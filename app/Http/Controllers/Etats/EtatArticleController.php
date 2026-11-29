@@ -12,9 +12,12 @@ use Maatwebsite\Excel\Facades\Excel;
 
 use App\Exports\Etats\StockParArticleExport;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 
 class EtatArticleController extends Controller
 {
+    use GenereEtats;
+
     /*
     |--------------------------------------------------------------------------
     | STOCK PAR ARTICLE
@@ -31,41 +34,16 @@ class EtatArticleController extends Controller
     }
 
     // 🔥 PDF
-    public function stockParArticlePdf()
+    public function stockParArticlePdf(Request $request)
     {
-        $articles = Article::with([
-            'categorie'
-        ])
-            ->where('archiver', 0)
-            ->get();
-
-        $pdf = Pdf::loadView(
-            'etats.articles.stock_par_article',
-            compact('articles')
-        );
-
-        $canvas = $pdf->getDomPDF()->getCanvas();
-
-        $canvas->page_text(
-            25,
-            820,
-            "Généré le : " . now()->format('d/m/Y à H:i:s'),
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-        $canvas->page_text(
-            500,
-            820,
-            "Page {PAGE_NUM}/{PAGE_COUNT}",
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-        return $pdf->stream(
-            'stock_par_article_' . Carbon::now()->format('Ymd_His') . '.pdf'
+        // Hors menu (menu « articles » en commentaire). Requête métier inchangée.
+        return $this->produireEtat($request, '',
+            fn () => Article::with([
+                'categorie'
+            ])
+                ->where('archiver', 0)
+                ->get(),
+            fn ($articles) => $this->pdfEtat('etats.articles.stock_par_article', compact('articles'), 'stock_par_article')
         );
     }
 }

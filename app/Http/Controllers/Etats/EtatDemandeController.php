@@ -192,40 +192,15 @@ class EtatDemandeController extends Controller
     }
 
     // 🔥 PDF
-    public function demandesValideesPdf()
+    public function demandesValideesPdf(Request $request)
     {
-        $demandes = Demande::with('user')
-            ->where('validation', 1)
-            ->where('archiver', 0)
-            ->get();
-
-        $pdf = Pdf::loadView(
-            'etats.demandes.demandes_validees',
-            compact('demandes')
-        );
-
-        $canvas = $pdf->getDomPDF()->getCanvas();
-
-        $canvas->page_text(
-            25,
-            820,
-            "Généré le : " . now()->format('d/m/Y à H:i:s'),
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-        $canvas->page_text(
-            500,
-            820,
-            "Page {PAGE_NUM}/{PAGE_COUNT}",
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-        return $pdf->stream(
-            'demandes_validees_' . Carbon::now()->format('Ymd_His') . '.pdf'
+        // Hors menu (lien en commentaire). Requête métier inchangée (anomalie N-06 documentée).
+        return $this->produireEtat($request, '',
+            fn () => Demande::with('user')
+                ->where('validation', 1)
+                ->where('archiver', 0)
+                ->get(),
+            fn ($demandes) => $this->pdfEtat('etats.demandes.demandes_validees', compact('demandes'), 'demandes_validees')
         );
     }
 
@@ -238,41 +213,16 @@ class EtatDemandeController extends Controller
         );
     }
 
-    public function demandesParServicePdf()
+    public function demandesParServicePdf(Request $request)
     {
-        $demandes = Demande::with([
-            'user.service'
-        ])
-            ->where('archiver', 0)
-            ->get();
-
-        $pdf = Pdf::loadView(
-            'etats.demandes.demandes_par_service',
-            compact('demandes')
-        );
-
-        $canvas = $pdf->getDomPDF()->getCanvas();
-
-        $canvas->page_text(
-            25,
-            820,
-            "Généré le : " . now()->format('d/m/Y à H:i:s'),
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-        $canvas->page_text(
-            500,
-            820,
-            "Page {PAGE_NUM}/{PAGE_COUNT}",
-            null,
-            9,
-            [0, 0, 0]
-        );
-
-        return $pdf->stream(
-            'demandes_par_service_' . Carbon::now()->format('Ymd_His') . '.pdf'
+        // Hors menu (lien en commentaire). Requête métier inchangée.
+        return $this->produireEtat($request, '',
+            fn () => Demande::with([
+                'user.service'
+            ])
+                ->where('archiver', 0)
+                ->get(),
+            fn ($demandes) => $this->pdfEtat('etats.demandes.demandes_par_service', compact('demandes'), 'demandes_par_service')
         );
     }
 

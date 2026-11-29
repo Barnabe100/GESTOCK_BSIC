@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Etats;
 /** Messages et identifiants des états, partagés par les contrôleurs et l'écran des états. */
 final class MessagesEtats
 {
-    public const AUCUNE_DONNEE = 'Aucune donnée disponible pour la période sélectionnée. Veuillez modifier les dates ou les critères de recherche, puis réessayer.';
+    public const AUCUNE_DONNEE = 'Aucune donnée disponible pour la période et les critères sélectionnés. Veuillez modifier vos critères et réessayer.';
+
+    public const CRITERES_INVALIDES = 'Les critères saisis sont invalides. Veuillez les corriger, puis réessayer.';
 
     public const ERREUR_TECHNIQUE = 'Une erreur technique est survenue pendant la génération de l\'état. Veuillez réessayer ; si le problème persiste, contactez l\'administrateur.';
 
