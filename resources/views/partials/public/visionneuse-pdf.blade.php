@@ -5,7 +5,7 @@
 
     - Déclaratif : ajouter data-visionneuse-pdf à un formulaire GET ou à un lien
       menant à une route PDF (data-visionneuse-titre="…" facultatif).
-    - Programmatique : GestokPdf.ouvrir(url, { titre, declencheur, imprimer }).
+    - Programmatique : GestokPdf.ouvrir(url, { titre, declencheur, bouton, imprimer }).
     Le document est chargé par la route sécurisée de l'application, avec la
     session de l'utilisateur ; les refus du serveur (aucune donnée, critères
     invalides, erreur technique, accès refusé, session expirée) sont affichés sur
@@ -299,9 +299,11 @@
 
         // ---------------- Indicateur d'attente avant ouverture ----------------
 
-        function attente(declencheur) {
-            var bouton = declencheur && declencheur.tagName === 'FORM' ?
-                declencheur.querySelector('[type="submit"], button:not([type])') : declencheur;
+        // Bouton désactivé pendant le chargement : celui fourni (option bouton), sinon le bouton
+        // d'envoi du formulaire déclencheur, sinon le déclencheur lui-même (lien ou bouton).
+        function attente(declencheur, boutonFourni) {
+            var bouton = boutonFourni || (declencheur && declencheur.tagName === 'FORM' ?
+                declencheur.querySelector('[type="submit"], button:not([type])') : declencheur);
             var badge = document.createElement('div');
             badge.className = 'visionneuse-pdf-attente alert alert-light border shadow-sm py-2 px-3 mb-0 d-flex align-items-center gap-2';
             badge.setAttribute('role', 'status');
@@ -689,10 +691,25 @@
             fenetre.querySelector('.modal-dialog').classList.remove('modal-fullscreen');
         }
 
+        // Un seul chargement à la fois : un double clic ou une seconde demande pendant le
+        // chargement est ignoré (pas de double requête ni de double ouverture).
+        var chargementEnCours = false;
+
         function ouvrir(url, options) {
             options = options || {};
+            if (chargementEnCours) {
+                return Promise.resolve(false);
+            }
+            chargementEnCours = true;
             var declencheur = options.declencheur || null;
-            var indicateur = attente(declencheur);
+            var attenteEnCours = attente(declencheur, options.bouton || null);
+            var indicateur = {
+                progression: attenteEnCours.progression,
+                fin: function() {
+                    chargementEnCours = false;
+                    attenteEnCours.fin();
+                }
+            };
             retirerMessages();
 
             return fetch(url, {

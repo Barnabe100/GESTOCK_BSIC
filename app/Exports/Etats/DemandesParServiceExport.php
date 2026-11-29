@@ -33,7 +33,7 @@ class DemandesParServiceExport implements FromCollection, WithHeadings, WithStyl
                     $demande->user->service->nom ?? '',
 
                     'validation' =>
-                    $demande->validation
+                    $demande->estDefinitivementValidee()
                         ? 'Validée'
                         : 'Non validée',
 

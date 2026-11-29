@@ -25,7 +25,7 @@ class DemandesExport implements FromCollection, WithHeadings, WithStyles
 
                     'utilisateur' => $demande->user->name ?? '',
 
-                    'validation' => $demande->validation
+                    'validation' => $demande->estDefinitivementValidee()
                         ? 'Validée'
                         : 'En attente',
 

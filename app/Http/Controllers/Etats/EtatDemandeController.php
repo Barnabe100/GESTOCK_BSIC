@@ -194,10 +194,10 @@ class EtatDemandeController extends Controller
     // 🔥 PDF
     public function demandesValideesPdf(Request $request)
     {
-        // Hors menu (lien en commentaire). Requête métier inchangée (anomalie N-06 documentée).
+        // Hors menu (lien en commentaire). Demandes définitivement validées (validation_finale = 1).
         return $this->produireEtat($request, '',
             fn () => Demande::with('user')
-                ->where('validation', 1)
+                ->definitivementValidees()
                 ->where('archiver', 0)
                 ->get(),
             fn ($demandes) => $this->pdfEtat('etats.demandes.demandes_validees', compact('demandes'), 'demandes_validees')

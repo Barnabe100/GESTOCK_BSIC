@@ -98,7 +98,7 @@ class VisionneusePdfTest extends TestCase
     {
         foreach (self::GENERATEURS as $route => $menu) {
             if ($route === 'etats.demandes.validees.pdf') {
-                continue; // anomalie N-06 : voir le test dédié
+                continue; // sans demande définitivement validée dans ce jeu : voir le test dédié
             }
             $reponse = $this->parVisionneuse($this->gestionnaire, $route);
             $reponse->assertOk();
@@ -150,13 +150,17 @@ class VisionneusePdfTest extends TestCase
         Log::shouldHaveReceived('error')->withArgs(fn ($m) => str_contains($m, 'détail interne confidentiel'))->once();
     }
 
-    public function test_anomalie_n06_rendue_comme_erreur_technique_et_non_page_blanche(): void
+    public function test_demandes_validees_n06_corrigee_dans_la_visionneuse(): void
     {
+        // N-06 corrigée (décision : validation_finale = 1). Aucune demande définitivement validée : absence de données.
         $this->parVisionneuse($this->gestionnaire, 'etats.demandes.validees.pdf')
-            ->assertStatus(500)->assertExactJson(['statut' => 'erreur_technique', 'message' => MessagesEtats::ERREUR_TECHNIQUE]);
-        $this->flushHeaders();
-        $this->actingAs($this->gestionnaire)->get(route('etats.demandes.validees.pdf'))
-            ->assertRedirect(route('etats.index'))->assertSessionHas('error', MessagesEtats::ERREUR_TECHNIQUE);
+            ->assertStatus(422)->assertExactJson(['statut' => 'aucune_donnee', 'message' => MessagesEtats::AUCUNE_DONNEE]);
+
+        Demande::query()->update(['validation_finale' => 1]);
+        $reponse = $this->parVisionneuse($this->gestionnaire, 'etats.demandes.validees.pdf');
+        $reponse->assertOk();
+        $this->assertSame('application/pdf', $reponse->headers->get('content-type'));
+        $this->assertSansCache($reponse);
     }
 
     // ---------------- Sécurité ----------------
@@ -236,6 +240,28 @@ class VisionneusePdfTest extends TestCase
         $this->actingAs($this->gestionnaire)->get(route('mes.demandes'))->assertSee('id="visionneusePdf"', false);
         auth()->logout();
         $this->get(route('login'))->assertDontSee('id="visionneusePdf"', false);
+    }
+
+    public function test_protection_contre_les_doubles_chargements(): void
+    {
+        $page = $this->actingAs($this->gestionnaire)->get(route('etats.index'))->assertOk()->getContent();
+
+        // Verrou unique de la visionneuse : une seconde demande pendant un chargement est ignorée,
+        // et le verrou est levé à la fin de chaque requête (succès, refus ou erreur).
+        $this->assertStringContainsString('if (chargementEnCours) {', $page);
+        $this->assertSame(1, substr_count($page, 'chargementEnCours = true;'));
+        $this->assertStringContainsString("chargementEnCours = false;\n                    attenteEnCours.fin();", $page);
+
+        // Fenêtres des demandes : le bouton PDF (hors du formulaire) est désigné pour être désactivé.
+        foreach (['etatDemandesAgenceModal' => 'formDemandesAgence', 'etatDemandesDepartementModal' => 'formDemandesDepartement'] as $modale => $form) {
+            $this->assertStringContainsString("declencheur: document.getElementById('$form'),", $page);
+            $this->assertStringContainsString("bouton: document.querySelector('#$modale .modal-footer .btn-danger')", $page);
+        }
+        // Le bouton PDF de ces fenêtres est bien le seul .btn-danger de leur pied de fenêtre.
+        foreach (['etatDemandesAgenceModal', 'etatDemandesDepartementModal'] as $modale) {
+            preg_match('#id="'.$modale.'".*?<div class="modal-footer[^"]*">(.*?)</div>#s', $page, $m);
+            $this->assertSame(1, substr_count($m[1] ?? '', 'btn-danger'), $modale);
+        }
     }
 
     public function test_bibliotheque_pdfjs_presente_une_seule_fois(): void

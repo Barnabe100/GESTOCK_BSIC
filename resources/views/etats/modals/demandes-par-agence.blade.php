@@ -125,7 +125,9 @@
         if (window.GestokPdf) {
             GestokPdf.ouvrir(url, {
                 titre: 'Etat des demandes par agence',
-                declencheur: document.getElementById('formDemandesAgence')
+                declencheur: document.getElementById('formDemandesAgence'),
+                // Bouton PDF (hors du formulaire) : désactivé pendant le chargement.
+                bouton: document.querySelector('#etatDemandesAgenceModal .modal-footer .btn-danger')
             });
         } else {
             window.open(url, '_blank');

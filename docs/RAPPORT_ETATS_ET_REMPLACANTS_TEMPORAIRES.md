@@ -69,6 +69,11 @@ Chaque action PDF ou Excel suit désormais le même parcours (`GenereEtats::crit
 2. **Calcul des données, une seule fois.** Les demandes utilisent une requête extraite (`requeteDemandesParAgence`, `requeteDemandesParDepartement`), identique à celle des exports Excel.
 3. **Absence de données.** **Aucun fichier n'est produit.** Retour à l'écran des états avec le message demandé :
    > « Aucune donnée disponible pour la période sélectionnée. Veuillez modifier les dates ou les critères de recherche, puis réessayer. »
+
+   **Mise à jour (29/11/2026, lot visionneuse PDF, commit `d8f83ec`) :** ce texte, valable à la date de ce rapport, a été harmonisé pour tous les états. Le message actuel est :
+   > « Aucune donnée disponible pour la période et les critères sélectionnés. Veuillez modifier vos critères et réessayer. »
+
+   Voir `docs/RAPPORT_VISIONNEUSE_PDF_GESTOK.md`, § 5.
 4. **Données présentes.** Génération **inchangée** : même vue, mêmes données, même pied de page, même nom de fichier.
 5. **Erreur technique** (toute exception, y compris pendant le rendu du PDF ou de l'Excel). Elle est **journalisée** (`report()`), puis l'utilisateur revient à l'écran des états avec un message distinct :
    > « Une erreur technique est survenue pendant la génération de l'état. Veuillez réessayer ; si le problème persiste, contactez l'administrateur. »

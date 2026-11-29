@@ -118,7 +118,7 @@
 
                     <td>
 
-                        {{ $demande->validation ? 'Validée' : 'Non validée' }}
+                        {{ $demande->estDefinitivementValidee() ? 'Validée' : 'Non validée' }}
 
                     </td>
 

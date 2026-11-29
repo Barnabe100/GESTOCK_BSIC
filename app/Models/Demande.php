@@ -49,6 +49,21 @@ class Demande extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * Décision métier : une demande est définitivement validée lorsque
+     * validation_finale = 1 (dernier niveau du circuit, irréversible).
+     * Définition unique des sorties « validées » (rapports et exports).
+     */
+    public function scopeDefinitivementValidees($query)
+    {
+        return $query->where('validation_finale', 1);
+    }
+
+    public function estDefinitivementValidee(): bool
+    {
+        return (bool) $this->validation_finale;
+    }
+
     // public function articles()
     // {
     //     return $this->belongsToMany(Article::class)

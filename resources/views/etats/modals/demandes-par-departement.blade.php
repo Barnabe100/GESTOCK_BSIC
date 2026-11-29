@@ -140,7 +140,9 @@
         if (window.GestokPdf) {
             GestokPdf.ouvrir(url, {
                 titre: 'Etat des demandes par département',
-                declencheur: document.getElementById('formDemandesDepartement')
+                declencheur: document.getElementById('formDemandesDepartement'),
+                // Bouton PDF (hors du formulaire) : désactivé pendant le chargement.
+                bouton: document.querySelector('#etatDemandesDepartementModal .modal-footer .btn-danger')
             });
         } else {
             window.open(url, '_blank');

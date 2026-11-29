@@ -24,8 +24,11 @@ class A2A3EtatsMouvementsTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * Anomalie N-06, hors périmètre de cette mission : l'état « demandes
-     * validées » répond par une erreur 500 pour TOUS les rôles autorisés.
+     * État « demandes validées » (anomalie N-06, historique) : il répondait
+     * par une erreur 500 pour tous les rôles autorisés (colonne `validation`
+     * inexistante). Corrigé depuis : filtre validation_finale = 1. Le contrôle
+     * ci-dessous (même résultat que pour le Gestionnaire, jamais un refus)
+     * reste valable quel que soit le contenu du jeu de données.
      */
     private const ROUTES_N06 = ['etats.demandes.validees.excel', 'etats.demandes.validees.pdf'];
 
@@ -92,7 +95,7 @@ class A2A3EtatsMouvementsTest extends TestCase
             $code = $this->appeler($consultant, $methode, $uri)->getStatusCode();
 
             if (in_array($nom, self::ROUTES_N06, true)) {
-                // Même résultat que pour le Gestionnaire : anomalie N-06 existante, et non un refus.
+                // Même résultat que pour le Gestionnaire, et non un refus (N-06 corrigée : document ou absence de données).
                 $this->assertSame($this->appeler($gestionnaire, $methode, $uri)->getStatusCode(), $code, "$nom : comportement identique au Gestionnaire");
                 $this->assertNotSame(403, $code);
 

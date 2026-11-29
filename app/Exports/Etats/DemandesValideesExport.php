@@ -18,7 +18,7 @@ class DemandesValideesExport implements FromCollection, WithHeadings, WithStyles
         return Demande::with([
             'user'
         ])
-            ->where('validation', 1)
+            ->definitivementValidees()
             ->where('archiver', 0)
             ->get()
             ->map(function ($demande) {
