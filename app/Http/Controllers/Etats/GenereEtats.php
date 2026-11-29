@@ -80,6 +80,24 @@ trait GenereEtats
         }
     }
 
+    /**
+     * Stock initial pertinent à une date de référence (fin de la période).
+     *
+     * Le stock initial est saisi sur la fiche de l'article, sans date propre ;
+     * il ne peut pas exister avant la création de l'article. Pour une date de
+     * référence antérieure à cette création, il n'est donc pas compté. Article
+     * sans date de création connue : stock initial compté, comme auparavant.
+     */
+    protected function stockInitialPertinent($article, $dateReference)
+    {
+        if ($article->created_at !== null
+            && $article->created_at->toDateString() > Carbon::parse($dateReference)->toDateString()) {
+            return 0;
+        }
+
+        return $article->stock_initial;
+    }
+
     /** PDF d'un état, avec le pied de page habituel (date de génération, pagination). */
     protected function pdfEtat(string $vue, array $variables, string $prefixe)
     {

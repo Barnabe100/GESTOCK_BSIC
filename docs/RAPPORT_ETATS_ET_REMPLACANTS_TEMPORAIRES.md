@@ -42,7 +42,7 @@ Sur la page `users/interims.blade.php`, les champs « Entité concernée » et �
 
 | Fichier | Nature |
 |---|---|
-| `app/Http/Controllers/Etats/GenereEtats.php` | **Nouveau** : trait commun de génération (critères, absence de données, erreur technique, pied de page PDF) |
+| `app/Http/Controllers/Etats/GenereEtats.php` | **Nouveau** : trait commun de génération (critères, absence de données, erreur technique, pied de page PDF, stock initial pertinent) |
 | `app/Http/Controllers/Etats/MessagesEtats.php` | **Nouveau** : messages et correspondance état / fenêtre / champs |
 | `app/Http/Controllers/Etats/EtatMouvementStockController.php` | Entrées, sorties, stock final : PDF et Excel |
 | `app/Http/Controllers/EtatStockController.php` | Stocks en quantité et valorisés : PDF et Excel |
@@ -51,8 +51,9 @@ Sur la page `users/interims.blade.php`, les champs « Entité concernée » et �
 | `resources/views/users/interims.blade.php` | Identifiants des deux listes, recherche Select2 |
 | `tests/Feature/Etats/EtatsSansDonneesTest.php` | **Nouveau**, 11 tests |
 | `tests/Feature/Interims/RechercheRemplacantsTest.php` | **Nouveau**, 6 tests |
+| `tests/Feature/Etats/StockInitialPertinentTest.php` | **Nouveau** (finalisation), 7 tests |
 
-Les **calculs** des états ne sont pas modifiés : `getEtatEntrees`, `getEtatSorties`, `getEtatStockFinal`, `getEtatStock`, `getEtatStockValorise` sont repris à l'identique. Ne sont pas modifiés non plus : les vues PDF, les exports Excel, les routes, les droits, et le service et le contrôleur des intérims.
+Les **calculs** des états sont repris à l'identique (`getEtatEntrees`, `getEtatSorties`, `getEtatStockFinal`, `getEtatStock`, `getEtatStockValorise`), sauf une ligne par calcul de stock : la lecture du stock initial, qui ne le compte plus avant la création de l'article (finalisation, § 3.3). Ne sont pas modifiés : les vues PDF, les exports Excel, les routes, les droits, et le service et le contrôleur des intérims.
 
 ## 3. Solutions techniques retenues
 
@@ -80,7 +81,7 @@ Chaque action PDF ou Excel suit désormais le même parcours (`GenereEtats::crit
 |---|---|
 | Entrées, sorties | Aucune ligne |
 | Demandes par agence, par département | Aucune demande livrée et clôturée dans la période (et pour le filtre choisi) |
-| Stocks en quantité, valorisés, stock final | Toutes les lignes sont à zéro (stock initial, entrées, sorties, stock final). Un état de stock reste un rapport valide quand un stock existe, même sans mouvement dans la période. |
+| Stocks en quantité, valorisés, stock final | Toutes les lignes sont à zéro (stock initial pertinent, entrées, sorties, stock final). Un état de stock reste un rapport valide quand un stock existe, même sans mouvement dans la période. Le stock initial n'est compté que s'il existait à la date de référence (§ 3.3). |
 
 **Retour à l'écran de sélection.** La redirection vise `/etats?etat=…&date_debut=…&date_fin=…` et, le cas échéant, le filtre. L'écran des états :
 - affiche le message (`alert alert-warning`) ou les erreurs (`alert alert-danger`) ;
@@ -112,6 +113,47 @@ L'utilisateur modifie sa période et relance directement. Pour un PDF, ce retour
 
 Le script est déposé dans la pile `scripts` du gabarit, comme sur les autres pages. Il est protégé par `if (window.jQuery && jQuery.fn.select2)`. Le gabarit imprime la pile deux fois, dont une fois dans `<head>`, avant jQuery ; cette protection évite donc toute erreur supplémentaire dans la console.
 
+### 3.3 Finalisation : états de stock sans mouvement et stock initial pertinent
+
+**Décision métier appliquée (29/11/2026) :**
+- un stock initial pertinent pour la période, ou des mouvements pertinents, suffisent à produire l'état ;
+- sans l'un ni l'autre, le message d'absence de données s'affiche ;
+- l'absence de mouvement n'est donc pas, à elle seule, une absence de données.
+
+**Logique historique vérifiée.** Le stock initial est saisi sur la fiche de l'article :
+- à la création, il vaut 0 ;
+- il est ensuite renseigné dans la fenêtre « Stock paramétré », sans date propre, sans historique et sans mouvement associé.
+
+Les trois calculs historiques (états en quantité, valorisé et stock final) l'ajoutaient **quelle que soit la date choisie**. Un état d'une période antérieure à l'existence de l'article affichait donc un stock qui n'existait pas encore.
+
+Sur le jeu local, avant la correction :
+- les périodes de janvier 2020 et d'octobre 2026 affichaient 10 unités pour des articles créés le 01/11/2026 ;
+- un article créé le 20/11/2026 apparaissait avec son stock initial dès le 01/11.
+
+**Correction minimale.** Une seule règle (`GenereEtats::stockInitialPertinent`), appliquée aux trois lignes qui lisaient `stock_initial` :
+- `EtatStockController::getEtatStock` et `getEtatStockValorise` ;
+- `EtatMouvementStockController::getEtatStockFinal`.
+
+Le stock initial n'est compté que si l'article existait à la **date de référence**, c'est-à-dire la date de fin de la période ; le jour même de la création compte. Le contrôle d'absence de données déjà en place (toutes les lignes à zéro) applique alors exactement la règle demandée, sans autre modification. Les mouvements, le CMP, les états d'entrées et de sorties, les vues et les exports ne sont pas modifiés.
+
+**Instantané comparé avant / après, sur le jeu local (8 périodes) :**
+
+| Période | Avant | Après |
+|---|---|---|
+| Postérieure à la création des articles | — | Résultat **identique au chiffre près** |
+| Antérieure à la création (janvier 2020, octobre 2026) | Stock initial affiché | Stock initial non compté ; l'état bascule vers le message, puisqu'il n'y a ni stock ni mouvement |
+| Se terminant avant la création d'un article | Stock initial de cet article affiché | Stock initial de cet article retiré ; les autres articles sont inchangés |
+| Toutes les périodes | — | Entrées et sorties identiques ; nombre de lignes identique (lignes entièrement à zéro conservées) |
+
+**Limites :**
+- La date de paramétrage du stock initial n'est pas conservée. La date de création de l'article est le **seul repère fiable** : c'est une borne basse sûre. Un stock initial saisi plusieurs jours après la création serait compté dès la création.
+- Pour une période qui chevauche la création de l'article, le stock initial figure dans le stock de début de période, ce qui préserve l'égalité début + entrées − sorties = fin.
+- Un article sans date de création connue garde l'ancien comportement : stock initial compté.
+
+### 3.4 Lignes entièrement à zéro : comportement conservé
+
+Conformément à la décision du 29/11/2026, le filtre existant des lignes entièrement à zéro **n'est pas corrigé**. Il est placé après l'ajout de la ligne dans `getEtatStock` et `getEtatStockValorise`, et reste donc sans effet. Les états en quantité et valorisés continuent d'afficher **tous les articles, y compris ceux entièrement à zéro** ; un test le verrouille. **Point restant à arbitrer ultérieurement** (§ 7).
+
 ## 4. Dépendances ajoutées
 
 **Aucune.** Select2 4.1.0, jQuery 3.7.0, Bootstrap 5 et SweetAlert2 étaient déjà présents. Aucun paquet Composer ou npm n'a été ajouté.
@@ -142,6 +184,18 @@ Le script est déposé dans la pile `scripts` du gabarit, comme sur les autres p
 | Sélection d'un remplaçant autorisé | Désignation enregistrée, puis visible dans le tableau (« En vigueur ») | ✅ |
 | Rejet serveur d'un non-autorisé | Bloqué ou demandeur envoyé hors liste : refusé ; même entité : refusé ; compte ou entité forgés : erreur de validation ; aucune désignation créée | ✅ |
 | Autres opérations | Choix conservés après un refus ; révocation ; accès réservé à la gestion des comptes | ✅ |
+
+**`StockInitialPertinentTest` (7 tests, finalisation)**
+
+| Cas demandé | Test | Résultat |
+|---|---|---|
+| Stock initial sans mouvement | Avril 2026 : état produit, stock 7 en début et en fin (quantité, valorisé, final) ; entrées et sorties avec le message | ✅ |
+| Mouvements | Mai 2026 : entrée de 4, état produit | ✅ |
+| Ni stock initial ni mouvement | Février 2026 : message pour les trois états de stock | ✅ |
+| Période antérieure à la constitution du stock initial | Décembre 2025 : message (auparavant, stock initial affiché). Février 2026 avec un autre mouvement : l'article créé le 01/03 figure à 0, sans son stock initial | ✅ |
+| Date de référence le jour de la création | Le 01/03/2026 : compté ; le 28/02/2026 : non compté | ✅ |
+| Lignes entièrement à zéro conservées | Quantité et valorisé : tous les articles listés, ligne « Gomme » à 0 | ✅ |
+| Excel | Même règle qu'en PDF | ✅ |
 
 ### 5.2 Vérifications dans le navigateur (Chromium, local)
 
@@ -177,15 +231,17 @@ Le script est déposé dans la pile `scripts` du gabarit, comme sur les autres p
 
 | Exécution | MariaDB 10.11 | MySQL 8.0 |
 |---|---|---|
-| Ordre normal | **709 tests : 707 réussis**, 2 échecs historiques | **709 tests : 707 réussis**, 2 échecs historiques |
-| Ordre aléatoire (graine 20261128) | 709 : 707 réussis, 2 échecs historiques | 709 : 707 réussis, 2 échecs historiques |
-| Assertions | 3 700 | 3 700 |
+| Ordre normal | **716 tests : 714 réussis**, 2 échecs historiques | **716 tests : 714 réussis**, 2 échecs historiques |
+| Ordre aléatoire (graine 20261129) | 716 : 714 réussis, 2 échecs historiques | 716 : 714 réussis, 2 échecs historiques |
+| Assertions | 3 731 | 3 731 |
+
+Avant la finalisation (commit `f2b920a`), la suite donnait 709 tests, dont 707 réussis, sur les deux moteurs et dans les deux ordres.
 
 **Échecs historiques** (identiques à la référence) :
 - `AuthenticationTest::test_users_can_logout` ;
 - `ExampleTest::test_the_application_returns_a_successful_response`.
 
-**Référence avant la mission :** 692 tests, dont 690 réussis. **+17 nouveaux tests. Aucun nouveau test en échec. Aucun test existant modifié.** Le test existant des 22 routes d'états (`A2A3EtatsMouvementsTest`) reste vert sans modification.
+**Référence avant la mission :** 692 tests, dont 690 réussis. **+24 nouveaux tests** (17, puis 7 pour la finalisation). **Aucun nouveau test en échec. Aucun test existant modifié.** Le test existant des 22 routes d'états (`A2A3EtatsMouvementsTest`) reste vert sans modification.
 
 ### 6.2 Comparaison visuelle avant / après
 
@@ -204,8 +260,8 @@ Le message d'absence de données et la fenêtre rouverte n'apparaissent qu'au re
 
 ## 7. Points à valider
 
-1. **États de stock et stock initial.** Les états de stock (quantité, valorisé, final) comptent `stock_initial` quelle que soit la date choisie, y compris avant la création de l'article. Une période ancienne peut donc afficher un stock. C'est le calcul existant ; je ne l'ai pas modifié. Si ces états doivent être refusés en l'absence de mouvement dans la période, c'est une règle métier à arbitrer.
-2. **Lignes à zéro des états de stock en quantité et valorisés.** Le code existant contient un filtre des lignes entièrement à zéro, placé **après** l'ajout de la ligne : il est sans effet, et ces lignes figurent dans l'état. Je n'y ai pas touché, pour préserver les rapports actuels. Je le signale comme anomalie existante.
+1. **États de stock et stock initial : traité** (décision du 29/11/2026, § 3.3). Reste ouverte une question de données : faut-il conserver à l'avenir la **date de paramétrage du stock initial** ? Il faudrait alors une colonne dédiée, donc une migration, ce qui n'est pas dans le périmètre. Elle remplacerait la date de création de l'article comme repère.
+2. **Lignes à zéro des états de stock en quantité et valorisés : à arbitrer ultérieurement** (décision du 29/11/2026). Le filtre existant des lignes entièrement à zéro est placé **après** l'ajout de la ligne : il est sans effet, et ces lignes figurent dans l'état. Le comportement est conservé à l'identique et verrouillé par un test.
 3. **Nouvelle règle de critères.** Une date de fin antérieure à la date de début est désormais refusée avec un message. Auparavant, elle produisait un état vide.
 4. **Deux onglets pour le PDF.** Quand un PDF est demandé sans données, l'onglet ouvert affiche l'écran des états avec le message ; l'onglet d'origine reste ouvert. C'est voulu : correction côté serveur, sans contrôle préalable en JavaScript.
 5. **États hors menu.** Les routes « demandes validées », « par service » et « stock par article » existent mais ne figurent plus dans le menu ; elles n'ont pas de critères de période. Elles ne sont pas modifiées. L'anomalie N-06 (erreur 500 de « demandes validées ») reste hors périmètre.

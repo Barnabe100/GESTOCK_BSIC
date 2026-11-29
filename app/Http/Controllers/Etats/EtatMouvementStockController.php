@@ -256,7 +256,8 @@ class EtatMouvementStockController extends Controller
             $articles as $article
         ) {
 
-            $stock = $article->stock_initial;
+            // Stock initial compté seulement s'il existait à la date de référence
+            $stock = $this->stockInitialPertinent($article, $dateFin);
 
             $mouvements =
 

@@ -53,8 +53,8 @@ class EtatStockController extends Controller
                 ->first();
 
 
-            //Stock début période
-            $stockDebut = $article->stock_initial;
+            //Stock début période (stock initial compté seulement s'il existait dans la période)
+            $stockDebut = $this->stockInitialPertinent($article, $dateFin);
             $mouvementsAvant =
                 MouvementStock::where(
                     'article_id',
@@ -232,8 +232,9 @@ class EtatStockController extends Controller
             $articles as $article
         ) {
 
+            // Stock initial compté seulement s'il existait dans la période
             $stockDebut =
-                $article->stock_initial;
+                $this->stockInitialPertinent($article, $dateFin);
 
             $mouvementsAvant =
                 MouvementStock::where(
