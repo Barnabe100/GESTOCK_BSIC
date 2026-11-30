@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Maquette GESTOK : tableau de bord du SuperAdmin</title>
+    <link rel="stylesheet" href="maquettes.css">
+</head>
+<body>
+<div class="cadre">
+    <nav class="menu">
+        <div class="logo">GESTOK</div>
+        <a href="#" class="actif">Tableau de bord</a>
+        <a href="#">Utilisateurs</a>
+        <a href="#">Remplaçants temporaires</a>
+        <a href="#">Organisation</a>
+        <a href="#">Demandes</a>
+        <a href="#">Commandes</a>
+        <a href="#">États</a>
+    </nav>
+    <div class="principal">
+        <div class="barre"><span class="bouton-menu">≡</span><span>Super ADMINISTRATEUR ▾</span></div>
+        <div class="bandeau-maquette">MAQUETTE version 4 : <b>décisions finales du 30/11/2026 intégrées</b>. Toutes les données sont <b>fictives</b>.</div>
+        <div class="espaces" title="Approche hybride (Q1) : tableau principal du rôle prioritaire ; un onglet métier n’apparaît que si le rôle correspondant ET les capacités nécessaires sont détenus ; aucun onglet ne confère de droit"><span class="onglet actif">SuperAdmin</span><a class="onglet" href="#">Mes demandes</a></div>
+        <div class="synthese-perso"><b>Mes demandes</b> · 0 en préparation · 0 en validation · 0 à réceptionner · <a href="#">ouvrir</a></div>
+        <main class="contenu">
+            <div class="titre-page">
+                <div>
+                    <h1>Supervision et pilotage</h1>
+                    <p>Vue de supervision : les opérations (valider, livrer, réceptionner) restent dans leurs écrans métier.</p>
+                </div>
+                <div><a class="btn" href="#">Créer un utilisateur</a> <a class="btn clair" href="#">Désigner un remplaçant</a></div>
+            </div>
+
+            <div class="alerte-bloc info"><b>Protections en base : présentes</b> (2 déclencheurs ; état réel lu dans <code>information_schema</code>, même source que <code>gestok:verifier-protections-base</code>). Information réservée au SuperAdmin.</div>
+            <div class="alerte-bloc attention"><b>1 remplacement temporaire officiel expire dans 5 jours</b> (Agence Kaya, date de fin réelle : 15/12/2026). Seuls les remplacements officiellement attribués et encore en vigueur sont signalés.</div>
+
+            <section class="kpis">
+                <div class="kpi succes"><div class="libelle">Comptes actifs</div><div class="valeur">148</div><div class="detail">non désactivés, non bloqués · bloqués : 6 · désactivés : 4</div></div>
+                <div class="kpi alerte"><div class="libelle">Demandes en cours</div><div class="valeur">27</div><div class="detail">non clôturées, non archivées</div></div>
+                <div class="kpi"><div class="libelle">Demandes clôturées</div><div class="valeur">412</div><div class="detail">année civile en cours (2026)</div></div>
+                <div class="kpi info"><div class="libelle">Commandes livrées</div><div class="valeur">54</div><div class="detail">3 validées en attente de réception</div></div>
+                <div class="kpi gris"><div class="libelle">Commandes validées 2026</div><div class="valeur">18,4 M</div><div class="detail">FCFA, année selon <code>validee_le</code> · dont 12,95 M livrés</div></div>
+                <div class="kpi danger"><div class="libelle">Articles à paramétrer</div><div class="valeur">3</div><div class="detail">jamais paramétrés, exclus du stock critique</div></div>
+            </section>
+
+            <div class="grille">
+                <div>
+                    <div class="carte">
+                        <div class="entete">Circuit des demandes (toute l'organisation)</div>
+                        <div class="corps">
+                            <div class="entonnoir">
+                                <div><a href="#"><b>9</b><small>En préparation</small></a></div>
+                                <div><a href="#"><b>7</b><small>Supérieur</small></a></div>
+                                <div><a href="#"><b>5</b><small>Gestionnaire</small></a></div>
+                                <div><a href="#"><b>3</b><small>Validation finale</small></a></div>
+                                <div><a href="#"><b>2</b><small>Livraison</small></a></div>
+                                <div><a href="#"><b>1</b><small>Réception</small></a></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="carte">
+                        <div class="entete gris">Tendances : 12 mois glissants</div>
+                        <div class="corps">
+                            <svg viewBox="0 0 560 196" width="100%" role="img" aria-label="Tendances fictives sur douze mois glissants">
+                                <rect x="20" y="80" width="24" height="90" fill="#0d6efd"><title>Demandes créées déc. 25 : 30</title></rect><text class="valeur-graphique" x="32" y="76">30</text><rect x="64" y="68" width="24" height="102" fill="#0d6efd"><title>Demandes créées janv. 26 : 34</title></rect><text class="valeur-graphique" x="76" y="64">34</text><rect x="108" y="86" width="24" height="84" fill="#0d6efd"><title>Demandes créées févr. 26 : 28</title></rect><text class="valeur-graphique" x="120" y="82">28</text><rect x="152" y="47" width="24" height="123" fill="#0d6efd"><title>Demandes créées mars 26 : 41</title></rect><text class="valeur-graphique" x="164" y="43">41</text><rect x="196" y="62" width="24" height="108" fill="#0d6efd"><title>Demandes créées avr. 26 : 36</title></rect><text class="valeur-graphique" x="208" y="58">36</text><rect x="240" y="53" width="24" height="117" fill="#0d6efd"><title>Demandes créées mai 26 : 39</title></rect><text class="valeur-graphique" x="252" y="49">39</text><rect x="284" y="71" width="24" height="99" fill="#0d6efd"><title>Demandes créées juin 26 : 33</title></rect><text class="valeur-graphique" x="296" y="67">33</text><rect x="328" y="38" width="24" height="132" fill="#0d6efd"><title>Demandes créées juil. 26 : 44</title></rect><text class="valeur-graphique" x="340" y="34">44</text><rect x="372" y="56" width="24" height="114" fill="#0d6efd"><title>Demandes créées août 26 : 38</title></rect><text class="valeur-graphique" x="384" y="52">38</text><rect x="416" y="44" width="24" height="126" fill="#0d6efd"><title>Demandes créées sept. 26 : 42</title></rect><text class="valeur-graphique" x="428" y="40">42</text><rect x="460" y="50" width="24" height="120" fill="#0d6efd"><title>Demandes créées oct. 26 : 40</title></rect><text class="valeur-graphique" x="472" y="46">40</text><rect x="504" y="32" width="24" height="138" fill="#0d6efd"><title>Demandes créées nov. 26 : 46</title></rect><text class="valeur-graphique" x="516" y="28">46</text>
+                                <polyline fill="none" stroke="#ffc107" stroke-width="3" points="32,122 76,110 120,134 164,98 208,110 252,122 296,98 340,110 384,86 428,122 472,98 516,110"/><text class="valeur-graphique" x="32" y="136" fill="#ffffff" font-weight="700">4</text><text class="valeur-graphique" x="76" y="124" fill="#ffffff" font-weight="700">5</text><text class="valeur-graphique" x="120" y="148" fill="#ffffff" font-weight="700">3</text><text class="valeur-graphique" x="164" y="112" fill="#ffffff" font-weight="700">6</text><text class="valeur-graphique" x="208" y="124" fill="#ffffff" font-weight="700">5</text><text class="valeur-graphique" x="252" y="136" fill="#ffffff" font-weight="700">4</text><text class="valeur-graphique" x="296" y="112" fill="#ffffff" font-weight="700">6</text><text class="valeur-graphique" x="340" y="124" fill="#ffffff" font-weight="700">5</text><text class="valeur-graphique" x="384" y="100" fill="#ffffff" font-weight="700">7</text><text class="valeur-graphique" x="428" y="136" fill="#ffffff" font-weight="700">4</text><text class="valeur-graphique" x="472" y="112" fill="#ffffff" font-weight="700">6</text><text class="valeur-graphique" x="516" y="124" fill="#ffffff" font-weight="700">5</text>
+                                <g font-size="10" fill="#6c757d"><text x="32" y="188" text-anchor="middle">déc. 25</text><text x="76" y="188" text-anchor="middle">janv. 26</text><text x="120" y="188" text-anchor="middle">févr. 26</text><text x="164" y="188" text-anchor="middle">mars 26</text><text x="208" y="188" text-anchor="middle">avr. 26</text><text x="252" y="188" text-anchor="middle">mai 26</text><text x="296" y="188" text-anchor="middle">juin 26</text><text x="340" y="188" text-anchor="middle">juil. 26</text><text x="384" y="188" text-anchor="middle">août 26</text><text x="428" y="188" text-anchor="middle">sept. 26</text><text x="472" y="188" text-anchor="middle">oct. 26</text><text x="516" y="188" text-anchor="middle">nov. 26</text></g>
+                            </svg>
+                            <div class="legende"><span><i style="background:#0d6efd"></i>Demandes créées</span><span><i style="background:#ffc107"></i>Commandes validées</span><span>Valeurs affichées et rappelées au survol</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <div class="carte">
+                        <div class="entete sombre">Raccourcis</div>
+                        <div class="corps">
+                            <div class="raccourcis">
+                                <a href="#">Utilisateurs</a>
+                                <a href="#">Importer des comptes</a>
+                                <a href="#">Remplaçants</a>
+                                <a href="#">Organisation</a>
+                                <a href="#">Demandes</a>
+                                <a href="#">Commandes</a>
+                                <a href="#">États</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="carte">
+                        <div class="entete gris">Structure de l'organisation</div>
+                        <div class="corps">
+                            <table>
+                                <tbody>
+                                <tr><td>Agences</td><td>9</td></tr>
+                                <tr><td>Départements</td><td>5</td></tr>
+                                <tr><td>Services</td><td>12</td></tr>
+                                <tr><td>Remplacements en vigueur</td><td>4</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="carte">
+                        <div class="entete gris">Dernières actions d'administration</div>
+                        <div class="corps">
+                            <ul class="fil">
+                                <li><b>29/11</b> · Rôle Superieur attribué à I. SAWADOGO</li>
+                                <li><b>28/11</b> · Remplacement temporaire : Agence Kaya jusqu'au 15/12</li>
+                                <li><b>26/11</b> · Compte désactivé : A. NIKIEMA</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-conception">
+                <b>Décisions finales intégrées :</b> expérience distincte de l'Admin ; protections en base réservées au SuperAdmin ; comptes actifs =
+                non désactivés et non bloqués ; montant des commandes validées non archivées sur l'année civile de <code>validee_le</code>, avec la
+                part livrée ; « Articles à paramétrer » distinct du stock critique ; demandes clôturées sur l'année civile en cours et tendances sur
+                12 mois glissants (F-P1) ; pas d'historique des blocages ; diagnostics « entités sans supérieur » et « comptes sans rôle » reportés ;
+                alerte des remplacements officiels en vigueur expirant dans les 7 jours (P-ADM). <b>Multirôle (Q1-P1) :</b> les capacités étendues du
+                SuperAdmin ne lui donnent pas les espaces Gestionnaire ou ValidateurCommande ; un tel onglet n'apparaîtrait que s'il détenait aussi le rôle
+                correspondant.
+            </div>
+        </main>
+        <footer>© 2026 GESTION DE STOCKS · maquette</footer>
+    </div>
+</div>
+</body>
+</html>

@@ -16,7 +16,7 @@
     </nav>
     <div class="principal">
         <div class="barre"><span class="bouton-menu">≡</span><span>Awa OUEDRAOGO ▾</span></div>
-        <div class="bandeau-maquette">MAQUETTE, proposition soumise à validation. Toutes les données sont <b>fictives</b>.</div>
+        <div class="bandeau-maquette">MAQUETTE version 4 : <b>décisions finales du 30/11/2026 intégrées</b>. Toutes les données sont <b>fictives</b>.</div>
         <main class="contenu">
             <div class="titre-page">
                 <div>
@@ -38,7 +38,7 @@
                 <div class="kpi gris"><div class="libelle">En préparation</div><div class="valeur">2</div><div class="detail">dont 1 rejetée à corriger</div></div>
                 <div class="kpi alerte"><div class="libelle">En cours de validation</div><div class="valeur">3</div><div class="detail">supérieur 1 · gestionnaire 1 · validation finale 1</div></div>
                 <div class="kpi info"><div class="libelle">À réceptionner</div><div class="valeur">1</div><div class="detail">livrée, réception à confirmer</div></div>
-                <div class="kpi succes"><div class="libelle">Clôturées</div><div class="valeur">14</div><div class="detail">depuis le 1er janvier 2026</div></div>
+                <div class="kpi succes"><div class="libelle">Clôturées</div><div class="valeur">14</div><div class="detail">année civile 2026</div></div>
             </section>
 
             <div class="grille">
@@ -54,7 +54,7 @@
                                 <tr><td class="nowrap">DEM-2026-000128</td><td>Classeurs archives</td><td><span class="badge attente">Supérieur</span></td><td><div class="etapes"><span class="fait"></span><span class="encours"></span><span></span><span></span><span></span></div></td><td class="nowrap">27/11 · soumission</td></tr>
                                 <tr><td class="nowrap">DEM-2026-000122</td><td>Agrafeuses</td><td><span class="badge info">Gestionnaire</span></td><td><div class="etapes"><span class="fait"></span><span class="fait"></span><span class="encours"></span><span></span><span></span></div></td><td class="nowrap">26/11 · validation</td></tr>
                                 <tr><td class="nowrap">DEM-2026-000117</td><td>Toner salle B</td><td><span class="badge sombre">Validation finale</span></td><td><div class="etapes"><span class="fait"></span><span class="fait"></span><span class="fait"></span><span class="encours"></span><span></span></div></td><td class="nowrap">25/11 · quantités</td></tr>
-                                <tr><td class="nowrap">DEM-2026-000109</td><td>Ramettes A4</td><td><span class="badge gris">À réceptionner</span></td><td><div class="etapes"><span class="fait"></span><span class="fait"></span><span class="fait"></span><span class="fait"></span><span class="encours"></span></div></td><td class="nowrap">24/11 · livrée <a class="btn petit" href="#">Confirmer</a></td></tr>
+                                <tr><td class="nowrap">DEM-2026-000109</td><td>Ramettes A4</td><td><span class="badge gris">À réceptionner</span></td><td><div class="etapes"><span class="fait"></span><span class="fait"></span><span class="fait"></span><span class="fait"></span><span class="encours"></span></div></td><td class="nowrap">24/11 · livrée <a class="btn petit" href="#" title="Ouvre le formulaire existant : commentaire obligatoire">Confirmer…</a></td></tr>
                                 </tbody>
                             </table>
                             <div class="legende"><span><i style="background:#198754"></i>étape franchie</span><span><i style="background:#ffc107"></i>étape en cours</span><span><i style="background:#dc3545"></i>rejet à corriger</span><span>Étapes : demandeur, supérieur, gestionnaire, validation finale, livraison et réception</span></div>
@@ -63,7 +63,20 @@
                 </div>
                 <div>
                     <div class="carte">
-                        <div class="entete gris">Dernières activités</div>
+                        <div class="entete" style="background:#0dcaf0;color:#212529">Réceptions à confirmer pour vos collègues</div>
+                        <div class="corps">
+                            <table>
+                                <thead><tr><th>Numéro</th><th>Collègue</th><th>Livrée le</th><th></th></tr></thead>
+                                <tbody>
+                                <tr><td class="nowrap">DEM-2026-000112</td><td>M. KABORE</td><td class="nowrap">27/11</td><td><a class="btn petit" href="#" title="Formulaire existant : commentaire obligatoire">Confirmer…</a></td></tr>
+                                <tr><td class="nowrap">DEM-2026-000115</td><td>S. ZONGO</td><td class="nowrap">28/11</td><td><a class="btn petit" href="#" title="Formulaire existant : commentaire obligatoire">Confirmer…</a></td></tr>
+                                </tbody>
+                            </table>
+                            <p class="muet">Zone séparée de vos demandes : demandes livrées de votre agence ou de votre département, que vous êtes autorisé à réceptionner (règle existante). Seuls trois champs sont transmis : numéro, nom du collègue, date de livraison. Votre nom est enregistré dans l'historique.</p>
+                        </div>
+                    </div>
+                    <div class="carte">
+                        <div class="entete gris">Dernières activités <span class="muet" style="color:#495057">journal de vos demandes</span></div>
                         <div class="corps">
                             <ul class="fil">
                                 <li class="rejet"><b>28/11 14:05</b> · DEM-2026-000131 rejetée par le supérieur hiérarchique</li>
@@ -90,9 +103,9 @@
             </div>
 
             <div class="note-conception">
-                <b>Données utilisées :</b> demandes du compte connecté uniquement (statut, ULID pour les liens, numéro métier), motif de rejet actif
-                (journal), événements du journal de ses demandes. <b>Jamais transmis :</b> stock disponible, seuils, quantités des autres demandeurs,
-                montants, indicateurs globaux.
+                <b>Décisions finales intégrées :</b> zone séparée des réceptions de collègues limitée au numéro, au nom du collègue et à la date de livraison (A-P1) ; « Dernières activités » conservée, limitée au journal de ses demandes personnelles ; bandeau des rejets actifs ; barre en cinq étapes ; clôturées sur l'année civile ; confirmation par le formulaire existant (commentaire obligatoire).
+                <b>Données utilisées :</b> demandes du compte connecté (statut, ULID pour les liens, numéro métier), motif de rejet actif et événements du journal de ses demandes ; pour les collègues, uniquement les trois champs nécessaires à la réception autorisée.
+                <b>Jamais transmis :</b> objet, lignes ou quantités des demandes de collègues, stock disponible, seuils, montants, indicateurs globaux.
             </div>
         </main>
         <footer>© 2026 GESTION DE STOCKS · maquette</footer>

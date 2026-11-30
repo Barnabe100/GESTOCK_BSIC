@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Maquette GESTOK : tableau de bord de l'Admin</title>
+    <link rel="stylesheet" href="maquettes.css">
+</head>
+<body>
+<div class="cadre">
+    <nav class="menu">
+        <div class="logo">GESTOK</div>
+        <a href="#" class="actif">Tableau de bord</a>
+        <a href="#">Utilisateurs</a>
+        <a href="#">Remplaçants temporaires</a>
+        <a href="#">Agences</a>
+        <a href="#">Départements</a>
+        <a href="#">Services</a>
+        <a href="#">Mes demandes</a>
+    </nav>
+    <div class="principal">
+        <div class="barre"><span class="bouton-menu">≡</span><span>Comptes GESTION ▾</span></div>
+        <div class="bandeau-maquette">MAQUETTE version 4 : <b>décisions finales du 30/11/2026 intégrées</b>. Toutes les données sont <b>fictives</b>.</div>
+        <div class="espaces" title="Approche hybride (Q1) : tableau principal du rôle prioritaire ; un onglet métier n’apparaît que si le rôle correspondant ET les capacités nécessaires sont détenus ; aucun onglet ne confère de droit"><span class="onglet actif">Admin</span><a class="onglet" href="#">Mes demandes</a></div>
+        <div class="synthese-perso"><b>Mes demandes</b> · 0 en préparation · 1 en validation · 0 à réceptionner · <a href="#">ouvrir</a></div>
+        <main class="contenu">
+            <div class="titre-page">
+                <div>
+                    <h1>Administration des comptes et de l'organisation</h1>
+                    <p>Périmètre de l'Admin : comptes, remplacements temporaires, agences, départements, services.</p>
+                </div>
+                <div><a class="btn" href="#">Créer un utilisateur</a> <a class="btn clair" href="#">Importer des comptes</a></div>
+            </div>
+
+            <div class="alerte-bloc attention"><b>1 remplacement temporaire officiel expire dans 5 jours</b> (Agence Kaya, date de fin réelle : 15/12/2026). Seuls les remplacements officiellement attribués et encore en vigueur sont signalés ; un remplacement expiré n'est jamais présenté comme actif.</div>
+
+            <section class="kpis">
+                <div class="kpi succes"><div class="libelle">Comptes actifs</div><div class="valeur">148</div><div class="detail">non désactivés et non bloqués</div></div>
+                <div class="kpi danger"><div class="libelle">Comptes bloqués</div><div class="valeur">6</div><div class="detail">accès suspendu</div></div>
+                <div class="kpi gris"><div class="libelle">Comptes désactivés</div><div class="valeur">4</div><div class="detail">conservés pour l'historique</div></div>
+                <div class="kpi info"><div class="libelle">Remplacements en vigueur</div><div class="valeur">4</div><div class="detail">dont 1 expire sous 7 jours</div></div>
+                <div class="kpi"><div class="libelle">Structure</div><div class="valeur">9 · 5 · 12</div><div class="detail">agences · départements · services</div></div>
+            </section>
+
+            <div class="grille">
+                <div class="carte">
+                    <div class="entete">Dernières actions d'administration</div>
+                    <div class="corps">
+                        <table>
+                            <thead><tr><th>Date</th><th>Action</th><th>Compte ou entité</th><th>Par</th></tr></thead>
+                            <tbody>
+                            <tr><td class="nowrap">29/11</td><td>Rôle « Superieur » attribué</td><td>I. SAWADOGO</td><td>C. GESTION</td></tr>
+                            <tr><td class="nowrap">28/11</td><td>Remplacement temporaire désigné</td><td>Agence Kaya → I. SAWADOGO</td><td>C. GESTION</td></tr>
+                            <tr><td class="nowrap">26/11</td><td>Compte désactivé</td><td>A. NIKIEMA</td><td>C. GESTION</td></tr>
+                            </tbody>
+                        </table>
+                        <p class="muet">Uniquement les données tracées aujourd'hui : historique des rôles, remplacements (désignation, révocation),
+                            désactivations (date et auteur). Les blocages ne sont pas tracés et ne sont pas affichés.</p>
+                    </div>
+                </div>
+                <div class="carte">
+                    <div class="entete sombre">Raccourcis</div>
+                    <div class="corps">
+                        <div class="raccourcis">
+                            <a href="#">Utilisateurs</a>
+                            <a href="#">Créer un utilisateur</a>
+                            <a href="#">Importer des comptes</a>
+                            <a href="#">Remplaçants</a>
+                            <a href="#">Agences</a>
+                            <a href="#">Départements</a>
+                            <a href="#">Services</a>
+                        </div>
+                        <p class="muet">Uniquement les fonctions accessibles à l'Admin (gestion des comptes et de l'organisation).</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-conception">
+                <b>Décisions finales intégrées :</b> expérience distincte de celle du SuperAdmin ; comptes actifs = non désactivés et non bloqués, avec
+                bloqués et désactivés affichés séparément ; aucune synthèse des demandes, des commandes, des états ni des montants, même non
+                cliquable ; état des protections en base réservé au SuperAdmin ; pas d'historique des blocages ; diagnostics « entités sans
+                supérieur » et « comptes sans rôle » reportés ; aucun graphique sans besoin confirmé ; alerte des remplacements officiels en vigueur expirant dans les 7 jours (P-ADM).
+            </div>
+        </main>
+        <footer>© 2026 GESTION DE STOCKS · maquette</footer>
+    </div>
+</div>
+</body>
+</html>

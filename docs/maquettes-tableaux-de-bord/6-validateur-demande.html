@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Maquette GESTOK : tableau de bord du valideur des demandes</title>
+    <link rel="stylesheet" href="maquettes.css">
+</head>
+<body>
+<div class="cadre">
+    <nav class="menu">
+        <div class="logo">GESTOK</div>
+        <a href="#" class="actif">Tableau de bord</a>
+        <a href="#">Validation finale</a>
+        <a href="#">Mes demandes</a>
+        <a href="#">États</a>
+    </nav>
+    <div class="principal">
+        <div class="barre"><span class="bouton-menu">≡</span><span>Valérie FINALE ▾</span></div>
+        <div class="bandeau-maquette">MAQUETTE version 4 : <b>décisions finales du 30/11/2026 intégrées</b>. Toutes les données sont <b>fictives</b>.</div>
+        <div class="espaces" title="Approche hybride (Q1) : tableau principal du rôle prioritaire ; un onglet métier n’apparaît que si le rôle correspondant ET les capacités nécessaires sont détenus ; aucun onglet ne confère de droit"><span class="onglet actif">ValidateurDemande</span><a class="onglet" href="#">Supérieur <span class="compteur">2</span></a><a class="onglet" href="#">Mes demandes</a></div>
+        <div class="synthese-perso"><b>Mes demandes</b> · 1 en préparation · 0 en validation · 0 à réceptionner · <a href="#">ouvrir</a></div>
+        <main class="contenu">
+            <div class="titre-page">
+                <div>
+                    <h1>Validation finale des demandes</h1>
+                    <p>Dernière étape avant la livraison : vérifier les quantités accordées par le gestionnaire.</p>
+                </div>
+                <div><a class="btn" href="#">Ouvrir la liste de validation finale</a></div>
+            </div>
+
+            <div class="alerte-bloc attention"><b>1 demande attend la validation finale depuis plus de 3 jours ouvrés.</b> Délai compté depuis la validation du gestionnaire ou la dernière modification des quantités ; seuil propre à cette étape, défini dans un fichier de configuration (3 par défaut).</div>
+
+            <section class="kpis">
+                <div class="kpi alerte"><div class="libelle">En attente de validation finale</div><div class="valeur">3</div><div class="detail">dont 1 depuis plus de 3 jours ouvrés</div></div>
+                <div class="kpi danger"><div class="libelle">Rejets finaux à corriger</div><div class="valeur">1</div><div class="detail">rejets actifs de votre niveau</div></div>
+                <div class="kpi succes"><div class="libelle">Validées ce mois-ci</div><div class="valeur">22</div><div class="detail">novembre 2026</div></div>
+                <div class="kpi info"><div class="libelle">Délai moyen de décision</div><div class="valeur">0,8 j. ouvré</div><div class="detail">30 derniers jours · données depuis le 29/11/2026</div></div>
+            </section>
+
+            <div class="carte">
+                <div class="entete">À examiner <span class="muet" style="color:#dbe6ff">triées par ancienneté</span></div>
+                <div class="corps">
+                    <table>
+                        <thead><tr><th>Numéro</th><th>Demandeur</th><th>Entité</th><th>Objet</th><th>Lignes accordées</th><th>Signal</th><th>À l'étape depuis</th><th>Attente</th><th>Action</th></tr></thead>
+                        <tbody>
+                        <tr><td class="nowrap">DEM-2026-000117</td><td>B. ZONGO</td><td>Koudougou</td><td>Toner salle B</td><td>2 sur 2</td><td>—</td><td class="nowrap">25/11/2026</td><td><span class="badge danger">4 j. ouvrés</span></td><td><a class="btn petit" href="#">Voir le détail</a></td></tr>
+                        <tr><td class="nowrap">DEM-2026-000126</td><td>S. KABORE</td><td>Siège</td><td>Papeterie direction</td><td>3 sur 4 <span class="muet">(1 à zéro)</span></td><td>—</td><td class="nowrap">28/11/2026</td><td><span class="badge clair">1 j. ouvré</span></td><td><a class="btn petit" href="#">Voir le détail</a></td></tr>
+                        <tr><td class="nowrap">DEM-2026-000130</td><td>M. TRAORE</td><td>Kaya</td><td>Classeurs</td><td>1 sur 1</td><td><span class="badge attente" title="Quantités accordées modifiées par le gestionnaire avec motif : détail et historique sur la fiche">Quantités modifiées</span></td><td class="nowrap">29/11/2026</td><td><span class="badge clair">0 j. ouvré</span></td><td><a class="btn petit" href="#">Voir le détail</a></td></tr>
+                        </tbody>
+                    </table>
+                    <p class="muet">La décision se prend uniquement sur la fiche (quantités accordées, historique, motifs), jamais depuis le tableau de bord.
+                        Seuil d'alerte : 3 jours ouvrés depuis l'arrivée à l'étape. Les demandes dont vous êtes l'auteur ne sont pas décidables par vous (règle existante).</p>
+                </div>
+            </div>
+
+            <div class="grille">
+                <div class="carte">
+                    <div class="entete gris">Vos dernières décisions</div>
+                    <div class="corps">
+                        <table>
+                            <thead><tr><th>Référence et objet</th><th>Date</th><th>Décision</th><th>Motif</th></tr></thead>
+                            <tbody>
+                            <tr><td>DEM-2026-000109<br><span class="muet">Ramettes A4</span></td><td class="nowrap">27/11</td><td><span class="badge succes">Validée</span></td><td>—</td></tr>
+                            <tr><td>DEM-2026-000125<br><span class="muet">Fournitures siège</span></td><td class="nowrap">27/11</td><td><span class="badge danger">Rejet final</span></td><td>Quantités à revoir avec le service</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="carte">
+                    <div class="entete gris">Circuit des demandes (organisation)</div>
+                    <div class="corps">
+                        <div class="entonnoir">
+                            <div><a href="#"><b>9</b><small>Préparation</small></a></div>
+                            <div><a href="#"><b>7</b><small>Supérieur</small></a></div>
+                            <div><a href="#"><b>5</b><small>Gestionnaire</small></a></div>
+                            <div><a href="#"><b>3</b><small>Finale</small></a></div>
+                            <div><a href="#"><b>2</b><small>Livraison</small></a></div>
+                            <div><a href="#"><b>1</b><small>Réception</small></a></div>
+                        </div>
+                        <p class="muet">Six étapes, limitées aux informations accessibles selon les droits existants (<code>consulter-toutes-demandes</code>).</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="note-conception">
+                <b>Décisions finales intégrées :</b> décision sur la fiche seulement, seuil de 3 jours ouvrés (fichier de configuration, Q4-P1), circuit en six étapes, signal des quantités modifiées avec motif, quatre indicateurs. <b>Multirôle (Q1-P1) :</b> l'onglet « Supérieur » n'apparaît que parce que ce compte détient le rôle Supérieur et les capacités de cet espace ; il ne confère aucun droit. <b>Exclu :</b> montant des commandes, nombre d'utilisateurs, stocks et valeurs (le rôle conserve son accès
+                existant aux états par le menu « États », sans données de stock sur le tableau de bord).
+            </div>
+        </main>
+        <footer>© 2026 GESTION DE STOCKS · maquette</footer>
+    </div>
+</div>
+</body>
+</html>

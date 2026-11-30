@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Maquette GESTOK : tableau de bord du valideur des commandes</title>
+    <link rel="stylesheet" href="maquettes.css">
+</head>
+<body>
+<div class="cadre">
+    <nav class="menu">
+        <div class="logo">GESTOK</div>
+        <a href="#" class="actif">Tableau de bord</a>
+        <a href="#">Commandes</a>
+        <a href="#">Mes demandes</a>
+    </nav>
+    <div class="principal">
+        <div class="barre"><span class="bouton-menu">≡</span><span>Achats VALIDATION ▾</span></div>
+        <div class="bandeau-maquette">MAQUETTE version 4 : <b>décisions finales du 30/11/2026 intégrées</b>. Toutes les données sont <b>fictives</b>.</div>
+        <div class="espaces" title="Approche hybride (Q1) : tableau principal du rôle prioritaire ; un onglet métier n’apparaît que si le rôle correspondant ET les capacités nécessaires sont détenus ; aucun onglet ne confère de droit"><span class="onglet actif">ValidateurCommande</span><a class="onglet" href="#">Mes demandes</a></div>
+        <div class="synthese-perso"><b>Mes demandes</b> · 0 en préparation · 1 en validation · 0 à réceptionner · <a href="#">ouvrir</a></div>
+        <main class="contenu">
+            <div class="titre-page">
+                <div>
+                    <h1>Validation des commandes</h1>
+                    <p>Approuver les bons de commande soumis par le gestionnaire. La réception reste réservée au gestionnaire.</p>
+                </div>
+                <div><a class="btn" href="#">Ouvrir la liste des commandes</a></div>
+            </div>
+
+            <section class="kpis">
+                <div class="kpi alerte"><div class="libelle">À valider</div><div class="valeur">2</div><div class="detail"><code>validation = 0</code>, soumises (« Prête pour validation »), non archivées</div></div>
+                <div class="kpi succes"><div class="libelle">Validées ce mois-ci</div><div class="valeur">6</div><div class="detail">novembre 2026</div></div>
+                <div class="kpi gris"><div class="libelle">Montant validé 2026</div><div class="valeur">18,4 M</div><div class="detail">FCFA, année selon <code>validee_le</code> · dont 12,95 M livrés</div></div>
+                <div class="kpi info"><div class="libelle">Validées, en attente de réception</div><div class="valeur">3</div><div class="detail">information ; réception par le gestionnaire</div></div>
+            </section>
+
+            <div class="carte">
+                <div class="entete">Commandes à valider <span class="muet" style="color:#dbe6ff">triées par ancienneté de soumission</span></div>
+                <div class="corps">
+                    <table>
+                        <thead><tr><th>Bon de commande</th><th>Fournisseur</th><th>Montant</th><th>Soumise par</th><th>Soumise le</th><th>Action</th></tr></thead>
+                        <tbody>
+                        <tr><td class="nowrap">BC-2026-017</td><td>Papeterie Centrale</td><td class="nowrap">1 250 000</td><td>G. STOCK</td><td class="nowrap">25/11/2026</td><td><a class="btn petit" href="#">Voir le détail</a></td></tr>
+                        <tr><td class="nowrap">BC-2026-018</td><td>Bureau Plus</td><td class="nowrap">430 000</td><td>G. STOCK</td><td class="nowrap">29/11/2026</td><td><a class="btn petit" href="#">Voir le détail</a></td></tr>
+                        </tbody>
+                    </table>
+                    <p class="muet">Décision uniquement après consultation du détail. Aucun seuil d'alerte de délai pour les commandes dans cette phase. Règle existante : la personne qui a soumis une commande ne peut pas la valider ; contrôle serveur à chaque validation.</p>
+                </div>
+            </div>
+
+            <div class="carte">
+                <div class="entete gris">Historique des décisions (données existantes)</div>
+                <div class="corps">
+                    <table>
+                        <thead><tr><th>Bon de commande</th><th>Soumise par et le</th><th>Validée par et le</th><th>Montant</th><th>Réception</th></tr></thead>
+                        <tbody>
+                        <tr><td class="nowrap">BC-2026-014</td><td>G. STOCK · 20/11</td><td>A. VALIDATION · 21/11</td><td>2 100 000</td><td><span class="badge attente">En attente</span></td></tr>
+                        <tr><td class="nowrap">BC-2026-012</td><td>G. STOCK · 14/11</td><td>A. VALIDATION · 15/11</td><td>980 000</td><td><span class="badge succes">Reçue le 29/11</span></td></tr>
+                        </tbody>
+                    </table>
+                    <p class="muet">Sources : <code>soumise_par</code>, <code>soumise_le</code>, <code>validee_par</code>, <code>validee_le</code>. Aucun mécanisme de rejet de commande n'est créé (arbitrage) : l'historique ne contient que des soumissions et des validations.</p>
+                </div>
+            </div>
+
+            <div class="note-conception">
+                <b>Décisions finales intégrées :</b> pas de rejet de commande, décision après le détail, pas de seuil de 3 jours, montant des commandes validées non archivées sur l'année civile de <code>validee_le</code> avec la part livrée, compteur fondé sur <code>validation = 0</code> et non sur le seul statut. <b>Non attribué :</b> réception des commandes (Gestionnaire seul). <b>Multirôle (Q1-P1) :</b> onglets limités aux rôles détenus avec leurs capacités ; « Mes demandes » ne contient que ses demandes personnelles. <b>Exclu :</b> demandes d'autrui, stocks,
+                nombre d'utilisateurs.
+            </div>
+        </main>
+        <footer>© 2026 GESTION DE STOCKS · maquette</footer>
+    </div>
+</div>
+</body>
+</html>

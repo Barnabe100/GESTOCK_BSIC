@@ -139,3 +139,18 @@ footer { background: var(--pied); color: #fff; text-align: center; padding: 14px
     .grille, .grille.egale { grid-template-columns: 1fr; }
     .entonnoir { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Version 2 (décisions du 30/11/2026) : cases du circuit cliquables, valeurs des graphiques. */
+.entonnoir a { display: block; text-decoration: none; color: inherit; }
+.entonnoir div:hover { outline: 2px solid var(--primaire); }
+.valeur-graphique { font-size: 10px; fill: #212529; text-anchor: middle; }
+.engagement { display: flex; gap: 24px; flex-wrap: wrap; align-items: baseline; }
+.engagement b { font-size: 24px; }
+
+/* Version 3 : approche hybride multirôle (Q1) : onglets des espaces autorisés et synthèse « Mes demandes ». */
+.espaces { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 24px 0; }
+.espaces .onglet { background: #fff; border: 1px solid var(--bordure); border-radius: 6px 6px 0 0; padding: 6px 12px; font-size: 13px; color: #1f3f9a; text-decoration: none; }
+.espaces .onglet.actif { background: var(--primaire); color: #fff; border-color: var(--primaire); font-weight: 600; }
+.espaces .compteur { display: inline-block; background: var(--danger); color: #fff; border-radius: 10px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
+.synthese-perso { margin: 0 24px; background: #fff; border: 1px solid var(--bordure); border-radius: 0 6px 6px 6px; padding: 8px 14px; font-size: 13px; }
+.synthese-perso b { color: #1f3f9a; }

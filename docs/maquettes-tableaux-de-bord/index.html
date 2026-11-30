@@ -7,17 +7,26 @@
     <link rel="stylesheet" href="maquettes.css">
 </head>
 <body>
-<main class="contenu" style="max-width: 900px; margin: 0 auto;">
-    <div class="bandeau-maquette" style="margin: 16px 0;">Propositions soumises à validation, rôle par rôle. Données <b>fictives</b>. Ces pages ne sont pas chargées par l'application.</div>
-    <h1>Maquettes des tableaux de bord</h1>
-    <p>Dossier de conception : <code>docs/PROPOSITIONS_TABLEAUX_DE_BORD.md</code>.</p>
-    <div class="raccourcis">
-        <a href="1-demandeur.html">1. Demandeur</a>
-        <a href="2-superieur.html">2. Supérieur</a>
-        <a href="3-gestionnaire.html">3. Gestionnaire</a>
-        <a href="4-consultant.html">4. Consultant</a>
-        <a href="5-administration.html">5. Administrateur / SuperAdmin</a>
-    </div>
+<main class="contenu" style="max-width: 1040px; margin: 0 auto;">
+    <div class="bandeau-maquette" style="margin: 16px 0;">Maquettes isolées : elles ne sont pas chargées par l'application. Toutes les données sont <b>fictives</b>.</div>
+    <h1>Maquettes des tableaux de bord (version 4)</h1>
+    <p>Dossier de validation : <code>docs/PRESENTATION_VALIDATION_TABLEAUX_DE_BORD.md</code> (version 4, 30/11/2026). Toutes les décisions sont arbitrées ; validation finale explicite attendue avant toute implémentation.</p>
+    <table>
+        <thead><tr><th>N°</th><th>Maquette</th><th>Rôle</th><th>Capture</th><th>Statut</th></tr></thead>
+        <tbody>
+        <tr><td>1</td><td><a href="1-demandeur.html">1-demandeur.html</a></td><td>Demandeur</td><td><code>captures/1-demandeur.png</code></td><td><span class="badge succes">Version 4 : décisions finales intégrées</span></td></tr>
+        <tr><td>2</td><td><a href="2-superieur.html">2-superieur.html</a></td><td>Supérieur</td><td><code>captures/2-superieur.png</code></td><td><span class="badge succes">Version 4 : décisions finales intégrées</span></td></tr>
+        <tr><td>3</td><td><a href="3-gestionnaire.html">3-gestionnaire.html</a></td><td>Gestionnaire</td><td><code>captures/3-gestionnaire.png</code></td><td><span class="badge succes">Version 4 : décisions finales intégrées</span></td></tr>
+        <tr><td>4</td><td><a href="4-consultant.html">4-consultant.html</a></td><td>Consultant</td><td><code>captures/4-consultant.png</code></td><td><span class="badge succes">Version 4 : décisions finales intégrées</span></td></tr>
+        <tr><td>5</td><td><a href="5a-admin.html">5a-admin.html</a></td><td>Admin</td><td><code>captures/5a-admin.png</code></td><td><span class="badge succes">Version 4 : décisions finales intégrées</span></td></tr>
+        <tr><td>6</td><td><a href="5b-superadmin.html">5b-superadmin.html</a></td><td>SuperAdmin</td><td><code>captures/5b-superadmin.png</code></td><td><span class="badge succes">Version 4 : décisions finales intégrées</span></td></tr>
+        <tr><td>7</td><td><a href="6-validateur-demande.html">6-validateur-demande.html</a></td><td>ValidateurDemande</td><td><code>captures/6-validateur-demande.png</code></td><td><span class="badge succes">Version 4 : décisions finales intégrées</span></td></tr>
+        <tr><td>8</td><td><a href="7-validateur-commande.html">7-validateur-commande.html</a></td><td>ValidateurCommande</td><td><code>captures/7-validateur-commande.png</code></td><td><span class="badge succes">Version 4 : décisions finales intégrées</span></td></tr>
+        <tr><td>—</td><td><a href="5-administration.html">5-administration.html</a></td><td>Admin et SuperAdmin (version 1)</td><td><code>captures/5-administration.png</code></td><td><span class="badge gris">Remplacée par 5a et 5b ; conservée pour mémoire</span></td></tr>
+        </tbody>
+    </table>
+    <p class="muet">Approche multirôle (Q1 et Q1-P1, validées) : tableau principal du rôle prioritaire ; un onglet métier n’apparaît que si l’utilisateur détient le rôle correspondant et les capacités nécessaires ; synthèse « Mes demandes » limitée à ses demandes personnelles ; visibles en haut des maquettes 2 à 7.
+        La maquette 1 représente un compte ayant le seul rôle Demandeur (aucun onglet).</p>
 </main>
 </body>
 </html>

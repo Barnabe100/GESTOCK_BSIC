@@ -18,7 +18,9 @@
     </nav>
     <div class="principal">
         <div class="barre"><span class="bouton-menu">≡</span><span>Consultant LECTURE ▾</span></div>
-        <div class="bandeau-maquette">MAQUETTE, proposition soumise à validation. Toutes les données sont <b>fictives</b>.</div>
+        <div class="bandeau-maquette">MAQUETTE version 4 : <b>décisions finales du 30/11/2026 intégrées</b>. Toutes les données sont <b>fictives</b>.</div>
+        <div class="espaces" title="Approche hybride (Q1) : tableau principal du rôle prioritaire ; un onglet métier n’apparaît que si le rôle correspondant ET les capacités nécessaires sont détenus ; aucun onglet ne confère de droit"><span class="onglet actif">Consultant</span><a class="onglet" href="#">Mes demandes</a></div>
+        <div class="synthese-perso"><b>Mes demandes</b> · 0 en préparation · 0 en validation · 1 à réceptionner · <a href="#">ouvrir</a></div>
         <main class="contenu">
             <div class="titre-page">
                 <div>
@@ -29,43 +31,45 @@
             </div>
 
             <form class="filtres" onsubmit="return false">
-                <div><label>Du</label><input class="champ" value="01/01/2026"></div>
-                <div><label>Au</label><input class="champ" value="30/11/2026"></div>
+                <div><label>Date de début</label><input class="champ" value="01/12/2025"></div>
+                <div><label>Date de fin</label><input class="champ" value="30/11/2026"></div>
                 <div><label>Catégorie</label><select class="champ"><option>Toutes</option><option>Papeterie</option><option>Consommables</option></select></div>
                 <div><label>Article</label><select class="champ"><option>Tous</option><option>Ramettes A4</option></select></div>
                 <div><button class="btn">Appliquer</button></div>
+                <div class="muet" style="align-self:center">Période initiale : 12 mois glissants. Entrées, sorties, commandes réceptionnées et demandes clôturées suivent la période choisie.</div>
             </form>
 
             <section class="kpis">
-                <div class="kpi succes"><div class="libelle">Entrées de stock</div><div class="valeur">1 240</div><div class="detail">unités reçues sur la période</div></div>
-                <div class="kpi danger"><div class="libelle">Sorties de stock</div><div class="valeur">1 105</div><div class="detail">livraisons et rebuts</div></div>
-                <div class="kpi alerte"><div class="libelle">Articles en stock critique</div><div class="valeur">7</div><div class="detail">dont 2 en rupture</div></div>
-                <div class="kpi info"><div class="libelle">Commandes réceptionnées</div><div class="valeur">12</div><div class="detail">nombre, sans montant</div></div>
-                <div class="kpi gris"><div class="libelle">Demandes clôturées de votre entité</div><div class="valeur">38</div><div class="detail">sur la période</div></div>
+                <div class="kpi succes"><div class="libelle">Entrées de stock</div><div class="valeur">1 240</div><div class="detail">unités reçues sur la période choisie · organisation</div></div>
+                <div class="kpi danger"><div class="libelle">Sorties de stock</div><div class="valeur">1 105</div><div class="detail">SORTIE et REBUT sur la période choisie · organisation</div></div>
+                <div class="kpi alerte"><div class="libelle">Articles en stock critique</div><div class="valeur">7</div><div class="detail">état actuel, indépendant de la période · dont 2 en rupture · organisation · hors articles jamais paramétrés</div></div>
+                <div class="kpi info"><div class="libelle">Commandes réceptionnées</div><div class="valeur">12</div><div class="detail">sur la période choisie · nombre seulement, sans montant</div></div>
+                <div class="kpi gris"><div class="libelle">Demandes clôturées de votre entité</div><div class="valeur">38</div><div class="detail">sur la période choisie · votre agence ou département (N01)</div></div>
             </section>
 
             <div class="grille egale">
                 <div class="carte">
-                    <div class="entete gris">Entrées et sorties par mois (quantités)</div>
+                    <div class="entete gris">Entrées et sorties : 12 mois glissants (quantités, toute l'organisation)</div>
                     <div class="corps">
-                        <svg viewBox="0 0 520 170" width="100%" role="img" aria-label="Graphique fictif des entrées et sorties">
-                            <polyline fill="none" stroke="#198754" stroke-width="3" points="20,90 110,70 200,40 290,95 380,60 470,75"/>
-                            <polyline fill="none" stroke="#dc3545" stroke-width="3" points="20,100 110,85 200,90 290,70 380,80 470,55"/>
-                            <g font-size="11" fill="#6c757d"><text x="10" y="160">juin</text><text x="100" y="160">juil.</text><text x="190" y="160">août</text><text x="280" y="160">sept.</text><text x="370" y="160">oct.</text><text x="460" y="160">nov.</text></g>
+                        <svg viewBox="0 0 540 262" width="100%" role="img" aria-label="Graphique fictif des entrées et sorties sur douze mois">
+                            <polyline fill="none" stroke="#198754" stroke-width="3" points="25,125 70,96 115,117 160,68 205,82 250,103 295,54 340,89 385,26 430,110 475,61 520,75"/>
+                            <polyline fill="none" stroke="#dc3545" stroke-width="3" points="25,132 70,110 115,103 160,89 205,75 250,96 295,82 340,68 385,75 430,54 475,82 520,40"/>
+                            <g><text class="valeur-graphique" x="25" y="118" fill="#198754">90</text><text class="valeur-graphique" x="25" y="147" fill="#dc3545">85</text><text class="valeur-graphique" x="70" y="89" fill="#198754">110</text><text class="valeur-graphique" x="70" y="125" fill="#dc3545">100</text><text class="valeur-graphique" x="115" y="132" fill="#198754">95</text><text class="valeur-graphique" x="115" y="96" fill="#dc3545">105</text><text class="valeur-graphique" x="160" y="61" fill="#198754">130</text><text class="valeur-graphique" x="160" y="104" fill="#dc3545">115</text><text class="valeur-graphique" x="205" y="97" fill="#198754">120</text><text class="valeur-graphique" x="205" y="68" fill="#dc3545">125</text><text class="valeur-graphique" x="250" y="118" fill="#198754">105</text><text class="valeur-graphique" x="250" y="89" fill="#dc3545">110</text><text class="valeur-graphique" x="295" y="47" fill="#198754">140</text><text class="valeur-graphique" x="295" y="97" fill="#dc3545">120</text><text class="valeur-graphique" x="340" y="104" fill="#198754">115</text><text class="valeur-graphique" x="340" y="61" fill="#dc3545">130</text><text class="valeur-graphique" x="385" y="19" fill="#198754">160</text><text class="valeur-graphique" x="385" y="90" fill="#dc3545">125</text><text class="valeur-graphique" x="430" y="125" fill="#198754">100</text><text class="valeur-graphique" x="430" y="47" fill="#dc3545">140</text><text class="valeur-graphique" x="475" y="54" fill="#198754">135</text><text class="valeur-graphique" x="475" y="97" fill="#dc3545">120</text><text class="valeur-graphique" x="520" y="90" fill="#198754">125</text><text class="valeur-graphique" x="520" y="33" fill="#dc3545">150</text></g>
+                            <g font-size="10" fill="#6c757d"><text x="25" y="255" text-anchor="middle">déc. 25</text><text x="70" y="255" text-anchor="middle">janv. 26</text><text x="115" y="255" text-anchor="middle">févr. 26</text><text x="160" y="255" text-anchor="middle">mars 26</text><text x="205" y="255" text-anchor="middle">avr. 26</text><text x="250" y="255" text-anchor="middle">mai 26</text><text x="295" y="255" text-anchor="middle">juin 26</text><text x="340" y="255" text-anchor="middle">juil. 26</text><text x="385" y="255" text-anchor="middle">août 26</text><text x="430" y="255" text-anchor="middle">sept. 26</text><text x="475" y="255" text-anchor="middle">oct. 26</text><text x="520" y="255" text-anchor="middle">nov. 26</text></g>
                         </svg>
-                        <div class="legende"><span><i style="background:#198754"></i>Entrées</span><span><i style="background:#dc3545"></i>Sorties</span></div>
+                        <div class="legende"><span><i style="background:#198754"></i>Entrées</span><span><i style="background:#dc3545"></i>Sorties (SORTIE et REBUT)</span><span>Valeurs affichées et rappelées au survol</span></div>
                     </div>
                 </div>
                 <div class="carte">
-                    <div class="entete gris">Articles les plus demandés (votre entité)</div>
+                    <div class="entete gris">Articles les plus demandés (votre agence ou département)</div>
                     <div class="corps">
                         <table>
-                            <thead><tr><th>Article</th><th>Quantité demandée</th></tr></thead>
+                            <thead><tr><th>Article</th><th>Quantité totale demandée</th><th>Nombre de demandes</th></tr></thead>
                             <tbody>
-                            <tr><td>Ramettes A4</td><td>420</td></tr>
-                            <tr><td>Stylos bleus</td><td>310</td></tr>
-                            <tr><td>Classeurs</td><td>145</td></tr>
-                            <tr><td>Toner noir</td><td>38</td></tr>
+                            <tr><td>Ramettes A4</td><td>420</td><td>31</td></tr>
+                            <tr><td>Stylos bleus</td><td>310</td><td>24</td></tr>
+                            <tr><td>Classeurs</td><td>145</td><td>12</td></tr>
+                            <tr><td>Toner noir</td><td>38</td><td>9</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -101,8 +105,8 @@
             </div>
 
             <div class="note-conception">
-                <b>Données utilisées :</b> mouvements et états de stock de l'organisation (capacités consulter-etats et consulter-mouvements
-                existantes), nombre de commandes réceptionnées, demandes de l'entité du consultant. <b>Ni calculé ni transmis :</b> montants
+                <b>Décisions validées intégrées :</b> cinq indicateurs, sorties = SORTIE + REBUT, deux périmètres (stocks et mouvements : organisation ; demandes et top articles : votre entité, N01), courbes sur 12 mois glissants, filtres date de début, date de fin, catégorie, article, derniers mouvements avec origine lisible, lecture seule. <b>Données utilisées :</b> mouvements et états de stock de l'organisation (capacités consulter-etats et consulter-mouvements
+                existantes), nombre de commandes réceptionnées, demandes de l'entité du consultant. <b>Décision finale (D-P1) :</b> les indicateurs de flux suivent la période des filtres ; les articles critiques reflètent toujours l'état actuel du stock. <b>Ni calculé ni transmis :</b> montants
                 des commandes, nombre d'utilisateurs, informations sur les comptes, toute action de modification.
             </div>
         </main>
