@@ -17,7 +17,7 @@
 @if ($d['retards'] > 0)
     <div class="alert alert-warning" data-alerte="retard">
         <strong>{{ $d['retards'] }} demande(s) attendent votre décision depuis plus de {{ $d['seuil'] }} jours ouvrés.</strong>
-        Jours ouvrés du lundi au vendredi ; délai compté depuis la dernière soumission.
+        Jours ouvrés : hors samedis, dimanches et jours fériés ; délai compté depuis la dernière soumission.
     </div>
 @endif
 

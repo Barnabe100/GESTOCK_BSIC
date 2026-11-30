@@ -110,7 +110,7 @@ Ils s'appliquent à **tous** les tableaux de bord :
 
 | Réf. | **[VALIDÉ]** |
 |---|---|
-| B1 | Alerte orange après **3 jours ouvrés** (lundi à vendredi, seuil configurable par étape, Q4-P1 ; jours fériés : voir Q4) |
+| B1 | Alerte orange après **3 jours ouvrés** (lundi à vendredi hors jours fériés configurés, seuil configurable par étape, Q4-P1) |
 | B2 | Quatre indicateurs : en attente ; rejets à corriger à son niveau ; validées dans le mois ; délai moyen |
 | B3 | Délai moyen sur données fiables seulement : **journal depuis le 29/11/2026** |
 | B4 | Décision **sur la fiche**, jamais depuis le tableau de bord |
@@ -320,7 +320,7 @@ Les capacités étendues d'un SuperAdmin ne lui attribuent donc **pas** automati
 - seuil configurable **séparément pour chaque étape** ;
 - **aucun seuil de retard pour le traitement des commandes.**
 
-**Jours fériés :** GESTOK ne possède aujourd'hui **aucun calendrier des jours fériés** (ni table, ni configuration). Aucun mécanisme n'est inventé : le calcul compte les jours du lundi au vendredi. Le besoin et une solution cohérente avec l'architecture actuelle sont décrits dans le rapport de développement (liste de dates dans la configuration, à valider).
+**[VALIDÉ] Jours fériés (décision du 30/11/2026) :** les jours fériés du Burkina Faso sont exclus du décompte. Ils proviennent d'une liste annuelle tenue à la main dans `config/tableaux_de_bord.php`, à partir des dates officiellement publiées (dates fixes, fêtes mobiles, toute journée déclarée chômée). Aucune date n'est calculée automatiquement. Voir `docs/RAPPORT_JOURS_FERIES.md`.
 
 **Départ du délai (B-P1, validé) :**
 

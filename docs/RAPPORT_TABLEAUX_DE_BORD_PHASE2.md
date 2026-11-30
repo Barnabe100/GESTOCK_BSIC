@@ -91,7 +91,7 @@ Aucune autre capacité, permission, politique ni route n'est modifiée.
 | ValidateurDemande | En attente validation finale | `validation_gestionnaire` ou dernière `modification_quantites` | `GESTOK_SEUIL_RETARD_VALIDATION_FINALE` (3) |
 
 **Règles de calcul :**
-- **Jours ouvrés :** jours du lundi au vendredi strictement postérieurs au jour de départ, jusqu'au jour de lecture inclus. Le compteur n'augmente jamais le samedi ni le dimanche.
+- **Jours ouvrés :** jours du lundi au vendredi, hors jours fériés configurés, strictement postérieurs au jour de départ, jusqu'au jour de lecture inclus. Le compteur n'augmente jamais le samedi, le dimanche ni un jour férié.
 - **Retard :** strictement plus de jours que le seuil de l'étape.
 - **Commandes :** aucune alerte (tableaux Gestionnaire et ValidateurCommande).
 - **Repli pour les demandes antérieures au journal (29/11/2026) :**
@@ -99,12 +99,7 @@ Aucune autre capacité, permission, politique ni route n'est modifiée.
   - validation finale : `date_validation_gestionnaire` ;
   - étape Supérieur : aucune date de soumission n'existait, le départ est donc inconnu (« — ») et aucune alerte n'est émise.
 
-**Jours fériés : besoin identifié, aucun mécanisme inventé.** GESTOK ne possède aucun calendrier des jours fériés (ni table, ni configuration). Le calcul compte donc les jours du lundi au vendredi. Solution proposée, à valider avant toute mise en œuvre :
-- une liste de dates `jours_feries` dans `config/tableaux_de_bord.php`, mise à jour chaque année par l'exploitation ;
-- elle couvrirait aussi les fêtes mobiles du Burkina Faso, qu'aucun calcul automatique ne fournit de façon fiable ;
-- `JoursOuvres::ecoules` exclurait ces dates.
-
-Cette solution suit la même logique que les seuils : un fichier de configuration, sans écran de réglage.
+**Jours fériés : mis en œuvre après validation (30/11/2026).** Les jours fériés du Burkina Faso listés dans `config/tableaux_de_bord.php` sont exclus du décompte, en plus des samedis et dimanches. Liste, sources et tests : `docs/RAPPORT_JOURS_FERIES.md`.
 
 ## 5. Tests
 
@@ -156,7 +151,7 @@ Les captures sont dans `docs/tableaux-de-bord-captures/`.
 
 | N° | Point |
 |---|---|
-| L1 | **Jours fériés non déduits** (aucun calendrier existant) : proposition au § 4 |
+| L1 | ~~Jours fériés non déduits~~ : **levée** le 30/11/2026, liste annuelle configurée (`docs/RAPPORT_JOURS_FERIES.md`) |
 | L2 | Demandes en attente du supérieur antérieures au journal : départ inconnu, donc pas d'alerte. Délais moyens fiables seulement depuis le 29/11/2026 (B3, G5) |
 | L3 | Circuit « interactif » : chaque case ouvre, dans le tableau de bord, la liste des demandes de l'étape **limitée au périmètre** (25 au plus). Aucun nouvel écran de liste n'est créé |
 | L4 | Consultant : les filtres de catégorie et d'article s'appliquent aussi aux courbes ; les articles les plus demandés suivent la période et les filtres. Les articles critiques ignorent tous les filtres (état actuel de l'organisation) |

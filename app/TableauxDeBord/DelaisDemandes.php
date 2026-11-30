@@ -12,6 +12,10 @@ use Illuminate\Support\Collection;
  * Q4 (décision validée) : alertes de retard des trois étapes de validation
  * des demandes. Aucun seuil pour les commandes.
  *
+ * Les jours sont comptés en jours ouvrés (JoursOuvres) : hors samedis,
+ * dimanches et jours fériés du Burkina Faso configurés (JoursFeries). Les
+ * événements de départ et les seuils par étape sont inchangés.
+ *
  * Départ du délai (B-P1) :
  * - supérieur : dernière `soumission` ou `nouvelle_soumission` ;
  * - gestionnaire : `validation_superieur` ;
