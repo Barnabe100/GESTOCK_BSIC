@@ -17,6 +17,14 @@ use Tests\TestCase;
 
 /**
  * LC6 : E10, tableau de bord selon les droits, contrôlé côté serveur.
+ *
+ * Mis à jour avec les tableaux de bord par profil (dossier de validation,
+ * version 4) : l'ancien tableau « global » est remplacé par un espace dédié
+ * à chaque rôle ; Q6 retire le Supérieur et le ValidateurDemande de toute
+ * vue globale ; Q5 réserve les montants au SuperAdmin, au Gestionnaire et
+ * au ValidateurCommande. Les garanties d'E10 sont conservées : compte sans
+ * rôle sans tableau métier, données non autorisées ni calculées ni
+ * transmises.
  */
 class E10TableauDeBordTest extends TestCase
 {
@@ -29,6 +37,7 @@ class E10TableauDeBordTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo('2026-11-30 10:00:00');
         $this->seed(RolesAndPermissionsSeeder::class);
         $this->agence = Agence::factory()->create();
         $this->autreAgence = Agence::factory()->create();
@@ -36,13 +45,15 @@ class E10TableauDeBordTest extends TestCase
         // Données de deux entités et commandes de tous états.
         foreach ([$this->agence, $this->autreAgence] as $i => $agence) {
             $u = User::factory()->create(['agence_id' => $agence->id]);
-            $d = Demande::factory()->create(['user_id' => $u->id, 'statut' => 'Livrée - Demande clôturée', 'objet' => 'Demande entité '.$i, 'date' => '2026-03-10']);
-            ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => Article::factory()->create(['libelle' => 'Article entité '.$i])->id, 'quantite' => 5]);
+            $d = Demande::factory()->create(['user_id' => $u->id, 'statut' => 'Livrée - Demande clôturée', 'objet' => 'Demande entité '.$i,
+                'date' => '2026-03-10', 'date_reception' => '2026-03-12 10:00:00']);
+            ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => Article::factory()->create(['libelle' => 'Article entité '.$i, 'stock_disponible' => 50])->id, 'quantite' => 5]);
         }
         $f = Fournisseur::factory()->create();
         foreach ([[1, 1000], [0, 2000]] as [$livraison, $montant]) {
             Commande::forceCreate(['numero_bon_commande' => 'BC-'.Str::random(5), 'date' => '2026-04-01', 'montant' => $montant, 'fournisseur_id' => $f->id,
-                'statut' => 'Prête pour validation', 'validation' => 1, 'livraison' => $livraison, 'archiver' => 0]);
+                'statut' => 'Prête pour validation', 'validation' => 1, 'validee_le' => '2026-04-02 10:00:00', 'livraison' => $livraison,
+                'date_livraison' => $livraison ? '2026-04-10' : null, 'archiver' => 0]);
         }
     }
 
@@ -71,35 +82,46 @@ class E10TableauDeBordTest extends TestCase
     {
         foreach ([['Consultant'], ['Demandeur', 'Consultant']] as $roles) {
             $reponse = $this->actingAs($this->compte($roles))->get(route('dashboard'))->assertOk()->assertViewIs('dashboard');
-            $donnees = $reponse->original->getData();
+            $vue = $reponse->original->getData();
+            $this->assertSame('consultant', $vue['espace']);
+            $d = $vue['d'];
 
             // Données non transmises (et non seulement masquées).
-            $this->assertArrayNotHasKey('totalUsers', $donnees);
-            $this->assertArrayNotHasKey('totalMontantCommandes', $donnees);
-            $reponse->assertDontSee('Montant commandes')->assertDontSee('Utilisateurs</h6>', false);
+            $this->assertArrayNotHasKey('finances', $d);
+            $this->assertArrayNotHasKey('comptes', $d);
+            $reponse->assertDontSee('FCFA')->assertDontSee('Comptes actifs');
 
             // Demandes : son entité seulement.
-            $this->assertSame(1, $donnees['totalDemandes']);
-            $this->assertSame(['Demande entité 0'], $donnees['dernieresDemandes']->pluck('objet')->all());
-            $this->assertSame(['Article entité 0'], $donnees['topArticles']->pluck('libelle')->all());
+            $this->assertSame(1, $d['indicateurs']['cloturees_entite']);
+            $this->assertSame(['Article entité 0'], array_column($d['top_articles'], 'libelle'));
 
-            // Commandes : réceptionnées seulement (toute l'organisation).
-            $this->assertSame(1, $donnees['totalCommandes']);
-            $this->assertSame([1], $donnees['dernieresCommandes']->pluck('livraison')->map(fn ($v) => (int) $v)->all());
+            // Commandes : réceptionnées seulement (toute l'organisation), nombre seulement.
+            $this->assertSame(1, $d['indicateurs']['commandes_receptionnees']);
         }
     }
 
-    public function test_roles_existants_conservent_leur_tableau_de_bord(): void
+    public function test_chaque_role_a_son_tableau_de_bord_dedie(): void
     {
-        foreach ([['Gestionnaire'], ['SuperAdmin'], ['Admin'], ['ValidateurCommande'], ['Superieur'], ['ValidateurDemande'], ['Gestionnaire', 'Consultant']] as $roles) {
-            $reponse = $this->actingAs($this->compte($roles))->get(route('dashboard'))->assertOk()->assertViewIs('dashboard');
-            $donnees = $reponse->original->getData();
-            $this->assertSame(User::count(), $donnees['totalUsers'], implode('+', $roles));
-            $this->assertEquals(3000, $donnees['totalMontantCommandes'], implode('+', $roles));
-            $this->assertSame(2, $donnees['totalDemandes'], implode('+', $roles));
-            $reponse->assertSee('Montant commandes');
-        }
+        $attendus = [
+            [['Gestionnaire'], 'gestionnaire', true], [['SuperAdmin'], 'superadmin', true], [['Admin'], 'admin', false],
+            [['ValidateurCommande'], 'validateur-commande', true], [['Superieur'], 'superieur', false],
+            [['ValidateurDemande'], 'validateur-demande', false], [['Gestionnaire', 'Consultant'], 'gestionnaire', true],
+            [['Demandeur'], 'demandeur', false],
+        ];
 
-        $this->actingAs($this->compte(['Demandeur']))->get(route('dashboard'))->assertOk()->assertViewIs('accueil');
+        foreach ($attendus as [$roles, $espace, $montant]) {
+            $reponse = $this->actingAs($this->compte($roles))->get(route('dashboard'))->assertOk()->assertViewIs('dashboard');
+            $vue = $reponse->original->getData();
+            $this->assertSame($espace, $vue['espace'], implode('+', $roles));
+            // Q5 : montant des commandes validées en 2026 (3 000) seulement pour les trois profils autorisés.
+            $this->assertSame($montant, isset($vue['d']['finances']), implode('+', $roles));
+            if ($montant) {
+                $this->assertEquals(3000, $vue['d']['finances']['total'], implode('+', $roles));
+            } else {
+                $reponse->assertDontSee('3 000 FCFA');
+            }
+            // Le nombre global d'utilisateurs n'est transmis qu'à l'administration.
+            $this->assertSame(in_array($espace, ['admin', 'superadmin'], true), isset($vue['d']['comptes']), implode('+', $roles));
+        }
     }
 }

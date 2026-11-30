@@ -18,13 +18,15 @@ class MenusSuperAdminTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** Capacités du SuperAdmin attendues (inchangées depuis LC6). */
+    /** Capacités du SuperAdmin attendues (inchangées depuis LC6, plus la lecture des montants, Q5). */
     private const CAPACITES_SUPERADMIN = [
         'gerer-utilisateurs', 'gerer-agence', 'gerer-departement', 'gerer-service', 'gerer-stock', 'voir-mouvements',
         'gerer-fournisseurs', 'voir-commandes', 'consulter-commandes-receptionnees', 'acceder-commandes', 'preparer-commandes',
         'supprimer-commandes', 'valider-commandes', 'voir-etats', 'consulter-etats', 'consulter-mouvements', 'exporter-demandes',
         'lister-validation-finale', 'traiter-demandes', 'valider-finale-demandes', 'consulter-toutes-demandes',
         'voir-tableau-de-bord-global', 'voir-tableau-de-bord-consultation', 'archiver-demandes',
+        // Q5 (tableaux de bord, version 4) : lecture du montant des commandes.
+        'voir-montant-commandes',
     ];
 
     private function superAdmin(): User
