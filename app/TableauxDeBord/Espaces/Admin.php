@@ -20,9 +20,10 @@ final class Admin implements Espace
     {
         return [
             'comptes' => Administration::comptes(),
-            'remplacements' => Administration::remplacements(),
+            'remplacements' => Administration::remplacementsApercu(),
             'structure' => Administration::structure(),
             'actions' => Administration::dernieresActions(),
+            'totaux' => ['actions' => Administration::nombreActions()],
         ];
     }
 

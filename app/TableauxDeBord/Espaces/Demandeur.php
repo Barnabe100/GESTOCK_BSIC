@@ -53,7 +53,7 @@ final class Demandeur implements Espace
 
         $parStatut = $enCours->countBy('statut');
 
-        return [
+        $donnees = [
             'rejets' => $rejets->map(function (Demande $d) use ($journal) {
                 $motif = $journal->motifActif($d);
 
@@ -92,7 +92,7 @@ final class Demandeur implements Espace
             'collegues' => $this->receptionsCollegues($u),
             'activites' => HistoriqueDemande::with('demande')
                 ->whereIn('demande_id', $miennes()->select('id'))
-                ->orderByDesc('id')->take(6)->get()
+                ->orderByDesc('id')->take(Indicateurs::APERCU)->get()
                 ->map(fn (HistoriqueDemande $h) => [
                     'date' => Carbon::parse($h->created_at),
                     'numero' => $h->demande?->numero,
@@ -100,9 +100,24 @@ final class Demandeur implements Espace
                     'auteur' => $h->auteur,
                     'rejet' => $h->estUnRejet(),
                 ])->all(),
-            'cloturees' => $miennes()->where('statut', Indicateurs::CLOTUREE)->orderByDesc('date_reception')->orderByDesc('id')->take(3)->get()
+            'cloturees' => $miennes()->where('statut', Indicateurs::CLOTUREE)->orderByDesc('date_reception')->orderByDesc('id')->take(Indicateurs::APERCU)->get()
                 ->map(fn (Demande $d) => ['ulid' => $d->ulid, 'numero' => $d->numero, 'objet' => $d->objet, 'date' => $d->date_reception ? Carbon::parse($d->date_reception) : null])->all(),
         ];
+
+        // Présentation compacte : au plus trois lignes par liste ; le total
+        // réel permet le lien « Voir tout » vers la liste existante.
+        $donnees['totaux'] = [
+            'rejets' => count($donnees['rejets']),
+            'en_cours' => count($donnees['en_cours']),
+            'collegues' => count($donnees['collegues']),
+            'activites' => HistoriqueDemande::whereIn('demande_id', $miennes()->select('id'))->count(),
+            'cloturees' => $miennes()->where('statut', Indicateurs::CLOTUREE)->count(),
+        ];
+        foreach (['rejets', 'en_cours', 'collegues'] as $liste) {
+            $donnees[$liste] = array_slice($donnees[$liste], 0, Indicateurs::APERCU);
+        }
+
+        return $donnees;
     }
 
     /**
@@ -128,7 +143,7 @@ final class Demandeur implements Espace
                     $s->orWhere('departement_id', $u->departement_id);
                 }
             }))
-            ->orderBy('date_livraison')->orderBy('id')->take(10)->get()
+            ->orderBy('date_livraison')->orderBy('id')->get()
             // Garde : même règle que la confirmation (aucune divergence possible).
             ->filter(fn (Demande $d) => $u->peutConfirmerReception($d))
             ->map(fn (Demande $d) => [

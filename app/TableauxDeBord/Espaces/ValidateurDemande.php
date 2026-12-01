@@ -43,7 +43,7 @@ final class ValidateurDemande implements Espace
                 'mois' => Indicateurs::moisEnCours(),
                 'delai_moyen' => Indicateurs::delaiMoyen($u, self::ETAPE, [JournalDemandes::VALIDATION_FINALE, JournalDemandes::REJET_FINAL]),
             ],
-            'file' => $file->map(function ($l) use ($modifiees) {
+            'file' => $file->take(Indicateurs::APERCU)->map(function ($l) use ($modifiees) {
                 $lignes = $l['demande']->articles->where('archiver', 0);
 
                 return [
@@ -63,6 +63,10 @@ final class ValidateurDemande implements Espace
             'circuit' => Indicateurs::circuit(Demande::query()),
             'etape_choisie' => Indicateurs::listeEtape(Demande::query(), $requete->query('etape')),
             'decisions' => Indicateurs::dernieresDecisions($u, [JournalDemandes::VALIDATION_FINALE, JournalDemandes::REJET_FINAL]),
+            'totaux' => [
+                'file' => $file->count(),
+                'decisions' => Indicateurs::nombreDecisions($u, [JournalDemandes::VALIDATION_FINALE, JournalDemandes::REJET_FINAL]),
+            ],
         ];
     }
 

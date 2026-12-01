@@ -52,10 +52,12 @@ class IndicateursDemandesTest extends TestCase
         $this->assertCount(1, $d['rejets']);
         $this->assertSame('Préciser le besoin', $d['rejets'][0]['motif']);
         $this->assertNotContains('Demande d’un autre', array_column($d['en_cours'], 'objet'));
-        $this->assertCount(5, $d['en_cours'], 'non clôturées, non archivées');
+        // Présentation compacte : trois lignes affichées, total réel conservé (« Voir tout »).
+        $this->assertCount(3, $d['en_cours']);
+        $this->assertSame(5, $d['totaux']['en_cours'], 'non clôturées, non archivées');
 
         // Aucune donnée de stock, de montant ni globale.
-        $this->assertSame(['rejets', 'indicateurs', 'en_cours', 'collegues', 'activites', 'cloturees'], array_keys($d));
+        $this->assertSame(['rejets', 'indicateurs', 'en_cours', 'collegues', 'activites', 'cloturees', 'totaux'], array_keys($d));
         $this->tableau($dem)->assertSee('data-alerte="rejet"', false)->assertDontSee('Ancien motif');
     }
 

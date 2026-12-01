@@ -51,6 +51,18 @@ final class Consultant implements Espace
                     ->whereBetween('date_reception', [$debut->copy()->startOfDay(), $fin->copy()->endOfDay()])->count(),
             ],
             'entite' => Indicateurs::libelleEntite($u),
+            'totaux' => [
+                'top_articles' => DB::table('article_demande')
+                    ->join('articles', 'articles.id', '=', 'article_demande.article_id')
+                    ->join('demandes', 'demandes.id', '=', 'article_demande.demande_id')
+                    ->whereIn('article_demande.demande_id', $demandesEntite()->select('id'))
+                    ->where('article_demande.archiver', 0)
+                    ->whereBetween('demandes.date', [$debut->toDateString(), $fin->toDateString()])
+                    ->when($categorie, fn ($q) => $q->where('articles.categorie_id', $categorie))
+                    ->when($article, fn ($q) => $q->where('articles.id', $article))
+                    ->distinct()->count('articles.id'),
+                'derniers_mouvements' => $mouvements()->count(),
+            ],
             'graphique' => Indicateurs::mouvementsParMois(now()->startOfMonth()->subMonths(11), 12, $categorie, $article),
             'top_articles' => DB::table('article_demande')
                 ->join('articles', 'articles.id', '=', 'article_demande.article_id')
@@ -62,11 +74,11 @@ final class Consultant implements Espace
                 ->when($article, fn ($q) => $q->where('articles.id', $article))
                 ->select('articles.libelle', DB::raw('SUM(article_demande.quantite) as quantite'), DB::raw('COUNT(DISTINCT article_demande.demande_id) as demandes'))
                 ->groupBy('articles.id', 'articles.libelle')
-                ->orderByDesc('quantite')->orderBy('articles.libelle')->take(5)->get()
+                ->orderByDesc('quantite')->orderBy('articles.libelle')->take(Indicateurs::APERCU)->get()
                 ->map(fn ($l) => ['libelle' => $l->libelle, 'quantite' => (int) $l->quantite, 'demandes' => (int) $l->demandes])->all(),
             'derniers_mouvements' => $mouvements()
                 ->select('mouvement_stocks.date_mouvement', 'mouvement_stocks.type', 'articles.libelle', 'mouvement_stocks.quantite', 'mouvement_stocks.motif', 'mouvement_stocks.reference_source', 'mouvement_stocks.source_type')
-                ->orderByDesc('mouvement_stocks.date_mouvement')->orderByDesc('mouvement_stocks.id')->take(6)->get()
+                ->orderByDesc('mouvement_stocks.date_mouvement')->orderByDesc('mouvement_stocks.id')->take(Indicateurs::APERCU)->get()
                 ->map(fn ($m) => ['date' => Carbon::parse($m->date_mouvement), 'type' => $m->type, 'article' => $m->libelle, 'quantite' => (int) $m->quantite,
                     'origine' => $this->origine($m)])->all(),
         ];

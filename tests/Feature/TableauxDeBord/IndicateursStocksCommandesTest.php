@@ -169,9 +169,11 @@ class IndicateursStocksCommandesTest extends TestCase
         $this->assertSame(['actifs' => $actifs, 'bloques' => 1, 'desactives' => 2], $d['comptes']);
         $this->assertSame(3, $d['remplacements']['en_vigueur']);
         $this->assertSame(['2026-12-05', '2026-12-07'], array_map(fn ($r) => $r['fin']->toDateString(), $d['remplacements']['expirant']));
-        $this->assertSame(['comptes', 'remplacements', 'structure', 'actions'], array_keys($d));
+        $this->assertSame(['comptes', 'remplacements', 'structure', 'actions', 'totaux'], array_keys($d));
         $this->assertContains('Compte désactivé', array_column(\App\TableauxDeBord\Administration::dernieresActions(20), 'action'));
-        $this->assertCount(6, $d['actions'], 'six actions les plus récentes');
+        // Présentation compacte : trois actions affichées, total réel pour « Voir tout ».
+        $this->assertCount(3, $d['actions']);
+        $this->assertSame(\App\TableauxDeBord\Administration::nombreActions(), $d['totaux']['actions']);
 
         $page = $this->tableau($admin)->assertSee('data-alerte="remplacement"', false)->getContent();
         foreach (['<svg', 'FCFA', 'Protections en base', 'Demandes en cours', 'zone-financiere', 'Commandes livrées', route('commandes.index'), route('etats.index')] as $absent) {

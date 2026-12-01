@@ -31,7 +31,7 @@ final class SuperAdmin implements Espace
         return [
             'protections' => $this->protections(),
             'comptes' => Administration::comptes(),
-            'remplacements' => Administration::remplacements(),
+            'remplacements' => Administration::remplacementsApercu(),
             'indicateurs' => [
                 'en_cours' => Demande::where('archiver', 0)->where('statut', '!=', Indicateurs::CLOTUREE)->count(),
                 // F-P1 : année civile en cours.
@@ -47,7 +47,8 @@ final class SuperAdmin implements Espace
             // F-P1 : tendances sur douze mois glissants.
             'tendances' => $this->tendances($debut),
             'structure' => Administration::structure(),
-            'actions' => Administration::dernieresActions(5),
+            'actions' => Administration::dernieresActions(),
+            'totaux' => ['actions' => Administration::nombreActions()],
         ];
     }
 

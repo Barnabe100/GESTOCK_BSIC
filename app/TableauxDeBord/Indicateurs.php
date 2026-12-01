@@ -22,6 +22,9 @@ final class Indicateurs
 {
     public const CLOTUREE = 'Livrée - Demande clôturée';
 
+    /** Nombre maximal de lignes d'une liste affichée sur un tableau de bord (« Voir tout » au-delà). */
+    public const APERCU = 3;
+
     /** Six étapes du circuit des demandes (B6, F9, G3). */
     public const CIRCUIT = [
         'preparation' => ['statut' => 'En préparation', 'libelle' => 'En préparation'],
@@ -51,18 +54,18 @@ final class Indicateurs
     }
 
     /** Liste des demandes d'une étape du circuit (case cliquée), dans le périmètre. */
-    public static function listeEtape(Builder $demandesDuPerimetre, ?string $etape, int $limite = 25): ?array
+    public static function listeEtape(Builder $demandesDuPerimetre, ?string $etape, int $limite = self::APERCU): ?array
     {
         if ($etape === null || ! isset(self::CIRCUIT[$etape])) {
             return null;
         }
 
-        $demandes = (clone $demandesDuPerimetre)->with(['user.agence', 'user.departement'])
-            ->where('archiver', 0)->where('statut', self::CIRCUIT[$etape]['statut'])
-            ->orderBy('id')->take($limite)->get();
+        $requete = (clone $demandesDuPerimetre)->where('archiver', 0)->where('statut', self::CIRCUIT[$etape]['statut']);
+        $demandes = (clone $requete)->with(['user.agence', 'user.departement'])->orderBy('id')->take($limite)->get();
 
         return [
             'cle' => $etape,
+            'total' => (clone $requete)->count(),
             'libelle' => self::CIRCUIT[$etape]['libelle'],
             'lignes' => $demandes->map(fn (Demande $d) => [
                 'ulid' => $d->ulid,
@@ -164,7 +167,12 @@ final class Indicateurs
     }
 
     /** Dernières décisions prises par l'utilisateur (B7, G1). */
-    public static function dernieresDecisions(User $u, array $actions, int $limite = 5): array
+    public static function nombreDecisions(User $u, array $actions): int
+    {
+        return HistoriqueDemande::where('effectue_par', $u->id)->whereIn('action', $actions)->count();
+    }
+
+    public static function dernieresDecisions(User $u, array $actions, int $limite = self::APERCU): array
     {
         return HistoriqueDemande::with('demande')->where('effectue_par', $u->id)->whereIn('action', $actions)
             ->orderByDesc('created_at')->orderByDesc('id')->take($limite)->get()

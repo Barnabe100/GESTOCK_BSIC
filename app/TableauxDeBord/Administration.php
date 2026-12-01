@@ -68,7 +68,24 @@ final class Administration
      * désactivations (date et auteur). Les blocages ne sont pas tracés : ils
      * ne sont pas affichés (E4).
      */
-    public static function dernieresActions(int $limite = 6): array
+    /** Nombre total d'actions tracées (pour « Voir tout »). */
+    public static function nombreActions(): int
+    {
+        return HistoriqueRole::count() + InterimValidation::count() + InterimValidation::whereNotNull('revoque_le')->count()
+            + User::whereNotNull('desactive_le')->count();
+    }
+
+    /** Remplacements à signaler, limités à l'aperçu, avec leur nombre total. */
+    public static function remplacementsApercu(): array
+    {
+        $r = self::remplacements();
+        $r['expirant_total'] = count($r['expirant']);
+        $r['expirant'] = array_slice($r['expirant'], 0, Indicateurs::APERCU);
+
+        return $r;
+    }
+
+    public static function dernieresActions(int $limite = Indicateurs::APERCU): array
     {
         $noms = fn (array $ids) => User::whereIn('id', array_filter($ids))->get()->keyBy('id');
 

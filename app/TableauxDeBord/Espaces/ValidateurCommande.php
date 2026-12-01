@@ -35,7 +35,7 @@ final class ValidateurCommande implements Espace
 
         $aValider = $this->aValider()->with('fournisseur')->orderBy('soumise_le')->orderBy('id')->get();
         $historique = Commande::with('fournisseur')->where('archiver', 0)->where('validation', 1)
-            ->orderByDesc('validee_le')->orderByDesc('id')->take(6)->get();
+            ->orderByDesc('validee_le')->orderByDesc('id')->take(Indicateurs::APERCU)->get();
         $noms = $soumetteurs(array_merge($aValider->pluck('soumise_par')->all(), $historique->pluck('soumise_par')->all(), $historique->pluck('validee_par')->all()));
         $nom = fn ($id) => $id && isset($noms[$id]) ? Indicateurs::nomCourt($noms[$id]) : '—';
         // Q5 : montants seulement pour un profil autorisé (ni calculés ni transmis sinon).
@@ -49,7 +49,7 @@ final class ValidateurCommande implements Espace
                 'en_attente_reception' => Commande::where('archiver', 0)->where('validation', 1)->where('livraison', 0)->count(),
             ],
             'finances' => $voirMontant ? Indicateurs::montantCommandesValidees(now()->year) : null,
-            'a_valider' => $aValider->map(fn (Commande $c) => [
+            'a_valider' => $aValider->take(Indicateurs::APERCU)->map(fn (Commande $c) => [
                 'ulid' => $c->ulid, 'numero' => $c->numero_bon_commande, 'fournisseur' => $c->fournisseur->nom ?? '—',
                 'montant' => $voirMontant ? (float) $c->montant : null, 'soumise_par' => $nom($c->soumise_par),
                 'soumise_le' => $c->soumise_le ? Carbon::parse($c->soumise_le) : null,
@@ -62,6 +62,10 @@ final class ValidateurCommande implements Espace
                 'validee_par' => $nom($c->validee_par), 'validee_le' => $c->validee_le ? Carbon::parse($c->validee_le) : null,
                 'recue' => (bool) $c->livraison, 'recue_le' => $c->date_livraison ? Carbon::parse($c->date_livraison) : null,
             ])->all(),
+            'totaux' => [
+                'a_valider' => $aValider->count(),
+                'historique' => Commande::where('archiver', 0)->where('validation', 1)->count(),
+            ],
         ];
     }
 

@@ -57,7 +57,7 @@ final class Superieur implements Espace
                 'mois' => Indicateurs::moisEnCours(),
                 'delai_moyen' => Indicateurs::delaiMoyen($u, self::ETAPE, [JournalDemandes::VALIDATION_SUPERIEUR, JournalDemandes::REJET_SUPERIEUR]),
             ],
-            'file' => $file->map(fn ($l) => [
+            'file' => $file->take(Indicateurs::APERCU)->map(fn ($l) => [
                 'ulid' => $l['demande']->ulid,
                 'numero' => $l['demande']->numero,
                 'demandeur' => Indicateurs::nomCourt($l['demande']->user),
@@ -70,6 +70,10 @@ final class Superieur implements Espace
             'circuit' => Indicateurs::circuit($this->perimetre($u)),
             'etape_choisie' => Indicateurs::listeEtape($this->perimetre($u), $requete->query('etape')),
             'decisions' => Indicateurs::dernieresDecisions($u, [JournalDemandes::VALIDATION_SUPERIEUR, JournalDemandes::REJET_SUPERIEUR]),
+            'totaux' => [
+                'file' => $file->count(),
+                'decisions' => Indicateurs::nombreDecisions($u, [JournalDemandes::VALIDATION_SUPERIEUR, JournalDemandes::REJET_SUPERIEUR]),
+            ],
         ];
     }
 

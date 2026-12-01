@@ -76,7 +76,7 @@ final class Gestionnaire implements Espace
             ],
             // C-Q1 et Q5 : zone financière distincte (profil autorisé).
             'finances' => Capacites::autorise($u, 'voir-montant-commandes') ? Indicateurs::montantCommandesValidees(now()->year) : null,
-            'file_demandes' => $file->all(),
+            'file_demandes' => $file->take(Indicateurs::APERCU)->all(),
             'file_commandes' => $commandesPreparation->map(fn (Commande $c) => [
                 'ulid' => $c->ulid, 'numero' => $c->numero_bon_commande, 'origine' => $c->fournisseur->nom ?? '—',
                 'etape' => $pretes->contains('id', $c->id) ? 'En préparation, prête à soumettre' : 'En préparation',
@@ -84,13 +84,19 @@ final class Gestionnaire implements Espace
             ])->concat($aReceptionner->map(fn (Commande $c) => [
                 'ulid' => $c->ulid, 'numero' => $c->numero_bon_commande, 'origine' => $c->fournisseur->nom ?? '—',
                 'etape' => 'Validée, à réceptionner', 'depuis' => Carbon::parse($c->validee_le ?? $c->updated_at), 'action' => 'Réceptionner',
-            ]))->sortBy(fn ($c) => $c['depuis']->timestamp)->values()->all(),
+            ]))->sortBy(fn ($c) => $c['depuis']->timestamp)->values()->take(Indicateurs::APERCU)->all(),
             'graphique' => Indicateurs::mouvementsParMois(now()->startOfMonth()->subMonths(5), 6),
-            'alertes_stock' => (clone $critiques)->orderBy('stock_disponible')->orderBy('libelle')->take(8)->get()
+            'alertes_stock' => (clone $critiques)->orderBy('stock_disponible')->orderBy('libelle')->take(Indicateurs::APERCU)->get()
                 ->map(fn (Article $a) => ['libelle' => $a->libelle, 'disponible' => (int) $a->stock_disponible, 'seuil' => (int) $a->stock_securite,
                     'rupture' => (int) $a->stock_disponible <= 0, 'accorde_non_livre' => $this->accordeNonLivre($a->id)])->all(),
             'a_parametrer' => Indicateurs::articlesAParametrer(),
-            'activite' => HistoriqueDemande::with('demande')->orderByDesc('id')->take(6)->get()
+            'totaux' => [
+                'file_demandes' => $file->count(),
+                'file_commandes' => $commandesPreparation->count() + $aReceptionner->count(),
+                'alertes_stock' => (clone $critiques)->count(),
+                'activite' => HistoriqueDemande::count(),
+            ],
+            'activite' => HistoriqueDemande::with('demande')->orderByDesc('id')->take(Indicateurs::APERCU)->get()
                 ->map(fn (HistoriqueDemande $h) => ['date' => Carbon::parse($h->created_at), 'ulid' => $h->demande?->ulid, 'numero' => $h->demande?->numero,
                     'libelle' => $h->libelleAction().($h->motif && $h->action === \App\Demandes\JournalDemandes::MODIFICATION_QUANTITES ? ' : « '.$h->motif.' »' : ''),
                     'auteur' => $h->auteur])->all(),
