@@ -24,6 +24,9 @@ use Illuminate\Support\Facades\DB;
  * - Chaque changement est enregistré dans historique_superieurs, et chaque
  *   changement du rôle Superieur dans historique_roles. Les demandes déjà
  *   traitées gardent leur valideur : rien n'est réécrit.
+ * - Décision du 01/12/2026 : au plus deux validateurs POSSIBLES par entité
+ *   (titulaires, remplaçants temporaires, intérim antérieur) ; un remplaçant
+ *   prend la place du titulaire remplacé (GestionInterims).
  * - Concurrence : la ligne de l'entité (département ou agence) est verrouillée
  *   pendant la désignation, ce qui sérialise deux désignations simultanées
  *   dans la même entité.
@@ -33,6 +36,8 @@ class DesignationSuperieur
     public const MAX_TITULAIRES = 2;
 
     public const MESSAGE_COMPLET = 'Deux supérieurs sont déjà désignés pour cette entité. Indiquez le supérieur remplacé.';
+
+    public const MESSAGE_REMPLACANT_EN_COURS = 'Cet utilisateur assure un remplacement temporaire prévu ou en vigueur : révoquez-le avant de le désigner validateur titulaire.';
 
     public const MESSAGE_RATTACHEMENT = 'Le rattachement de cet utilisateur (entité non qualifiée ou département manquant) ne permet pas de le désigner supérieur.';
 
@@ -76,6 +81,16 @@ class DesignationSuperieur
             $this->verrouillerEntite($entite);
             $titulaires = self::titulaires($entite, $nouveau->id);
             $dejaTitulaire = (bool) $nouveau->superieur && $nouveau->hasRole('Superieur');
+
+            // Décision du 01/12/2026 : un remplaçant temporaire occupe déjà une
+            // place ; il ne devient pas titulaire pendant son remplacement.
+            if (! $dejaTitulaire && GestionInterims::aUnRemplacementPrevuOuEnVigueur($nouveau)) {
+                throw new RefusOrganisation(self::MESSAGE_REMPLACANT_EN_COURS);
+            }
+
+            // Titulaire qui change d'entité : ses remplacements dans l'ancienne
+            // entité n'ont plus d'objet.
+            GestionInterims::revoquerPourTitulaire($nouveau, $par, $entite);
             $dejaTrace = false;
 
             if ($remplace !== null && (int) $remplace->id !== (int) $nouveau->id) {
@@ -89,7 +104,9 @@ class DesignationSuperieur
                 $this->tracer($entite, $remplace->id, $nouveau->id, $par->id);
                 $titulaires = $titulaires->reject(fn (User $u) => $u->id === $remplace->id);
                 $dejaTrace = true;
-            } elseif ($titulaires->count() >= self::MAX_TITULAIRES) {
+            } elseif ($titulaires->count() + (GestionInterims::interimAnterieurOccupeUnePlace($entite) ? 1 : 0) >= self::MAX_TITULAIRES) {
+                // Au plus deux validateurs possibles : un intérim antérieur
+                // (autre entité) prévu ou en vigueur occupe une place.
                 throw new RefusOrganisation(self::MESSAGE_COMPLET);
             }
 
@@ -120,6 +137,9 @@ class DesignationSuperieur
 
     private function retirerFonction(User $user, User $par): void
     {
+        // Sa place disparaît : ses remplacements prévus ou en vigueur aussi.
+        GestionInterims::revoquerPourTitulaire($user, $par);
+
         if ($user->superieur) {
             $user->update(['superieur' => false]);
         }

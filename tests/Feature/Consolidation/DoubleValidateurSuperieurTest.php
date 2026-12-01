@@ -18,7 +18,9 @@ use Tests\TestCase;
  * Q3 (décision définitive) : deux validateurs supérieurs ALTERNATIFS par
  * département (siège) et par agence ; une seule validation ; jamais sur sa
  * propre demande ; supérieur seul (§4.3) : création permise, absence
- * signalée, remplaçant temporaire d'une autre entité explicite et historisé.
+ * signalée. Décision du 01/12/2026 : le remplaçant temporaire appartient à
+ * la MÊME entité et prend la place d'un titulaire (explicite et historisé) ;
+ * les intérims antérieurs (autre entité) restent valables jusqu'à leur fin.
  */
 class DoubleValidateurSuperieurTest extends TestCase
 {
@@ -135,7 +137,7 @@ class DoubleValidateurSuperieurTest extends TestCase
 
     // ---------------- Supérieur seul dans son entité (§4.3) ----------------
 
-    public function test_superieur_seul_cree_sa_demande_absence_signalee_puis_interim(): void
+    public function test_superieur_seul_cree_sa_demande_absence_signalee_puis_remplacant(): void
     {
         $seul = $this->superieur();
 
@@ -152,24 +154,29 @@ class DoubleValidateurSuperieurTest extends TestCase
             ->assertSee('Entités avec un seul validateur supérieur', false);
 
         // Personne ne valide : ni lui-même, ni un supérieur d'une autre entité, ni un admin.
-        $ailleurs = Agence::factory()->create();
-        $remplacant = $this->superieur(['agence_id' => $ailleurs->id]);
+        $ailleurs = $this->superieur(['agence_id' => Agence::factory()->create()->id]);
         $this->valider($seul, $d)->assertForbidden();
-        $this->valider($remplacant, $d)->assertForbidden();
+        $this->valider($ailleurs, $d)->assertForbidden();
         $this->valider($this->compte('SuperAdmin'), $d)->assertForbidden();
         $this->assertSame('En attente supérieur', $d->fresh()->statut);
 
-        // L'administrateur désigne un remplaçant temporaire d'une autre entité.
-        $this->actingAs($this->admin)->post(route('interims.store'), ['entite' => 'agence:'.$this->agence->id, 'user_id' => $remplacant->id,
-            'debut_le' => now()->toDateString(), 'fin_le' => now()->addDays(10)->toDateString(), 'motif' => 'Congé'])
+        // Décision du 01/12/2026 : un supérieur d'une autre entité ne peut plus être désigné.
+        $periode = ['debut_le' => now()->toDateString(), 'fin_le' => now()->addDays(10)->toDateString(), 'motif' => 'Congé'];
+        $this->actingAs($this->admin)->from('/interims-validation')->post(route('interims.store'), ['remplace_id' => $seul->id, 'user_id' => $ailleurs->id] + $periode)
+            ->assertSessionHas('error', \App\Services\GestionInterims::MESSAGE_AUTRE_ENTITE);
+
+        // L'administrateur désigne un remplaçant de la MÊME agence, à la place du titulaire.
+        $collegue = $this->compte('Demandeur');
+        $this->actingAs($this->admin)->post(route('interims.store'), ['remplace_id' => $seul->id, 'user_id' => $collegue->id] + $periode)
             ->assertRedirect(route('interims.index'))->assertSessionHas('success', 'Remplaçant temporaire désigné.');
         $this->assertDatabaseHas('interims_validation', ['entite_type' => 'agence', 'entite_id' => $this->agence->id,
-            'user_id' => $remplacant->id, 'designe_par' => $this->admin->id, 'motif' => 'Congé']);
+            'user_id' => $collegue->id, 'remplace_id' => $seul->id, 'designe_par' => $this->admin->id, 'motif' => 'Congé']);
 
-        // Le remplaçant voit la demande et la valide.
-        $this->assertTrue($this->actingAs($remplacant)->get('/demandes-a-valider')->viewData('enAttente')->contains('id', $d->id));
-        $this->valider($remplacant, $d)->assertSessionHas('success', 'Demande validée.');
-        $this->assertSame($remplacant->id, (int) $d->fresh()->superieur_id);
+        // Le remplaçant voit la demande du titulaire et la valide ; le titulaire, lui, reste exclu.
+        $this->assertTrue($this->actingAs($collegue)->get('/demandes-a-valider')->viewData('enAttente')->contains('id', $d->id));
+        $this->valider($seul, $d)->assertForbidden();
+        $this->valider($collegue, $d)->assertSessionHas('success', 'Demande validée.');
+        $this->assertSame($collegue->id, (int) $d->fresh()->superieur_id);
     }
 
     public function test_interim_limite_a_son_perimetre_a_sa_periode_et_revocable(): void
@@ -198,37 +205,31 @@ class DoubleValidateurSuperieurTest extends TestCase
         $this->assertSame(2, InterimValidation::count());
     }
 
-    public function test_conditions_de_designation_d_un_interim(): void
+    public function test_conditions_de_designation_d_un_remplacant(): void
     {
         $titulaire = $this->superieur();
-        $memeEntite = $this->superieur();
-        $ailleurs = $this->superieur(['agence_id' => Agence::factory()->create()->id]);
-        $nonSuperieur = $this->compte('Demandeur', ['agence_id' => Agence::factory()->create()->id]);
-        $form = fn (User $u, array $extra = []) => $extra + ['entite' => 'agence:'.$this->agence->id, 'user_id' => $u->id,
+        $second = $this->superieur();
+        $ailleurs = $this->compte('Demandeur', ['agence_id' => Agence::factory()->create()->id]);
+        $collegue = $this->compte('Demandeur');
+        $form = fn (User $remplace, User $u, array $extra = []) => $extra + ['remplace_id' => $remplace->id, 'user_id' => $u->id,
             'debut_le' => now()->toDateString(), 'fin_le' => now()->addDays(5)->toDateString()];
+        $poster = fn (array $f) => $this->actingAs($this->admin)->from('/interims-validation')->post(route('interims.store'), $f);
 
-        // Deux titulaires : un intérim n'est pas nécessaire.
-        $this->actingAs($this->admin)->from('/interims-validation')->post(route('interims.store'), $form($ailleurs))
-            ->assertSessionHas('error', 'Cette entité dispose déjà de deux validateurs supérieurs : un intérim n\'est pas nécessaire.');
+        // Autre entité, titulaire comme remplaçant, remplacé non titulaire, dates incohérentes : refusés.
+        $poster($form($titulaire, $ailleurs))->assertSessionHas('error', \App\Services\GestionInterims::MESSAGE_AUTRE_ENTITE);
+        $poster($form($titulaire, $second))->assertSessionHas('error', \App\Services\GestionInterims::MESSAGE_DEJA_TITULAIRE);
+        $poster($form($collegue, $titulaire))->assertSessionHas('error', \App\Services\GestionInterims::MESSAGE_TITULAIRE);
+        $poster($form($titulaire, $collegue, ['fin_le' => now()->subDay()->toDateString()]))->assertSessionHasErrors('fin_le');
+        $poster($form($titulaire, $collegue, ['debut_le' => now()->subDay()->toDateString()]))->assertSessionHasErrors('debut_le');
 
-        $memeEntite->forceFill(['superieur' => false])->save();
-        $memeEntite->removeRole('Superieur');
-
-        $this->actingAs($this->admin)->from('/interims-validation')->post(route('interims.store'), $form($nonSuperieur))
-            ->assertSessionHas('error', 'Le remplaçant doit être un validateur supérieur désigné et actif.');
-        $this->actingAs($this->admin)->from('/interims-validation')->post(route('interims.store'), $form($titulaire))
-            ->assertSessionHas('error', 'Le remplaçant appartient à cette entité : désignez-le plutôt comme deuxième validateur.');
-        $this->actingAs($this->admin)->from('/interims-validation')->post(route('interims.store'), $form($ailleurs, ['fin_le' => now()->subDay()->toDateString()]))
-            ->assertSessionHasErrors('fin_le');
-
-        $this->actingAs($this->admin)->post(route('interims.store'), $form($ailleurs))->assertSessionHas('success');
-        $this->actingAs($this->admin)->from('/interims-validation')->post(route('interims.store'), $form($ailleurs))
-            ->assertSessionHas('error', 'Un intérim est déjà prévu ou en vigueur pour cette entité : révoquez-le d\'abord.');
+        // Accepté, puis chevauchement refusé pour le même titulaire.
+        $this->actingAs($this->admin)->post(route('interims.store'), $form($titulaire, $collegue))->assertSessionHas('success');
+        $poster($form($titulaire, $this->compte('Demandeur')))->assertSessionHas('error', \App\Services\GestionInterims::MESSAGE_CHEVAUCHEMENT_TITULAIRE);
         $this->assertSame(1, InterimValidation::count());
 
         // Réservé à la gestion des comptes.
-        $this->actingAs($ailleurs)->get(route('interims.index'))->assertForbidden();
-        $this->actingAs($ailleurs)->post(route('interims.store'), $form($ailleurs))->assertForbidden();
+        $this->actingAs($titulaire)->get(route('interims.index'))->assertForbidden();
+        $this->actingAs($titulaire)->post(route('interims.store'), $form($second, $collegue))->assertForbidden();
         $this->actingAs($this->admin)->get(route('interims.index'))->assertOk()->assertSee('Remplaçants temporaires de validation');
     }
 

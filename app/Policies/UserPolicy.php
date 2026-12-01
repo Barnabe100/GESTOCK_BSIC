@@ -143,7 +143,9 @@ class UserPolicy
             ->exists()
             || MouvementStock::where('user_id', $id)->exists()
             || Commande::where('soumise_par', $id)->orWhere('validee_par', $id)->exists()
-            || ReceptionCommande::where('user_id', $id)->exists();
+            || ReceptionCommande::where('user_id', $id)->exists()
+            // Remplacements temporaires : historique à conserver.
+            || \App\Models\InterimValidation::where('user_id', $id)->orWhere('remplace_id', $id)->exists();
     }
 
     /** Noms de rôles existants (contrôle des valeurs reçues). */

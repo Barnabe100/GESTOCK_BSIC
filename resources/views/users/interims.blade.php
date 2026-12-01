@@ -38,31 +38,37 @@
                     </div>
                 @endif
 
+                <p class="text-muted small">
+                    Le remplaçant prend la place du validateur remplacé pendant la période : l'entité garde au plus deux
+                    validateurs possibles. À la fin de la période, le titulaire retrouve automatiquement sa place.
+                </p>
+
                 <form method="POST" action="{{ route('interims.store') }}">
                     @csrf
 
                     <div class="row">
 
                         <div class="col-md-6 mb-3">
-                            <label>Entité concernée</label>
+                            <label>Validateur remplacé (titulaire en fonction)</label>
                             <span class="text-danger">*</span>
-                            <select name="entite" id="interim_entite" class="form-control" required>
+                            <select name="remplace_id" id="interim_remplace" class="form-control" required>
                                 <option value=""></option>
-                                @foreach ($entites as $cle => $libelle)
-                                    <option value="{{ $cle }}" {{ old('entite') === $cle ? 'selected' : '' }}>{{ $libelle }}</option>
+                                @foreach ($titulaires as $t)
+                                    <option value="{{ $t['user']->id }}" {{ old('remplace_id') == $t['user']->id ? 'selected' : '' }}>
+                                        {{ $t['user']->name }} {{ $t['user']->prenom }} — {{ $t['entite'] }}
+                                    </option>
                                 @endforeach
                             </select>
                         </div>
 
                         <div class="col-md-6 mb-3">
-                            <label>Remplaçant (validateur supérieur d'une autre entité)</label>
+                            <label>Remplaçant (même agence ou même département que le validateur remplacé)</label>
                             <span class="text-danger">*</span>
                             <select name="user_id" id="interim_remplacant" class="form-control" required>
                                 <option value=""></option>
                                 @foreach ($remplacants as $r)
-                                    <option value="{{ $r->id }}" {{ old('user_id') == $r->id ? 'selected' : '' }}>
-                                        {{ $r->name }} {{ $r->prenom }}
-                                        — {{ $r->agence->nom ?? '' }}{{ $r->departement ? ' / ' . $r->departement->nom : '' }}
+                                    <option value="{{ $r['user']->id }}" {{ old('user_id') == $r['user']->id ? 'selected' : '' }}>
+                                        {{ $r['user']->name }} {{ $r['user']->prenom }} — {{ $r['entite'] }}
                                     </option>
                                 @endforeach
                             </select>
@@ -102,6 +108,7 @@
                         <thead style="background-color: #c3c3ee;">
                             <tr>
                                 <th>Entité</th>
+                                <th>Validateur remplacé</th>
                                 <th>Remplaçant</th>
                                 <th>Période</th>
                                 <th>Motif</th>
@@ -115,6 +122,13 @@
                             @forelse ($interims as $i)
                                 <tr>
                                     <td>{{ $i->libelleEntite() }}</td>
+                                    <td>
+                                        @if ($i->remplace)
+                                            {{ $i->remplace->name }} {{ $i->remplace->prenom }}
+                                        @else
+                                            <span class="text-muted">Intérim antérieur (autre entité)</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $i->remplacant->name ?? '' }} {{ $i->remplacant->prenom ?? '' }}</td>
                                     <td>{{ $i->debut_le->format('d/m/Y') }} – {{ $i->fin_le->format('d/m/Y') }}</td>
                                     <td>{{ $i->motif }}</td>
@@ -137,7 +151,7 @@
                                                 @csrf
                                                 @method('PATCH')
                                                 <button type="button" title="Révoquer" class="btn btn-danger btn-sm"
-                                                    onclick="confirmAction(this.form, 'Révoquer cet intérim ?')">
+                                                    onclick="confirmAction(this.form, 'Révoquer ce remplacement ?')">
                                                     <i class="fas fa-ban"></i>
                                                 </button>
                                             </form>
@@ -146,7 +160,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="text-center">Aucun intérim.</td>
+                                    <td colspan="8" class="text-center">Aucun remplacement.</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -163,7 +177,7 @@
 
 @push('scripts')
     <script>
-        // Recherche dans les listes « Entité concernée » et « Remplaçant » (Select2, déjà
+        // Recherche dans les listes « Validateur remplacé » et « Remplaçant » (Select2, déjà
         // utilisé dans l'application). Les options restent celles calculées par le serveur :
         // la recherche filtre l'affichage, elle n'élargit pas la liste.
         if (window.jQuery && jQuery.fn.select2) {
@@ -204,7 +218,7 @@
                     }
                 };
 
-                $('#interim_entite').select2({
+                $('#interim_remplace').select2({
                     placeholder: 'Sélectionner ...',
                     allowClear: true,
                     width: '100%',
@@ -222,7 +236,7 @@
 
                 // Ouverture : le curseur est placé directement dans le champ de recherche.
                 $(document).on('select2:open', function(e) {
-                    if (e.target.id === 'interim_entite' || e.target.id === 'interim_remplacant') {
+                    if (e.target.id === 'interim_remplace' || e.target.id === 'interim_remplacant') {
                         var champ = document.querySelector('.select2-container--open .select2-search__field');
                         if (champ) {
                             champ.focus();

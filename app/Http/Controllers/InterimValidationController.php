@@ -7,12 +7,14 @@ use App\Models\User;
 use App\Organisation\RefusOrganisation;
 use App\Services\GestionInterims;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 /**
- * Q3 (§4.3) : désignation et révocation des remplaçants temporaires de
- * validation supérieure. Réservé à la gestion des comptes (capacité
- * gerer-utilisateurs, vérifiée par le middleware des routes).
+ * Désignation et révocation des remplaçants temporaires de validation
+ * supérieure (décision du 01/12/2026 : le remplaçant, de la même entité,
+ * prend la place d'un titulaire pendant une période bornée). Réservé à la
+ * gestion des comptes (capacité gerer-utilisateurs, vérifiée par le
+ * middleware des routes) ; toutes les règles sont appliquées par
+ * GestionInterims. Aucune modification de dates : révoquer puis désigner.
  */
 class InterimValidationController extends Controller
 {
@@ -20,11 +22,19 @@ class InterimValidationController extends Controller
 
     public function index()
     {
+        $actifs = User::with(['agence', 'departement'])->whereNull('desactive_le')->orderBy('name')->get()
+            ->filter(fn (User $u) => $u->entiteDeValidation() !== null);
+        $libelle = fn (User $u) => InterimValidation::libelle($u->entiteDeValidation());
+
         return view('users.interims', [
-            'interims' => InterimValidation::with(['remplacant', 'auteur'])->latest('id')->get(),
-            'entites' => GestionInterims::entitesDisponibles(),
-            'remplacants' => User::with(['agence', 'departement'])->where('superieur', 1)->whereNull('desactive_le')
-                ->where('bloque', false)->role('Superieur')->orderBy('name')->get(),
+            'interims' => InterimValidation::with(['remplacant', 'remplace', 'auteur'])->latest('id')->get(),
+            // Titulaires en fonction (validateurs remplaçables).
+            'titulaires' => $actifs->filter(fn (User $u) => $u->superieur && $u->hasRole('Superieur'))
+                ->map(fn (User $u) => ['user' => $u, 'entite' => $libelle($u)])->values(),
+            // Remplaçants possibles : comptes actifs, non bloqués, non titulaires ;
+            // l'appartenance à l'entité du titulaire est contrôlée par le serveur.
+            'remplacants' => $actifs->filter(fn (User $u) => ! $u->bloque && ! $u->superieur)
+                ->map(fn (User $u) => ['user' => $u, 'entite' => $libelle($u)])->values(),
             'aSignaler' => GestionInterims::entitesAvecUnSeulValidateur(),
         ]);
     }
@@ -32,24 +42,23 @@ class InterimValidationController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'entite' => ['required', Rule::in(array_keys(GestionInterims::entitesDisponibles()))],
-            'user_id' => 'required|integer|exists:users,id',
-            'debut_le' => 'required|date',
-            'fin_le' => 'required|date|after_or_equal:debut_le',
+            'remplace_id' => 'required|integer|exists:users,id',
+            'user_id' => 'required|integer|exists:users,id|different:remplace_id',
+            'debut_le' => 'required|date_format:Y-m-d|after_or_equal:today',
+            'fin_le' => 'required|date_format:Y-m-d|after_or_equal:debut_le',
             'motif' => 'nullable|string|max:255',
         ], [
-            'entite.required' => 'Choisissez l\'entité concernée.',
-            'entite.in' => 'Entité invalide.',
+            'remplace_id.required' => 'Choisissez le validateur remplacé.',
             'user_id.required' => 'Choisissez le remplaçant.',
+            'user_id.different' => 'Le remplaçant doit être une autre personne que le validateur remplacé.',
             'debut_le.required' => 'La date de début est obligatoire.',
+            'debut_le.after_or_equal' => 'La date de début ne peut pas être antérieure à aujourd\'hui.',
             'fin_le.required' => 'La date de fin est obligatoire.',
             'fin_le.after_or_equal' => 'La date de fin doit suivre la date de début.',
         ]);
 
-        [$type, $id] = explode(':', $request->entite);
-
         try {
-            app(GestionInterims::class)->designer([$type, (int) $id], User::findOrFail($request->user_id),
+            app(GestionInterims::class)->designer(User::findOrFail($request->remplace_id), User::findOrFail($request->user_id),
                 $request->debut_le, $request->fin_le, $request->motif, auth()->user());
         } catch (RefusOrganisation $e) {
             return back()->withInput()->with('error', $e->getMessage());

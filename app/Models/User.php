@@ -162,8 +162,12 @@ class User extends Authenticatable
      */
     public static function filtrerEntitesDeValidation($requete, User $validateur)
     {
+        // Décision du 01/12/2026 : un titulaire remplacé n'exerce pas sa
+        // fonction pendant la période de remplacement.
+        $propre = \App\Services\GestionInterims::estSuspendu($validateur) ? null : $validateur->entiteDeValidation();
+
         $entites = array_values(array_filter(array_merge(
-            [$validateur->entiteDeValidation()],
+            [$propre],
             \App\Services\GestionInterims::entitesEnInterim($validateur)
         )));
 
@@ -259,7 +263,9 @@ class User extends Authenticatable
         return (int) $this->id !== (int) $demandeur->id
             && (bool) $this->superieur
             && $this->hasRole('Superieur')
-            && $this->estDeLaMemeEntiteQue($demandeur);
+            && $this->estDeLaMemeEntiteQue($demandeur)
+            // Décision du 01/12/2026 : pas pendant son remplacement.
+            && ! \App\Services\GestionInterims::estSuspendu($this);
     }
 
     /**

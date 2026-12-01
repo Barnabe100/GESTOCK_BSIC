@@ -106,7 +106,9 @@ final class Capacites
         'exporter-demandes' => ['permissions' => [], 'roles' => ['SuperAdmin', 'Admin', 'Gestionnaire']],
 
         // Listes du circuit des demandes (menu)
-        'lister-demandes-superieur' => ['permissions' => [], 'roles' => ['Superieur']],
+        // Décision du 01/12/2026 : aussi le remplaçant temporaire en vigueur
+        // (il occupe la place d'un titulaire pendant la période).
+        'lister-demandes-superieur' => ['permissions' => [], 'roles' => ['Superieur'], 'remplacant_temporaire' => true],
         'lister-demandes-gestionnaire' => ['permissions' => [], 'roles' => ['Gestionnaire']],
         // Validation finale : menu @role('ValidateurDemande') ; permission valider-demande
         'lister-validation-finale' => ['permissions' => ['valider-demande'], 'roles' => ['ValidateurDemande']],
@@ -168,6 +170,12 @@ final class Capacites
             if ($utilisateur->getAllPermissions()->contains('name', $permission)) {
                 return true;
             }
+        }
+
+        // Remplaçant temporaire en vigueur (période, entité et éligibilité
+        // vérifiées à chaque requête ; droit perdu à la fin du remplacement).
+        if (($definition['remplacant_temporaire'] ?? false) === true) {
+            return \App\Services\GestionInterims::estRemplacantEnVigueur($utilisateur);
         }
 
         return false;

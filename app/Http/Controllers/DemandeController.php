@@ -312,10 +312,10 @@ class DemandeController extends Controller
             return null;
         }
 
-        $remplacant = GestionInterims::remplacantEnVigueur($entite);
-
-        return DesignationSuperieur::titulaires($entite, $demandeur->id)->first()
-            ?? ($remplacant && $remplacant->id !== $demandeur->id ? $remplacant : null);
+        // Décision du 01/12/2026 : un titulaire remplacé n'est pas attribué ;
+        // son remplaçant de la même entité l'est à sa place.
+        return DesignationSuperieur::titulaires($entite, $demandeur->id)->first(fn (User $u) => ! GestionInterims::estSuspendu($u))
+            ?? GestionInterims::remplacantEnVigueur($entite, $demandeur->id);
     }
 
     /** Q3 §4.3 : le demandeur est le seul validateur supérieur de son entité. */

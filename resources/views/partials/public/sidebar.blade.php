@@ -135,13 +135,14 @@
         @endif
         {{-- @endcan --}}
 
-        @role('Superieur')
+        {{-- Supérieur, ou remplaçant temporaire en vigueur (capacité serveur) --}}
+        @can('lister-demandes-superieur')
             <a class="list-group-item list-group-item-action p-3 bg-info-subtle" href="{{ route('demandes.superieur') }}">
 
                 Demandes
 
             </a>
-        @endrole
+        @endcan
 
         {{-- A3 : Gestionnaire, ou Consultant (consulter-mouvements) --}}
         @if (auth()->check() && (auth()->user()->hasRole('Gestionnaire') || auth()->user()->can('consulter-mouvements')))
