@@ -38,6 +38,11 @@ class DoubleComptageStockTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Scénario daté de novembre 2026 (états du 01/11 au 30/11) : l'horloge
+        // est figée dans la période, sinon un article créé « aujourd'hui »,
+        // après le 30/11, n'a pas de stock initial dans ces états (règle des
+        // états) et le test dépendrait de la date d'exécution.
+        $this->travelTo('2026-11-30 10:00:00');
         $this->seed(RolesAndPermissionsSeeder::class);
         // A1 (décision validée) : seul le Gestionnaire réceptionne.
         $this->receptionnaire = User::factory()->create();
