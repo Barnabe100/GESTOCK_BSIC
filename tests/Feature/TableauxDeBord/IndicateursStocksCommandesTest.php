@@ -153,10 +153,15 @@ class IndicateursStocksCommandesTest extends TestCase
         $this->compte('Demandeur', ['bloque' => 1]);
         $this->compte('Demandeur', ['desactive_le' => '2026-11-26 10:00:00', 'desactive_par' => $admin->id]);
         $this->compte('Demandeur', ['desactive_le' => '2026-11-20 10:00:00', 'bloque' => 1]);   // désactivé (et bloqué) : compté une fois
-        $sup = $this->superieurDe($this->agence);
+        // Remplacements de la MÊME entité (titulaire et remplaçant de l'agence) ;
+        // un remplacement inter-entités serait sans effet (décision A).
+        $remplacement = function (string $debut, string $fin, array $autres = []) use ($admin) {
+            $agence = \App\Models\Agence::factory()->create();
 
-        $remplacement = fn (string $debut, string $fin, array $autres = []) => InterimValidation::forceCreate(array_merge(
-            ['entite_type' => 'agence', 'entite_id' => $this->autreAgence->id, 'user_id' => $sup->id, 'debut_le' => $debut, 'fin_le' => $fin, 'designe_par' => $admin->id], $autres));
+            return InterimValidation::forceCreate(array_merge(['entite_type' => 'agence', 'entite_id' => $agence->id,
+                'user_id' => $this->compte('Demandeur', [], $agence)->id, 'remplace_id' => $this->superieurDe($agence)->id,
+                'debut_le' => $debut, 'fin_le' => $fin, 'designe_par' => $admin->id], $autres));
+        };
         $remplacement('2026-11-20', '2026-12-05');                                              // expire dans 5 jours
         $remplacement('2026-11-20', '2026-12-07');                                              // expire dans 7 jours : signalé
         $remplacement('2026-11-20', '2026-12-08');                                              // 8 jours : non signalé

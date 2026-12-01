@@ -22,7 +22,7 @@ class InterimValidation extends Model
 
     protected $table = 'interims_validation';
 
-    protected $fillable = ['entite_type', 'entite_id', 'user_id', 'remplace_id', 'debut_le', 'fin_le', 'motif', 'designe_par', 'revoque_le', 'revoque_par'];
+    protected $fillable = ['entite_type', 'entite_id', 'user_id', 'remplace_id', 'debut_le', 'fin_le', 'motif', 'designe_par', 'revoque_le', 'revoque_par', 'motif_revocation'];
 
     protected $casts = [
         'debut_le' => 'date',
@@ -44,6 +44,26 @@ class InterimValidation extends Model
     public function estUnRemplacementDeTitulaire(): bool
     {
         return $this->remplace_id !== null;
+    }
+
+    /**
+     * Décision A (01/12/2026) : remplacement INTER-ENTITÉS, d'après les
+     * rattachements réels : le remplaçant n'appartient pas à l'entité du
+     * remplacement (ou à celle du titulaire remplacé). Un tel remplacement ne
+     * donne aucun droit et doit être révoqué.
+     */
+    public function estInterEntites(): bool
+    {
+        $entiteRemplacant = $this->remplacant?->entiteDeValidation();
+        $entiteTitulaire = $this->remplace ? $this->remplace->entiteDeValidation() : $this->entite();
+
+        return $entiteRemplacant === null || $entiteRemplacant !== $this->entite() || $entiteRemplacant !== $entiteTitulaire;
+    }
+
+    /** Ni révoqué ni terminé (en vigueur ou à venir). */
+    public function estActifOuAVenir(): bool
+    {
+        return $this->revoque_le === null && $this->fin_le->gte(now()->startOfDay());
     }
 
     /** Remplacements non révoqués dont la période chevauche [$debut, $fin]. */

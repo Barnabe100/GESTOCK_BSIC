@@ -26,7 +26,9 @@ final class Espaces
         'gestionnaire' => ['role' => 'Gestionnaire', 'capacites' => ['traiter-demandes', 'lister-demandes-gestionnaire'], 'libelle' => 'Gestionnaire', 'classe' => Espaces\Gestionnaire::class],
         'validateur-commande' => ['role' => 'ValidateurCommande', 'capacites' => ['voir-commandes'], 'libelle' => 'ValidateurCommande', 'classe' => Espaces\ValidateurCommande::class],
         'validateur-demande' => ['role' => 'ValidateurDemande', 'capacites' => ['valider-finale-demandes', 'consulter-toutes-demandes'], 'libelle' => 'ValidateurDemande', 'classe' => Espaces\ValidateurDemande::class],
-        'superieur' => ['role' => 'Superieur', 'capacites' => ['lister-demandes-superieur'], 'libelle' => 'Supérieur', 'classe' => Espaces\Superieur::class],
+        // Décision B (01/12/2026) : exception temporaire pour le remplaçant
+        // officiel en vigueur, sans rôle permanent Superieur.
+        'superieur' => ['role' => 'Superieur', 'capacites' => ['lister-demandes-superieur'], 'libelle' => 'Supérieur', 'classe' => Espaces\Superieur::class, 'remplacement_temporaire' => true],
         'consultant' => ['role' => 'Consultant', 'capacites' => ['voir-tableau-de-bord-consultation'], 'libelle' => 'Consultant', 'classe' => Espaces\Consultant::class],
         'demandeur' => ['role' => 'Demandeur', 'capacites' => [], 'libelle' => 'Mes demandes', 'classe' => Espaces\Demandeur::class],
     ];
@@ -44,7 +46,14 @@ final class Espaces
 
         $definition = self::DEFINITIONS[$espace];
 
-        if (! $utilisateur->hasRole($definition['role'])) {
+        // Règle générale : rôle métier ET capacités. Exception (décision B) :
+        // un remplacement officiel EFFECTIF à la date de la requête (même
+        // entité, compte actif et non bloqué, ni révoqué ni expiré) tient lieu
+        // de rôle, pour la seule durée du remplacement.
+        $parRemplacement = ($definition['remplacement_temporaire'] ?? false) === true
+            && \App\Services\GestionInterims::estRemplacantEnVigueur($utilisateur);
+
+        if (! $utilisateur->hasRole($definition['role']) && ! $parRemplacement) {
             return false;
         }
 

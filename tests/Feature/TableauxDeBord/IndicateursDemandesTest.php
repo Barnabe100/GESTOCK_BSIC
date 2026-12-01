@@ -122,14 +122,15 @@ class IndicateursDemandesTest extends TestCase
         $this->evenement($ancienne, J::VALIDATION_SUPERIEUR, '2026-10-25 09:00:00', $sup);          // mois précédent
 
         $d = $this->donnees($sup);
-        $this->assertEqualsCanonicalizing(['Son entité', 'Remplacement'], array_column($d['file'], 'objet'));
-        $this->assertSame(2, $d['indicateurs']['en_attente']);
+        // Décision A (01/12/2026) : l'intérim sur une AUTRE agence est sans effet.
+        $this->assertSame(['Son entité'], array_column($d['file'], 'objet'));
+        $this->assertSame(1, $d['indicateurs']['en_attente']);
         $this->assertSame(1, $d['indicateurs']['rejets']);
         $this->assertSame(1, $d['indicateurs']['validees_mois']);
         $this->assertSame(2.0, $d['indicateurs']['delai_moyen'], 'soumission lundi 23, décision mercredi 25');
-        $this->assertCount(1, $d['perimetre']['remplacements'], 'seul le remplacement en vigueur');
-        // Circuit : son entité, le remplacement et ses propres demandes non archivées, jamais l'entité hors périmètre.
-        $this->assertSame(3, $d['circuit']['superieur']['total']);
+        $this->assertCount(0, $d['perimetre']['remplacements'], 'aucun remplacement inter-entités effectif');
+        // Circuit : son entité et ses propres demandes non archivées, jamais une autre entité.
+        $this->assertSame(2, $d['circuit']['superieur']['total']);
         // Ordre chronologique inverse (même instant : dernier enregistré d'abord).
         $this->assertSame(['Validée', 'Rejeté', 'Validée'], array_map(fn ($x) => $x['rejet'] ? 'Rejeté' : 'Validée', $d['decisions']));
 

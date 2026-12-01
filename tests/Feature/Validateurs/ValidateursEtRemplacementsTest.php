@@ -191,18 +191,21 @@ class ValidateursEtRemplacementsTest extends TestCase
         $this->assertLessThanOrEqual(2, count($this->possibles(['agence', $this->agence->id])));
     }
 
-    public function test_un_interim_anterieur_occupe_une_place(): void
+    public function test_un_interim_inter_entites_est_sans_effet(): void
     {
         $a = $this->titulaire();
         $ailleurs = $this->titulaire($this->autreAgence);
-        // Intérim antérieur (autre entité, règle Q3 § 4.3) déjà enregistré : toujours honoré.
+        // Décision A (01/12/2026) : un intérim inter-entités, même non encore
+        // révoqué, ne donne aucun droit et n'occupe aucune place.
         InterimValidation::create(['entite_type' => 'agence', 'entite_id' => $this->agence->id, 'user_id' => $ailleurs->id,
             'debut_le' => '2026-11-25', 'fin_le' => '2026-12-20', 'designe_par' => $this->admin->id]);
-        $this->assertSame(collect([$a->id, $ailleurs->id])->sort()->values()->all(), $this->possibles(['agence', $this->agence->id]));
+        $this->assertSame([$a->id], $this->possibles(['agence', $this->agence->id]));
+        $this->assertFalse(GestionInterims::estRemplacantEnVigueur($ailleurs));
+        $this->valider($ailleurs, $this->demande($this->membre()))->assertForbidden();
 
-        // Un deuxième titulaire ferait trois validateurs possibles : refusé.
-        $this->expectException(RefusOrganisation::class);
-        $this->titulaire();
+        // Le deuxième titulaire de l'entité reste possible (deux validateurs).
+        $b = $this->titulaire();
+        $this->assertSame(collect([$a->id, $b->id])->sort()->values()->all(), $this->possibles(['agence', $this->agence->id]));
     }
 
     public function test_fin_du_remplacement_restauration_automatique_et_remplacement_expire(): void

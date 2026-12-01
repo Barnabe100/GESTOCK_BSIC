@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  *   changement du rôle Superieur dans historique_roles. Les demandes déjà
  *   traitées gardent leur valideur : rien n'est réécrit.
  * - Décision du 01/12/2026 : au plus deux validateurs POSSIBLES par entité
- *   (titulaires, remplaçants temporaires, intérim antérieur) ; un remplaçant
+ *   (titulaires, remplaçants temporaires de la même entité) ; un remplaçant
  *   prend la place du titulaire remplacé (GestionInterims).
  * - Concurrence : la ligne de l'entité (département ou agence) est verrouillée
  *   pendant la désignation, ce qui sérialise deux désignations simultanées
@@ -104,9 +104,9 @@ class DesignationSuperieur
                 $this->tracer($entite, $remplace->id, $nouveau->id, $par->id);
                 $titulaires = $titulaires->reject(fn (User $u) => $u->id === $remplace->id);
                 $dejaTrace = true;
-            } elseif ($titulaires->count() + (GestionInterims::interimAnterieurOccupeUnePlace($entite) ? 1 : 0) >= self::MAX_TITULAIRES) {
-                // Au plus deux validateurs possibles : un intérim antérieur
-                // (autre entité) prévu ou en vigueur occupe une place.
+            } elseif ($titulaires->count() >= self::MAX_TITULAIRES) {
+                // Au plus deux validateurs possibles. Décision A : un intérim
+                // inter-entités n'occupe plus aucune place (sans effet).
                 throw new RefusOrganisation(self::MESSAGE_COMPLET);
             }
 

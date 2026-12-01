@@ -164,7 +164,10 @@ class User extends Authenticatable
     {
         // Décision du 01/12/2026 : un titulaire remplacé n'exerce pas sa
         // fonction pendant la période de remplacement.
-        $propre = \App\Services\GestionInterims::estSuspendu($validateur) ? null : $validateur->entiteDeValidation();
+        // Décision B : un remplaçant sans rôle Superieur n'a QUE l'entité du
+        // titulaire remplacé (entitesEnInterim), jamais d'autre périmètre.
+        $propre = $validateur->hasRole('Superieur') && ! \App\Services\GestionInterims::estSuspendu($validateur)
+            ? $validateur->entiteDeValidation() : null;
 
         $entites = array_values(array_filter(array_merge(
             [$propre],

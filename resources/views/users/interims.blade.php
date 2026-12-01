@@ -136,6 +136,12 @@
                                     <td>
                                         @if ($i->revoque_le)
                                             <span class="badge bg-secondary">Révoqué</span>
+                                            @if ($i->motif_revocation)
+                                                <br><small class="text-muted">{{ $i->motif_revocation }}</small>
+                                            @endif
+                                        @elseif ($i->estActifOuAVenir() && $i->estInterEntites())
+                                            {{-- Décision A : remplacement inter-entités, sans effet, à révoquer. --}}
+                                            <span class="badge bg-warning text-dark">Sans effet : inter-entités</span>
                                         @elseif ($i->estEnVigueur())
                                             <span class="badge bg-success">En vigueur</span>
                                         @elseif ($i->fin_le->lt(now()->startOfDay()))

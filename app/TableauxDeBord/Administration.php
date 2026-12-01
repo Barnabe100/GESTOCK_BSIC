@@ -37,7 +37,9 @@ final class Administration
     public static function remplacements(): array
     {
         $jours = (int) config('tableaux_de_bord.alerte_remplacements_jours', 7);
-        $enVigueur = InterimValidation::with('remplacant')->enVigueur()->orderBy('fin_le')->get();
+        // Remplacements EFFECTIFS seulement (même entité, comptes éligibles) :
+        // un remplacement inter-entités ne donne aucun droit (décision A).
+        $enVigueur = \App\Services\GestionInterims::remplacementsEffectifs()->sortBy(fn (InterimValidation $i) => $i->fin_le->timestamp)->values();
         $limite = now()->startOfDay()->addDays($jours);
 
         return [

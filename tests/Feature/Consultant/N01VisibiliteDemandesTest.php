@@ -190,10 +190,11 @@ class N01VisibiliteDemandesTest extends TestCase
         $attribuee = $this->demande($this->enAgence(['Demandeur'], $this->autreAgence), 'En attente gestionnaire', ['superieur_id' => $sup->id]);
         $this->assertSame(200, $this->voit($sup, $attribuee));
 
-        // Intérim en vigueur sur l'autre agence : visible.
+        // Décision A (01/12/2026) : un intérim sur une AUTRE agence est sans
+        // effet ; il n'élargit jamais le périmètre de consultation.
         $interim = InterimValidation::create(['entite_type' => 'agence', 'entite_id' => $this->autreAgence->id, 'user_id' => $sup->id,
             'debut_le' => now()->toDateString(), 'fin_le' => now()->addDays(5)->toDateString()]);
-        $this->assertSame(200, $this->voit($sup, $demandeAutreAgence));
+        $this->assertSame(403, $this->voit($sup, $demandeAutreAgence));
 
         // Intérim révoqué, puis échu : plus visible.
         $interim->update(['revoque_le' => now()]);

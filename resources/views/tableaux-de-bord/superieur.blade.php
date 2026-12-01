@@ -6,9 +6,17 @@
     <div>
         <h4 class="mb-0">Validation hiérarchique</h4>
         <small class="text-muted">
-            Périmètre : {{ $d['perimetre']['titulaire'] ?? 'aucune entité de validation' }}
+            Périmètre :
+            @if ($d['perimetre']['titulaire'])
+                {{ $d['perimetre']['titulaire'] }}
+            @elseif ($d['perimetre']['suspendu_jusquau'])
+                aucun : vous êtes remplacé jusqu’au {{ $d['perimetre']['suspendu_jusquau']->format('d/m/Y') }}
+            @elseif ($d['perimetre']['remplacements'] === [])
+                aucune entité de validation
+            @endif
             @foreach ($d['perimetre']['remplacements'] as $r)
-                · {{ $r['libelle'] }} (remplacement temporaire officiel, jusqu’au {{ $r['fin']->format('d/m/Y') }})
+                @if (! $loop->first || $d['perimetre']['titulaire']) · @endif
+                {{ $r['libelle'] }} (remplacement temporaire officiel de {{ $r['remplace'] }}, jusqu’au {{ $r['fin']->format('d/m/Y') }})
             @endforeach
         </small>
     </div>

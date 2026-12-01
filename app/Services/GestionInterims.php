@@ -28,9 +28,10 @@ use Illuminate\Support\Facades\DB;
  * - historique conservé : rien n'est jamais supprimé ;
  * - le remplaçant ne valide jamais sa propre demande (DemandePolicy).
  *
- * Intérims antérieurs (Q3 § 4.3, remplaçant d'une autre entité, sans
- * titulaire remplacé) : plus aucun n'est créé ; ceux déjà enregistrés restent
- * valables jusqu'à leur fin ou leur révocation.
+ * Décision A (01/12/2026) : tout remplacement INTER-ENTITÉS (dont les
+ * intérims antérieurs de la règle Q3 § 4.3) ne donne plus AUCUN droit et est
+ * révoqué par la mise en conformité (commande gestok:remplacements-inter-entites),
+ * avec date, auteur et motif ; l'historique est conservé.
  */
 class GestionInterims
 {
@@ -47,6 +48,10 @@ class GestionInterims
     public const MESSAGE_CHEVAUCHEMENT_REMPLACANT = 'Ce remplaçant assure déjà un remplacement sur cette période.';
 
     public const MESSAGE_DATES = 'La date de fin doit suivre la date de début.';
+
+    public const MOTIF_CONFORMITE = 'Mise en conformité avec la règle d\'appartenance à la même entité.';
+
+    public const MOTIF_TITULAIRE = 'Le titulaire remplacé n\'exerce plus la fonction dans cette entité.';
 
     public function designer(User $remplace, User $remplacant, string $debut, string $fin, ?string $motif, User $par): InterimValidation
     {
@@ -104,14 +109,58 @@ class GestionInterims
         });
     }
 
-    public function revoquer(InterimValidation $interim, User $par): void
+    public function revoquer(InterimValidation $interim, User $par, ?string $motif = null): void
     {
-        DB::transaction(function () use ($interim, $par) {
+        DB::transaction(function () use ($interim, $par, $motif) {
             $interim = InterimValidation::whereKey($interim->id)->lockForUpdate()->firstOrFail();
 
             if ($interim->revoque_le === null) {
-                $interim->update(['revoque_le' => now(), 'revoque_par' => $par->id]);
+                $interim->update(['revoque_le' => now(), 'revoque_par' => $par->id, 'motif_revocation' => $motif]);
             }
+        });
+    }
+
+    /**
+     * Décision A : remplacements INTER-ENTITÉS encore actifs (ni révoqués ni
+     * terminés), d'après les rattachements réels des comptes.
+     *
+     * @return Collection<int, InterimValidation>
+     */
+    public static function remplacementsInterEntitesActifs(): Collection
+    {
+        return InterimValidation::with(['remplacant.agence', 'remplace.agence'])
+            ->whereNull('revoque_le')
+            ->whereDate('fin_le', '>=', now()->toDateString())
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (InterimValidation $i) => $i->estInterEntites())
+            ->values();
+    }
+
+    /**
+     * Décision A : mise en conformité. Révoque (date, auteur, motif) chaque
+     * remplacement inter-entités encore actif, sous verrou et après une
+     * nouvelle vérification. Idempotente : une seconde exécution ne trouve
+     * plus rien et ne modifie aucun historique. Rien n'est supprimé ; aucune
+     * affectation permanente n'est modifiée.
+     *
+     * @return list<int> identifiants révoqués
+     */
+    public function mettreEnConformite(User $par): array
+    {
+        return DB::transaction(function () use ($par) {
+            $revoques = [];
+
+            foreach (self::remplacementsInterEntitesActifs() as $candidat) {
+                $i = InterimValidation::with(['remplacant', 'remplace'])->whereKey($candidat->id)->lockForUpdate()->firstOrFail();
+
+                if ($i->estActifOuAVenir() && $i->estInterEntites()) {
+                    $i->update(['revoque_le' => now(), 'revoque_par' => $par->id, 'motif_revocation' => self::MOTIF_CONFORMITE]);
+                    $revoques[] = $i->id;
+                }
+            }
+
+            return $revoques;
         });
     }
 
@@ -127,7 +176,7 @@ class GestionInterims
             ->whereDate('fin_le', '>=', now()->toDateString())
             ->get()
             ->reject(fn (InterimValidation $i) => $saufEntite !== null && $i->entite() === $saufEntite)
-            ->each(fn (InterimValidation $i) => $i->update(['revoque_le' => now(), 'revoque_par' => $par->id]));
+            ->each(fn (InterimValidation $i) => $i->update(['revoque_le' => now(), 'revoque_par' => $par->id, 'motif_revocation' => self::MOTIF_TITULAIRE]));
     }
 
     /**
@@ -164,48 +213,36 @@ class GestionInterims
         return self::remplacementsEffectifs(null, null, $titulaire->id)->isNotEmpty();
     }
 
-    /** L'utilisateur exerce-t-il aujourd'hui un remplacement (titulaire ou intérim antérieur) ? */
+    /** L'utilisateur exerce-t-il aujourd'hui un remplacement effectif (même entité) ? */
     public static function estRemplacantEnVigueur(User $user): bool
     {
         return self::entitesEnInterim($user) !== [];
     }
 
     /**
-     * Remplaçant en vigueur pour une entité (premier remplaçant effectif d'un
-     * titulaire, sinon intérim antérieur en vigueur), hors $saufId.
+     * Remplaçant effectif pour une entité (premier remplaçant d'un titulaire),
+     * hors $saufId. Décision A : un intérim inter-entités n'est jamais retenu.
      */
     public static function remplacantEnVigueur(array $entite, ?int $saufId = null): ?User
     {
-        $remplacant = self::remplacementsEffectifs($entite)->pluck('remplacant')
+        return self::remplacementsEffectifs($entite)->pluck('remplacant')
             ->first(fn (User $u) => (int) $u->id !== (int) $saufId);
-
-        if ($remplacant) {
-            return $remplacant;
-        }
-
-        $interim = InterimValidation::with('remplacant')->whereNull('remplace_id')->pourEntite($entite)->enVigueur()->latest('id')->first();
-        $u = $interim?->remplacant;
-
-        return $u && (int) $u->id !== (int) $saufId && $u->superieur && $u->hasRole('Superieur') && ! $u->estDesactive() && ! $u->bloque ? $u : null;
     }
 
-    /** Entités dont $user assure aujourd'hui un remplacement. */
+    /**
+     * Entités dont $user assure aujourd'hui un remplacement effectif. Décision
+     * A : uniquement l'entité du titulaire remplacé, qui est aussi la sienne.
+     */
     public static function entitesEnInterim(User $user): array
     {
         $entites = self::remplacementsEffectifs(null, $user->id)->map(fn (InterimValidation $i) => $i->entite())->all();
-
-        // Intérims antérieurs : remplaçant titulaire d'une autre entité.
-        if ($user->superieur && $user->hasRole('Superieur') && ! $user->estDesactive()) {
-            $entites = array_merge($entites, InterimValidation::where('user_id', $user->id)->whereNull('remplace_id')->enVigueur()->get()
-                ->map(fn (InterimValidation $i) => $i->entite())->all());
-        }
 
         return array_values(array_unique($entites, SORT_REGULAR));
     }
 
     /**
-     * Validateurs possibles d'une entité aujourd'hui : titulaires non remplacés,
-     * remplaçants effectifs, intérim antérieur en vigueur. Jamais plus de deux.
+     * Validateurs possibles d'une entité aujourd'hui : titulaires non remplacés
+     * et remplaçants effectifs (même entité). Jamais plus de deux.
      *
      * @return Collection<int, User>
      */
@@ -214,23 +251,10 @@ class GestionInterims
         $remplacements = self::remplacementsEffectifs($entite);
         $suspendus = $remplacements->pluck('remplace_id')->map(fn ($id) => (int) $id)->all();
 
-        $possibles = DesignationSuperieur::titulaires($entite)
+        return DesignationSuperieur::titulaires($entite)
             ->reject(fn (User $u) => in_array((int) $u->id, $suspendus, true))
-            ->concat($remplacements->pluck('remplacant'));
-
-        $interim = InterimValidation::with('remplacant')->whereNull('remplace_id')->pourEntite($entite)->enVigueur()->latest('id')->first();
-        if ($interim?->remplacant) {
-            $possibles->push($interim->remplacant);
-        }
-
-        return $possibles->unique('id')->values();
-    }
-
-    /** Intérim antérieur (autre entité) prévu ou en vigueur : il occupe une place. */
-    public static function interimAnterieurOccupeUnePlace(array $entite): bool
-    {
-        return InterimValidation::whereNull('remplace_id')->pourEntite($entite)
-            ->whereNull('revoque_le')->whereDate('fin_le', '>=', now()->toDateString())->exists();
+            ->concat($remplacements->pluck('remplacant'))
+            ->unique('id')->values();
     }
 
     /** Remplacement de titulaire prévu ou en vigueur assuré par $user. */

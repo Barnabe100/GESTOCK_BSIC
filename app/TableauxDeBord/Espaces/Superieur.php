@@ -39,15 +39,18 @@ final class Superieur implements Espace
     {
         $file = DelaisDemandes::evaluer(self::ETAPE, $this->aValider($u)->with(['user.agence', 'user.departement'])->get());
         $retards = $file->where('en_retard', true)->count();
-        $entitePropre = $u->entiteDeValidation();
+        $entitePropre = $u->hasRole('Superieur') ? $u->entiteDeValidation() : null;
+        $suspendu = \App\Services\GestionInterims::estSuspendu($u);
 
         return [
             'seuil' => DelaisDemandes::seuil(self::ETAPE),
             'perimetre' => [
-                'titulaire' => $entitePropre ? InterimValidation::libelle($entitePropre) : null,
-                'remplacements' => InterimValidation::where('user_id', $u->id)->enVigueur()->orderBy('fin_le')->get()
-                    ->filter(fn (InterimValidation $i) => in_array($i->entite(), \App\Services\GestionInterims::entitesEnInterim($u), true))
-                    ->map(fn (InterimValidation $i) => ['libelle' => $i->libelleEntite(), 'fin' => $i->fin_le])->values()->all(),
+                'titulaire' => $entitePropre && ! $suspendu ? InterimValidation::libelle($entitePropre) : null,
+                // Titulaire remplacé : il n'exerce pas sa fonction pendant la période.
+                'suspendu_jusquau' => $suspendu ? \App\Services\GestionInterims::remplacementsEffectifs(null, null, $u->id)->max('fin_le') : null,
+                // Décision B : remplacements effectifs exercés (entité et titulaire remplacés).
+                'remplacements' => \App\Services\GestionInterims::remplacementsEffectifs(null, $u->id)
+                    ->map(fn (InterimValidation $i) => ['libelle' => $i->libelleEntite(), 'remplace' => Indicateurs::nomCourt($i->remplace), 'fin' => $i->fin_le])->values()->all(),
             ],
             'retards' => $retards,
             'indicateurs' => [

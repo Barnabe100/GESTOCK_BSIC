@@ -90,9 +90,10 @@ class PresentationCompacteTest extends TestCase
             $this->commande(['validation' => 1, 'validee_le' => '2026-11-2'.$i.' 10:00:00']);
 
             HistoriqueRole::forceCreate(['user_id' => $collegue->id, 'utilisateur' => 'X', 'role' => 'Demandeur', 'action' => 'attribue', 'origine' => 'test', 'created_at' => now()]);
-            $titulaire = $this->superieurDe($this->autreAgence);
-            InterimValidation::forceCreate(['entite_type' => 'agence', 'entite_id' => $this->agence->id, 'user_id' => $titulaire->id,
-                'debut_le' => '2026-11-20', 'fin_le' => '2026-12-0'.$i]);
+            // Remplacement de la même entité, expirant sous sept jours.
+            $entite = \App\Models\Agence::factory()->create();
+            InterimValidation::forceCreate(['entite_type' => 'agence', 'entite_id' => $entite->id, 'user_id' => $this->compte('Demandeur', [], $entite)->id,
+                'remplace_id' => $this->superieurDe($entite)->id, 'debut_le' => '2026-11-20', 'fin_le' => '2026-12-0'.$i]);
         }
     }
 
