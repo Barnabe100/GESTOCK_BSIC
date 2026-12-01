@@ -1,3 +1,5 @@
+> **GESTOK : installation et secrets.** Les mots de passe initiaux (`GESTOK_MOT_DE_PASSE_INITIAL`, `GESTOK_SEED_MOT_DE_PASSE`) sont décrits dans [`docs/INSTALLATION_SECRETS.md`](docs/INSTALLATION_SECRETS.md). Aucune valeur réelle ne doit être versionnée.
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">
