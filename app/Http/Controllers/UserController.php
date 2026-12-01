@@ -504,6 +504,14 @@ class UserController extends Controller
             );
         }
 
+        // Décision C : secret robuste et distinct de GESTOK_SEED_MOT_DE_PASSE
+        // (message sans la valeur, aucune création).
+        try {
+            \App\Comptes\SecretsInitiaux::motDePasseInitial();
+        } catch (\App\Comptes\SecretInvalide $e) {
+            return back()->with('error', 'Import annulé : '.$e->getMessage());
+        }
+
         // Socle des droits : import tout ou rien ; les rôles du fichier sont
         // contrôlés ligne par ligne (UsersImport).
         try {

@@ -145,13 +145,16 @@ class UsersImport implements ToCollection, WithHeadingRow
 
         $journal = app(JournalRoles::class);
         $designation = app(DesignationSuperieur::class);
+        // Décision C : secret contrôlé (présent, robuste, distinct) ; chaque
+        // compte reçoit sa propre empreinte (sel distinct).
+        $motDePasseInitial = \App\Comptes\SecretsInitiaux::motDePasseInitial();
 
         foreach ($prepares as $p) {
             $user = User::create([
                 'name' => $p['nom'],
                 'prenom' => $p['prenom'],
                 'email' => $p['email'],
-                'password' => Hash::make(config('gestok.mot_de_passe_initial')),
+                'password' => Hash::make($motDePasseInitial),
                 'force_password_change' => true,
                 'bloque' => false,
                 'agence_id' => $p['ids']['agence_id'],

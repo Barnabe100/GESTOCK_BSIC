@@ -62,6 +62,15 @@ class ControlerMotsDePasseExposes extends Command
                 return self::FAILURE;
             }
 
+            // Décision C : secret robuste et distinct de GESTOK_SEED_MOT_DE_PASSE.
+            try {
+                \App\Comptes\SecretsInitiaux::motDePasseInitial();
+            } catch (\App\Comptes\SecretInvalide $e) {
+                $this->error($e->getMessage().' Rotation impossible.');
+
+                return self::FAILURE;
+            }
+
             if (in_array($nouveauMotDePasse, $valeursExposees, true)) {
                 $this->error('Le mot de passe initial configuré est une valeur exposée : choisissez une nouvelle valeur.');
 
