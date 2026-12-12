@@ -40,8 +40,31 @@
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Code</label>
 
-                            <input type="text" name="code" class="form-control @error('code') is-invalid @enderror"
-                                value="{{ old('code', $typeArticle->code) }}" required>
+                            {{-- Complément E5 : code jamais transformé automatiquement ; verrouillé dès que des
+                                 articles portent son préfixe ; un ancien code non conforme se régularise ici,
+                                 explicitement (contrôles côté serveur). --}}
+                            @php
+                                $codeVerrouille = ($codeConforme ?? true) && ($articlesCodifies ?? 0) > 0;
+                            @endphp
+                            @if (! ($codeConforme ?? true))
+                                <div class="alert alert-warning py-2 mb-2" id="code-type-non-conforme">
+                                    Code actuel non conforme ({{ \App\Articles\CodificationArticle::raisonNonConformiteType($typeArticle->code) }}) :
+                                    aucun article ne peut être codifié avec ce type tant que le code n'est pas régularisé.
+                                    Saisissez un code conforme (majuscules, chiffres, tirets intérieurs) puis enregistrez.
+                                    @if (($articlesCodifies ?? 0) > 0)
+                                        {{ $articlesCodifies }} article(s) garderont leur code actuel.
+                                    @endif
+                                </div>
+                            @endif
+                            <input type="text" name="code" class="form-control @if (! $codeVerrouille) text-uppercase @endif @error('code') is-invalid @enderror"
+                                value="{{ old('code', $typeArticle->code) }}" required
+                                maxlength="{{ max(\App\Articles\CodificationArticle::LONGUEUR_MAX_CODE_TYPE, mb_strlen((string) $typeArticle->code)) }}"
+                                @if ($codeVerrouille) readonly @endif>
+                            @if ($codeVerrouille)
+                                <small class="text-muted" id="code-type-verrouille">Code verrouillé : {{ $articlesCodifies }} article(s) utilisent le préfixe « {{ \App\Articles\CodificationArticle::prefixe($typeArticle) }} ».</small>
+                            @else
+                                <small class="text-muted">Majuscules, chiffres et tirets intérieurs, sans espace ni underscore.</small>
+                            @endif
 
                             @error('code')
                                 <div class="invalid-feedback">

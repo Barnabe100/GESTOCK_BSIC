@@ -46,8 +46,11 @@
                         </label>
                         <span class="text-danger">*</span>
 
-                        <input type="text" name="code" class="form-control @error('code') is-invalid @enderror"
-                            value="{{ old('code') }}" required>
+                        {{-- Complément E5 : règle contrôlée côté serveur (CodificationArticle::validerCodeType). --}}
+                        <input type="text" name="code" class="form-control text-uppercase @error('code') is-invalid @enderror"
+                            value="{{ old('code') }}" required maxlength="{{ \App\Articles\CodificationArticle::LONGUEUR_MAX_CODE_TYPE }}"
+                            pattern="[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?" title="Lettres, chiffres et tirets intérieurs, sans espace ni underscore">
+                        <small class="text-muted">Majuscules, chiffres et tirets intérieurs, sans espace ni underscore (ex. ARTIMP). Il sert de préfixe aux codes des articles de ce type (ARTIMP_001).</small>
 
                         @error('code')
                             <div class="invalid-feedback">

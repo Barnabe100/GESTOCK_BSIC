@@ -20,6 +20,9 @@ class CommandeController extends Controller
 {
     use Concerns\ResoutIdentifiantsPublics;
 
+    /** E2 : guide l'utilisateur après la création (l'ajout des articles se fait dans le détail). */
+    public const MESSAGE_APRES_CREATION = 'Pour ajouter les articles à votre commande, accédez à son détail en cliquant sur le bouton Détail.';
+
     /** Q2 : message commun des gardes de modification (en-tête et lignes). */
     public const MESSAGE_NON_MODIFIABLE = 'Cette commande n’est modifiable qu’« En préparation » (après un rejet, elle y revient pour correction).';
 
@@ -97,7 +100,41 @@ class CommandeController extends Controller
             ->latest()
             ->get();
 
-        return view('commandes.index', compact('commandes'));
+        // Lot E4 : onglets de suivi (Gestionnaire, Validateur commande,
+        // SuperAdmin), calculés côté serveur à partir de la dernière décision
+        // du Validateur commande ; le Consultant garde la liste unique.
+        $user = auth()->user();
+        $avecOnglets = \App\Autorisation\Capacites::autorise($user, 'acceder-commandes');
+        $preparateur = \App\Autorisation\Capacites::autorise($user, 'preparer-commandes');
+        $onglets = [];
+        $rejeteesResume = collect();
+
+        if ($avecOnglets) {
+            $parOnglet = $commandes->groupBy(fn (Commande $c) => $c->ongletSuivi());
+            foreach ([Commande::ONGLET_A_TRAITER, Commande::ONGLET_VALIDEES, Commande::ONGLET_REJETEES, Commande::ONGLET_PREPARATION] as $cle) {
+                $onglets[$cle] = $parOnglet->get($cle, collect())->values();
+            }
+
+            // C1 : le Validateur commande n'accède jamais au contenu d'une commande
+            // en préparation. Son onglet « Rejetées » présente donc un résumé de
+            // la décision (référence, fournisseur, motif, auteur, date), sans
+            // lien vers le détail ni les lignes.
+            if (! $preparateur) {
+                $rejeteesResume = Commande::with('fournisseur')
+                    ->where('archiver', 0)
+                    ->rejeteeActuellement()
+                    ->latest()
+                    ->get();
+                $rejets = \App\Models\HistoriqueCommande::whereIn('commande_id', $rejeteesResume->pluck('id'))
+                    ->where('action', JournalCommandes::REJET)
+                    ->orderBy('id')
+                    ->get()
+                    ->keyBy('commande_id');
+                $rejeteesResume->each(fn (Commande $c) => $c->setRelation('dernierRejet', $rejets->get($c->id)));
+            }
+        }
+
+        return view('commandes.index', compact('commandes', 'avecOnglets', 'preparateur', 'onglets', 'rejeteesResume'));
     }
 
     public function create()
@@ -128,8 +165,11 @@ class CommandeController extends Controller
             'archiver' => 0
         ]);
 
+        // E2 : message d'accompagnement, posé uniquement après une création
+        // réussie (même mécanisme d'affichage que pour les demandes : A1).
         return redirect()->route('commandes.index')
-            ->with('success', 'Commande créée');
+            ->with('success', 'Commande créée')
+            ->with('accompagnement', self::MESSAGE_APRES_CREATION);
     }
 
     public function show($id)

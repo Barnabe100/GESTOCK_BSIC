@@ -41,330 +41,187 @@
             <!-- BODY -->
             <div class="card-body">
 
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped datatable">
-
-                        <thead style="background-color: #c3c3ee;">
-                            <tr>
-                                <th>#</th>
-                                <th>Numéro BC</th>
-                                <th>Fournisseur</th>
-                                {{-- <th>Montant</th> --}}
-                                <th>Date</th>
-                                <th>Validation</th>
-                                <th>Reception</th>
-                                <th width="220px">Actions</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            @foreach ($commandes as $key => $commande)
+                @if (! $avecOnglets)
+                    {{-- Consultant : liste unique des commandes réceptionnées (inchangée). --}}
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped datatable">
+                            <thead style="background-color: #c3c3ee;">
                                 <tr>
-
-                                    <td>{{ $key + 1 }}</td>
-
-                                    <td>{{ $commande->numero_bon_commande }}</td>
-
-                                    <td>{{ $commande->fournisseur->nom ?? '' }}</td>
-
-                                    {{-- <td>{{ $commande->montant }}</td> --}}
-
-                                    <td data-order="{{ $commande->date }}">@dateJour($commande->date)</td>
-
-                                    <!-- VALIDATION -->
-                                    <td>
-                                        @if ($commande->validation)
-                                            <span class="badge bg-success">Validée</span>
-                                        @elseif ($commande->statut === \App\Models\Commande::STATUT_PRETE)
-                                            <span class="badge bg-warning text-dark">À valider</span>
-                                        @else
-                                            {{-- Lot C : visible seulement des préparateurs (C1). --}}
-                                            <span class="badge bg-secondary">En préparation</span>
-                                            @if ($commande->derniere_action_journal === \App\Commandes\JournalCommandes::REJET)
-                                                <span class="badge bg-danger">Rejetée</span>
-                                            @endif
-                                        @endif
-                                    </td>
-
-                                    <!-- LIVRAISON -->
-                                    <td>
-
-                                        @if ($commande->articles->sum('quantite_livree') == 0)
-                                            <span class="badge bg-danger">
-
-                                                En attente
-
-                                            </span>
-                                        @elseif($commande->articles->sum('quantite_restante') > 0)
-                                            <span class="badge bg-warning">
-
-                                                Partielle
-
-                                            </span>
-                                        @else
-                                            <span class="badge bg-success">
-
-                                                Receptionnée
-
-                                            </span>
-                                        @endif
-
-                                    </td>
-
-                                    <td>
-                                        {{-- Consultation : capacité voir-commandes (y compris Consultant) --}}
-                                        @if (auth()->user()->can('voir-commandes'))
-                                            <!-- VOIR -->
-                                            <a href="{{ route('commandes.show', $commande) }}" title="Détail"
-                                                class="btn btn-info btn-sm">
-                                                <i class="fas fa-eye"></i>
-                                            </a>
-                                        @endif
-                                        @if (
-                                            $commande->user_id == auth()->id() ||
-                                                auth()->user()->hasAnyRole(['SuperAdmin', 'Gestionnaire']))
-                                            <!-- EDIT -->
-                                            {{-- Q2 : modification seulement « En préparation ». --}}
-                                            @if ($commande->estModifiable())
-                                                <a href="{{ route('commandes.edit', $commande) }}" title="Editer"
-                                                    class="btn btn-warning btn-sm">
-                                                    <i class="fas fa-edit"></i>
-                                                </a>
-                                            @else
-                                                <button class="btn btn-secondary btn-sm" disabled>
-                                                    <i class="fas fa-lock"></i>
-                                                </button>
-                                            @endif
-                                        @endif
-                                        @role('SuperAdmin')
-                                            <!-- SUPPRIMER -->
-                                            @if (!$commande->validation)
-                                                <form action="{{ route('commandes.destroy', $commande) }}" method="POST"
-                                                    style="display:inline-block">
-
-                                                    @csrf
-                                                    @method('DELETE')
-
-                                                    <button type="button" title="Supprimer" class="btn btn-danger btn-sm"
-                                                        onclick="confirmDelete(this.form)">
-                                                        <i class="fas fa-trash"></i>
-                                                    </button>
-
-                                                </form>
-                                            @endif
-                                        @endrole
-
-                                        <!-- VALIDER -->
-                                        @if (auth()->user()->hasAnyRole(['ValidateurCommande', 'SuperAdmin']))
-                                            {{-- Décision 3.6 : jamais la validation de sa propre soumission --}}
-                                            @if (!$commande->validation && $commande->statut == 'Prête pour validation' && $commande->soumise_par != auth()->id())
-                                                <form action="{{ route('commandes.valider', $commande) }}"
-                                                    method="POST" style="display:inline-block">
-                                                    @csrf
-                                                    <button type="button" title="Valider" class="btn btn-success btn-sm"
-                                                        onclick="confirmAction(this.form, 'Confirmer la validation de cette commande ?')">
-                                                        <i class="fas fa-check"></i>
-                                                    </button>
-                                                </form>
-                                            @endif
-                                        @endif
-
-                                        <!-- LIVRER -->
-                                        {{-- A1 (décision validée) : réception réservée au Gestionnaire --}}
-                                        @can('receptionner-commandes')
-
-                                            {{-- @if ($commande->validation && !$commande->livraison) --}}
-                                            @if ($commande->validation && $commande->articles->sum('quantite_restante') > 0)
-                                                {{-- <form action="{{ route('commandes.livrer', $commande) }}"
-                                                    method="POST" style="display:inline-block">
-                                                    @csrf
-                                                    <button type="button" title="Recevoir" class="btn btn-success btn-sm"
-                                                        onclick="confirmAction(this.form, 'Confirmer la reception de cette commande ?')">
-                                                        <i class="fas fa-box-open"></i>
-                                                    </button>
-                                                </form> --}}
-
-                                                <button class="btn btn-primary btn-sm" data-bs-toggle="modal"
-                                                    data-bs-target="#livrer{{ $commande->ulid }}">
-
-                                                    <i class="fas fa-box-open"></i>
-
-                                                </button>
-
-                                                <div class="modal fade" id="livrer{{ $commande->ulid }}">
-
-                                                    <div class="modal-dialog modal-xl">
-
-                                                        <div class="modal-content">
-
-                                                            <div class="modal-header bg-primary text-white">
-
-                                                                <h5>
-
-                                                                    Réception commande
-
-                                                                    {{ $commande->numero_bon_commande }}
-
-                                                                </h5>
-
-                                                            </div>
-
-                                                            <form action="{{ route('commandes.livrer', $commande) }}"
-                                                                method="POST">
-
-                                                                @csrf
-
-                                                                @method('PUT')
-
-                                                                {{-- Jeton unique : une réception rejouée n'est jamais enregistrée deux fois --}}
-                                                                <input type="hidden" name="jeton_reception"
-                                                                    value="{{ \Illuminate\Support\Str::uuid() }}">
-
-                                                                <div class="modal-body">
-
-                                                                    <div class="mb-3">
-
-                                                                        <label>
-
-                                                                            Date réelle réception
-
-                                                                        </label>
-
-                                                                        <input type="date" name="date_livraison"
-                                                                            class="form-control" required
-                                                                            value="{{ date('Y-m-d') }}">
-
-                                                                    </div>
-
-                                                                    <table class="table table-bordered">
-
-                                                                        <thead>
-
-                                                                            <tr>
-
-                                                                                <th>
-
-                                                                                    Article
-
-                                                                                </th>
-
-                                                                                <th>
-
-                                                                                    Commandée
-
-                                                                                </th>
-
-                                                                                <th>
-
-                                                                                    Livrée
-
-                                                                                </th>
-
-                                                                                <th>
-
-                                                                                    Restante
-
-                                                                                </th>
-
-                                                                                <th>
-
-                                                                                    Réception du jour
-
-                                                                                </th>
-
-                                                                            </tr>
-
-                                                                        </thead>
-
-                                                                        <tbody>
-
-                                                                            @foreach ($commande->articles as $ligne)
-                                                                                @if ($ligne->quantite_restante > 0)
-                                                                                    <tr>
-
-                                                                                        <td>
-
-                                                                                            {{ $ligne->article->libelle }}
-
-                                                                                        </td>
-
-                                                                                        <td>
-
-                                                                                            {{ $ligne->quantite }}
-
-                                                                                        </td>
-
-                                                                                        <td>
-
-                                                                                            {{ $ligne->quantite_livree }}
-
-                                                                                        </td>
-
-                                                                                        <td>
-
-                                                                                            <span class="badge bg-warning">
-
-                                                                                                {{ $ligne->quantite_restante }}
-
-                                                                                            </span>
-
-                                                                                        </td>
-
-                                                                                        <td>
-
-                                                                                            <input type="number"
-                                                                                                class="form-control"
-                                                                                                name="quantites[{{ $ligne->id }}]"
-                                                                                                value="0"
-                                                                                                min="0"
-                                                                                                max="{{ $ligne->quantite_restante }}">
-
-                                                                                        </td>
-
-                                                                                    </tr>
-                                                                                @endif
-                                                                            @endforeach
-
-                                                                        </tbody>
-
-                                                                    </table>
-
-                                                                </div>
-
-                                                                <div class="modal-footer">
-
-                                                                    <button type="button" class="btn btn-secondary"
-                                                                        data-bs-dismiss="modal">
-
-                                                                        Annuler
-
-                                                                    </button>
-
-                                                                    <button type="submit" class="btn btn-success">
-
-                                                                        Enregistrer réception
-
-                                                                    </button>
-
-                                                                </div>
-
-                                                            </form>
-
-                                                        </div>
-
-                                                    </div>
-
-                                                </div>
-                                            @endif
-                                        @endcan
-                                    </td>
-
+                                    <th>#</th>
+                                    <th>Numéro BC</th>
+                                    <th>Fournisseur</th>
+                                    <th>Date</th>
+                                    <th>Validation</th>
+                                    <th>Reception</th>
+                                    <th width="220px">Actions</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
+                            </thead>
+                            <tbody>
+                                @foreach ($commandes as $commande)
+                                    @include('commandes.partials.ligne', ['commande' => $commande, 'numero' => $loop->iteration])
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    {{-- Lot E4 : onglets de suivi selon la dernière décision du Validateur commande
+                         (filtres serveur, une commande dans un seul onglet). --}}
+                    @php
+                        $nbRejetees = $preparateur ? $onglets['rejetees']->count() : $rejeteesResume->count();
+                    @endphp
+                    <ul class="nav nav-pills mb-3" id="onglets-commandes" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="a-traiter-tab" data-bs-toggle="pill" data-bs-target="#a-traiter" type="button">
+                                À traiter <span class="badge bg-warning text-dark ms-1" data-compteur="a_traiter">{{ $onglets['a_traiter']->count() }}</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="validees-tab" data-bs-toggle="pill" data-bs-target="#validees" type="button">
+                                Validées <span class="badge bg-success ms-1" data-compteur="validees">{{ $onglets['validees']->count() }}</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="rejetees-tab" data-bs-toggle="pill" data-bs-target="#rejetees" type="button">
+                                Rejetées <span class="badge bg-danger ms-1" data-compteur="rejetees">{{ $nbRejetees }}</span>
+                            </button>
+                        </li>
+                        @if ($preparateur)
+                            {{-- Brouillons jamais soumis : visibles des seuls préparateurs (C1). --}}
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="preparation-tab" data-bs-toggle="pill" data-bs-target="#preparation" type="button">
+                                    En préparation <span class="badge bg-secondary ms-1" data-compteur="preparation">{{ $onglets['preparation']->count() }}</span>
+                                </button>
+                            </li>
+                        @endif
+                    </ul>
 
-                    </table>
-                </div>
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="a-traiter" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped datatable">
+                            <thead style="background-color: #c3c3ee;">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Numéro BC</th>
+                                    <th>Fournisseur</th>
+                                    <th>Date</th>
+                                    <th>Validation</th>
+                                    <th>Reception</th>
+                                    <th width="220px">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($onglets['a_traiter'] as $commande)
+                                    @include('commandes.partials.ligne', ['commande' => $commande, 'numero' => $loop->iteration])
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                        </div>
+                        <div class="tab-pane fade" id="validees" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped datatable">
+                            <thead style="background-color: #c3c3ee;">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Numéro BC</th>
+                                    <th>Fournisseur</th>
+                                    <th>Date</th>
+                                    <th>Validation</th>
+                                    <th>Reception</th>
+                                    <th width="220px">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($onglets['validees'] as $commande)
+                                    @include('commandes.partials.ligne', ['commande' => $commande, 'numero' => $loop->iteration])
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                        </div>
+                        <div class="tab-pane fade" id="rejetees" role="tabpanel">
+                            @if ($preparateur)
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped datatable">
+                            <thead style="background-color: #c3c3ee;">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Numéro BC</th>
+                                    <th>Fournisseur</th>
+                                    <th>Date</th>
+                                    <th>Validation</th>
+                                    <th>Reception</th>
+                                    <th width="220px">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($onglets['rejetees'] as $commande)
+                                    @include('commandes.partials.ligne', ['commande' => $commande, 'numero' => $loop->iteration])
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                            @else
+                                {{-- Validateur commande : résumé de la décision, sans accès au contenu (C1). --}}
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-striped datatable">
+                                        <thead style="background-color: #c3c3ee;">
+                                            <tr>
+                                                <th>#</th>
+                                                <th>Numéro BC</th>
+                                                <th>Fournisseur</th>
+                                                <th>Rejetée le</th>
+                                                <th>Par</th>
+                                                <th>Motif</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($rejeteesResume as $commande)
+                                                <tr>
+                                                    <td>{{ $loop->iteration }}</td>
+                                                    <td>{{ $commande->numero_bon_commande }}</td>
+                                                    <td>{{ $commande->fournisseur->nom ?? '' }}</td>
+                                                    <td data-order="{{ $commande->dernierRejet?->created_at }}">@dateHeure($commande->dernierRejet?->created_at)</td>
+                                                    <td>{{ $commande->dernierRejet?->auteur ?? '—' }}</td>
+                                                    <td>{{ $commande->dernierRejet?->motif }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                    <small class="text-muted">Commandes revenues au gestionnaire pour correction ; elles reviennent dans « À traiter » dès leur nouvelle soumission.</small>
+                                </div>
+                            @endif
+                        </div>
+                        @if ($preparateur)
+                            <div class="tab-pane fade" id="preparation" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped datatable">
+                            <thead style="background-color: #c3c3ee;">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Numéro BC</th>
+                                    <th>Fournisseur</th>
+                                    <th>Date</th>
+                                    <th>Validation</th>
+                                    <th>Reception</th>
+                                    <th width="220px">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($onglets['preparation'] as $commande)
+                                    @include('commandes.partials.ligne', ['commande' => $commande, 'numero' => $loop->iteration])
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                            </div>
+                        @endif
+                    </div>
+
+                    {{-- E3 : fenêtre de rejet unique, renseignée au clic (même route que le détail). --}}
+                    @include('commandes.partials.rejet_modal', ['commande' => null])
+                @endif
 
             </div>
 
@@ -373,3 +230,13 @@
     </div>
 
 @endsection
+
+@push('scripts')
+    <script>
+        $(document).on('click', '.btn-rejet-commande', function() {
+            $('#formRejetCommande').attr('action', $(this).data('url'));
+            $('#rejetCommandeNumero').text($(this).data('numero'));
+            $('#motif-rejet-commande').val('');
+        });
+    </script>
+@endpush

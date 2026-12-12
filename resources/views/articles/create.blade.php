@@ -34,19 +34,7 @@
                     <div class="row">
 
                         <div class="col-md-6 mb-3">
-                            <label class="form-label">
-                                Code
-                            </label>
-                            <span class="text-danger">*</span>
-
-                            <input type="text" name="code" class="form-control @error('code') is-invalid @enderror"
-                                value="{{ old('code') }}" required>
-
-                            @error('code')
-                                <div class="invalid-feedback">
-                                    {{ $message }}
-                                </div>
-                            @enderror
+                            @include('articles.partials.champ_code', ['typeArticles' => $typeArticles, 'typeSelectionne' => old('type_article_id'), 'article' => null])
 
                         </div>
 
@@ -118,7 +106,7 @@
                                 <option value=""></option>
 
                                 @foreach ($typeArticles as $typeArticle)
-                                    <option value="{{ $typeArticle->id }}"
+                                    <option value="{{ $typeArticle->id }}" data-code="{{ $typeArticle->code }}"
                                         {{ old('type_article_id') == $typeArticle->id ? 'selected' : '' }}>
 
                                         {{ $typeArticle->libelle }}

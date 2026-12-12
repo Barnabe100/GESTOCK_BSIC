@@ -107,6 +107,59 @@ class Commande extends Model
         return static::whereKey($this->getKey())->visiblesPour($user)->exists();
     }
 
+    public const ONGLET_A_TRAITER = 'a_traiter';
+
+    public const ONGLET_VALIDEES = 'validees';
+
+    public const ONGLET_REJETEES = 'rejetees';
+
+    public const ONGLET_PREPARATION = 'preparation';
+
+    /**
+     * Lot E4 : onglet de suivi, d'après la DERNIÈRE décision du Validateur
+     * commande (les événements plus anciens restent dans le journal) :
+     * - Validées : `validation` = 1, indicateur posé UNIQUEMENT par l'action
+     *   de validation (CommandeController::valider, journalisée depuis le lot C) ;
+     * - Rejetées : dernier événement du journal = rejet (commande revenue en
+     *   préparation, pas encore resoumise) ;
+     * - À traiter : soumise (« Prête pour validation »), sans décision ; une
+     *   commande corrigée puis resoumise y revient ;
+     * - Préparation : brouillon jamais soumis (visible des seuls préparateurs).
+     * Chaque commande appartient à un seul onglet.
+     *
+     * $derniereAction : dernier événement du journal (sous-requête de la liste,
+     * attribut derniere_action_journal) ; lu dans le journal s'il est absent.
+     */
+    public function ongletSuivi(): string
+    {
+        if ($this->validation) {
+            return self::ONGLET_VALIDEES;
+        }
+
+        if ($this->statut === self::STATUT_PRETE) {
+            return self::ONGLET_A_TRAITER;
+        }
+
+        $derniere = array_key_exists('derniere_action_journal', $this->getAttributes())
+            ? $this->getAttribute('derniere_action_journal')
+            : HistoriqueCommande::where('commande_id', $this->id)->orderByDesc('id')->value('action');
+
+        return $derniere === \App\Commandes\JournalCommandes::REJET ? self::ONGLET_REJETEES : self::ONGLET_PREPARATION;
+    }
+
+    /** Lot E4 : commandes dont la dernière décision est un rejet non encore corrigé. */
+    public function scopeRejeteeActuellement($query)
+    {
+        return $query->where('statut', self::STATUT_PREPARATION)
+            ->where('validation', 0)
+            ->whereExists(function ($q) {
+                $q->selectRaw('1')->from('historique_commandes as h')
+                    ->whereColumn('h.commande_id', 'commandes.id')
+                    ->where('h.action', \App\Commandes\JournalCommandes::REJET)
+                    ->whereRaw('h.id = (SELECT MAX(h2.id) FROM historique_commandes h2 WHERE h2.commande_id = commandes.id)');
+            });
+    }
+
     /** Q2 (décision validée) : en-tête et lignes modifiables seulement « En préparation ». */
     public function estModifiable(): bool
     {

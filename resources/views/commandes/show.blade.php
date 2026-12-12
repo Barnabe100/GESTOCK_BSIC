@@ -135,7 +135,7 @@
         </div>
 
 
-        {{-- Lot C : motif du rejet en cours, puis décisions du Validateur commande (A3, C2). --}}
+        {{-- Lot C : motif du rejet en cours (les actions sont sous le tableau des articles : E1). --}}
         @include('commandes.partials.decision', ['commande' => $commande, 'rejetActif' => $rejetActif ?? null])
 
         @hasanyrole('Gestionnaire|SuperAdmin')
@@ -505,41 +505,14 @@
 
                 </table>
 
-                @php
-                    $montantUtilise = $commande->articles->sum(function ($ligne) {
-                        return $ligne->quantite * $ligne->prix_unitaire;
-                    });
-                @endphp
-
-                {{-- Décision 3.6 : soumission réservée au Gestionnaire --}}
-                @if (auth()->user()->hasRole('Gestionnaire') && $commande->statut == 'En préparation' && $commande->articles->isNotEmpty() && $montantUtilise == $commande->montant)
-                    <div class="mt-3">
-
-                        <form action="{{ route('commandes.soumettre', $commande) }}" method="POST">
-
-                            @csrf
-                            @method('PUT')
-
-                            <button type="button" class="btn btn-primary"
-                                onclick="confirmAction(
-                        this.form,
-                        'Soumettre cette commande pour validation ?'
-                    )">
-
-                                {{-- <i class="fas fa-paper-plane"></i> --}}
-
-                                {{ ($rejetActif ?? null) ? 'Soumettre à nouveau la commande corrigée' : 'Soumettre la commande' }}
-
-                            </button>
-
-                        </form>
-
-                    </div>
-                @endif
+                {{-- E1.1 : « Soumettre la commande » est désormais dans la zone d'actions, sous ce tableau. --}}
 
             </div>
 
         </div>
+
+        {{-- E1 et E3 : actions autorisées APRÈS le tableau des articles (mêmes règles que la liste). --}}
+        @include('commandes.partials.actions', ['commande' => $commande])
 
         {{-- Lot C : journal des décisions de la commande (ajout seul). --}}
         @include('commandes.partials.journal', ['commande' => $commande])

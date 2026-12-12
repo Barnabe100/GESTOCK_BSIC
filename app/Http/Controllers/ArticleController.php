@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Articles\CodificationArticle;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
 use App\Models\Article;
 use App\Models\Categorie;
 use Illuminate\Http\Request;
@@ -36,17 +40,28 @@ class ArticleController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'code' => 'required|unique:articles',
             'libelle' => 'required',
             'prix_unitaire' => 'nullable|numeric',
             'stock_disponible' => 'nullable|integer',
             'stock_securite' => 'nullable|integer',
             'categorie_id' => 'required|exists:categories,id',
-            'type_article_id' => 'required|exists:type_articles,id',
+            // E5 : type existant et non archivé (il donne le préfixe du code).
+            'type_article_id' => ['required', Rule::exists('type_articles', 'id')->where('archiver', 0)],
         ]);
 
+        // E5 : code = code du type + « _ » + suffixe, contrôlé côté serveur
+        // (préfixe, suffixe obligatoire et au bon format, unicité).
+        [$code, $erreurs] = CodificationArticle::construire(
+            TypeArticle::find($request->type_article_id),
+            $request->input('code_suffixe'),
+            $request->input('code')
+        );
+        if ($erreurs) {
+            throw ValidationException::withMessages($erreurs);
+        }
+
         Article::create([
-            'code' => $request->code,
+            'code' => $code,
             'libelle' => $request->libelle,
             'prix_unitaire' => $request->prix_unitaire,
             'stock_initial' => 0,
@@ -75,8 +90,10 @@ class ArticleController extends Controller
 
     public function edit($id)
     {
-        $article = Article::findOrFail($id);
-        $typeArticles = TypeArticle::where('archiver', 0)->get();
+        $article = Article::with('typeArticle')->findOrFail($id);
+        // E5 : le type actuel reste proposé même s'il a été archivé (sinon la
+        // liste en sélectionnerait un autre et imposerait une recodification).
+        $typeArticles = TypeArticle::where('archiver', 0)->orWhere('id', $article->type_article_id)->get();
         $categories = Categorie::where('archiver', 0)->get();
 
         return view('articles.edit', compact('article', 'categories', 'typeArticles'));
@@ -158,21 +175,43 @@ class ArticleController extends Controller
 
         // Modification classique de l'article
 
-        $request->validate([
+        $typeInchange = (int) $request->type_article_id === (int) $article->type_article_id;
 
-            'code' => 'required',
+        $request->validate([
 
             'libelle' => 'required',
 
             'categorie_id' => 'required|exists:categories,id',
 
-            'type_article_id' => 'required|exists:type_articles,id',
+            // E5 : nouveau type existant et non archivé ; le type actuel reste
+            // accepté tel quel (aucune modification imposée par un archivage).
+            'type_article_id' => ['required', $typeInchange
+                ? Rule::exists('type_articles', 'id')
+                : Rule::exists('type_articles', 'id')->where('archiver', 0)],
 
         ]);
 
+        // E5 : le code n'est jamais réécrit automatiquement. Sans saisie de code
+        // et sans changement de type, le code actuel (même ancien, non
+        // conforme) est conservé ; sinon le code final est recontrôlé selon le
+        // type choisi (préfixe, format, unicité hors cet article).
+        $code = $article->code;
+        $saisieCode = $request->has('code_suffixe') || $request->has('code');
+        if ($saisieCode || ! $typeInchange) {
+            [$code, $erreurs] = CodificationArticle::construire(
+                TypeArticle::find($request->type_article_id),
+                $request->has('code_suffixe') ? $request->input('code_suffixe') : null,
+                $request->input('code'),
+                $article->id
+            );
+            if ($erreurs) {
+                throw ValidationException::withMessages($erreurs);
+            }
+        }
+
         $article->update([
 
-            'code' => $request->code,
+            'code' => $code,
 
             'libelle' => $request->libelle,
 

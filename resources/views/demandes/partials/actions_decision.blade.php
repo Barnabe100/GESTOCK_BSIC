@@ -1,93 +1,134 @@
 {{--
-    A3 et A5 : décisions disponibles depuis le DÉTAIL de la demande.
-    Mêmes routes, mêmes contrôles serveur que les listes (policy, statut,
-    motif obligatoire, transaction) : la vue n'affiche que ce que l'utilisateur
-    a le droit de faire à l'étape courante, jamais sur sa propre demande
-    (les politiques decider* l'excluent, SuperAdmin compris).
+    Lots A3, A5 et E1 : actions disponibles depuis le DÉTAIL de la demande,
+    placées après le tableau des articles (E1.1), présentées de façon
+    homogène (E1.2). La liste des actions vient de App\Interface\ActionsDemande
+    (E1.3), qui reprend les règles des routes ; les routes gardent leurs
+    contrôles serveur (politiques, statut, motif obligatoire, transaction),
+    seule protection réelle. Jamais de décision sur sa propre demande.
 --}}
 @php
     $u = auth()->user();
-    $peutSuperieur = $demande->statut === 'En attente supérieur'
-        && ! $demande->validation_superieur
-        && $u->can('deciderSuperieur', $demande);
-    $peutGestionnaire = $demande->statut === 'En attente gestionnaire'
-        && $demande->validation_superieur
-        && ! $demande->validation_finale
-        && ! $demande->livraison
-        && $u->can('deciderGestionnaire', $demande);
-    $peutFinale = $demande->statut === 'En attente validation finale'
-        && $demande->validation_gestionnaire
-        && ! $demande->validation_finale
-        && ! $demande->livraison
-        && $u->can('deciderFinale', $demande);
-    $peutConfirmer = $u->can('confirmerReception', $demande);
+    $a = \App\Interface\ActionsDemande::pour($u, $demande);
+    $peutSuperieur = $a['valider_superieur'] || $a['rejeter_superieur'];
+    $peutGestionnaire = $a['valider_gestionnaire'];
+    $peutFinale = $a['valider_finale'] || $a['rejeter_finale'];
+    $peutRejeter = $a['rejeter_superieur'] || $a['rejeter_gestionnaire'] || $a['rejeter_finale'];
+    $peutConfirmer = $a['confirmer_reception'];
     $dejaAccordee = $demande->articles->whereNotNull('quantite_accordee')->isNotEmpty();
 @endphp
 
-@if ($peutSuperieur || $peutGestionnaire || $peutFinale || $peutConfirmer)
+@include('partials.zone-actions')
+
+@if (in_array(true, $a, true))
     <div class="card mt-3 border-primary" id="actions-demande">
         <div class="card-header bg-light">
             <strong>Actions disponibles</strong>
             <small class="text-muted">· étape : {{ $demande->statut }}</small>
         </div>
-        <div class="card-body d-flex flex-wrap gap-2">
+        <div class="card-body zone-actions">
 
-            {{-- Supérieur hiérarchique --}}
-            @if ($peutSuperieur)
-                <form action="{{ route('demandes.valider.superieur', $demande) }}" method="POST" class="d-inline">
+            @if ($a['modifier'])
+                <a href="{{ route('demandes.edit', $demande) }}" class="btn btn-warning" data-action="modifier">
+                    <i class="fas fa-edit"></i> Modifier
+                </a>
+            @endif
+
+            @if ($a['soumettre'])
+                <form action="{{ route('demandes.soumettre', $demande) }}" method="POST">
                     @csrf
                     @method('PUT')
-                    <button type="button" class="btn btn-success"
+                    <button type="button" class="btn btn-primary" data-action="soumettre"
+                        onclick="confirmAction(this.form,'Soumettre cette demande au supérieur ?')">
+                        <i class="fas fa-paper-plane"></i> Soumettre la demande
+                    </button>
+                </form>
+            @endif
+
+            {{-- Supérieur hiérarchique --}}
+            @if ($a['valider_superieur'])
+                <form action="{{ route('demandes.valider.superieur', $demande) }}" method="POST">
+                    @csrf
+                    @method('PUT')
+                    <button type="button" class="btn btn-success" data-action="valider"
                         onclick="confirmAction(this.form, 'Confirmer la validation de cette demande ?')">
                         <i class="fas fa-check"></i> Valider
                     </button>
                 </form>
-                <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#rejetDetailModal">
-                    <i class="fas fa-times"></i> Rejeter
-                </button>
             @endif
 
             {{-- Gestionnaire : saisie des quantités accordées puis transmission --}}
-            @if ($peutGestionnaire)
-                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#decisionGestionnaireModal">
+            @if ($a['valider_gestionnaire'])
+                <button type="button" class="btn btn-success" data-action="valider" data-bs-toggle="modal" data-bs-target="#decisionGestionnaireModal">
                     <i class="fas fa-check"></i> Valider
-                </button>
-                <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#rejetDetailModal">
-                    <i class="fas fa-times"></i> Rejeter
                 </button>
             @endif
 
             {{-- Valideur final --}}
-            @if ($peutFinale)
-                <form action="{{ route('demandes.validation.finale', $demande) }}" method="POST" class="d-inline">
+            @if ($a['valider_finale'])
+                <form action="{{ route('demandes.validation.finale', $demande) }}" method="POST">
                     @csrf
                     @method('PUT')
-                    <button type="button" class="btn btn-success"
+                    <button type="button" class="btn btn-success" data-action="valider"
                         onclick="confirmAction(this.form, 'Confirmer la validation finale de cette demande ?')">
                         <i class="fas fa-check"></i> Valider
                     </button>
                 </form>
-                <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#rejetDetailModal">
+            @endif
+
+            @if ($peutRejeter)
+                <button type="button" class="btn btn-danger" data-action="rejeter" data-bs-toggle="modal" data-bs-target="#rejetDetailModal">
                     <i class="fas fa-times"></i> Rejeter
                 </button>
             @endif
 
+            {{-- Demandeur : acceptation des quantités accordées (même route que « Mes demandes ») --}}
+            @if ($a['accepter_quantites'])
+                <form action="{{ route('demandes.valider.demandeur', $demande) }}" method="POST">
+                    @csrf
+                    @method('PUT')
+                    <button class="btn btn-success" data-action="accepter">
+                        <i class="fas fa-check-circle"></i> Accepter les quantités
+                    </button>
+                </form>
+            @endif
+
+            {{-- E1.3 : livraison, comme dans la liste « En attente livraison » --}}
+            @if ($a['livrer'])
+                <form action="{{ route('demandes.livrer', $demande) }}" method="POST">
+                    @csrf
+                    <button type="button" class="btn btn-success" data-action="livrer"
+                        onclick="confirmAction(this.form, 'Confirmer la livraison de cette demande ?')">
+                        <i class="fas fa-truck"></i> Livrer
+                    </button>
+                </form>
+            @endif
+
             {{-- A5 : confirmation de réception (demandeur, ou collègue de la même agence ou du même département) --}}
             @if ($peutConfirmer)
-                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#receptionDetailModal">
+                <button type="button" class="btn btn-success" data-action="confirmer-reception" data-bs-toggle="modal" data-bs-target="#receptionDetailModal">
                     <i class="fas fa-check-circle"></i>
                     {{ (int) $demande->user_id === (int) $u->id ? 'Confirmer la réception' : 'Confirmer la réception pour '.trim(($demande->user->prenom ?? '').' '.($demande->user->name ?? '')) }}
                 </button>
+            @endif
+
+            @if ($a['archiver'])
+                <form action="{{ route('demandes.destroy', $demande) }}" method="POST">
+                    @csrf
+                    @method('DELETE')
+                    <button type="button" class="btn btn-danger" data-action="archiver" onclick="confirmDelete(this.form)">
+                        <i class="fas fa-trash"></i> Supprimer
+                    </button>
+                </form>
             @endif
         </div>
     </div>
 
     {{-- Rejet : une seule fenêtre, adressée à la route de l'étape courante --}}
-    @if ($peutSuperieur || $peutGestionnaire || $peutFinale)
+    @if ($peutRejeter)
         @php
-            [$routeRejet, $champMotif] = $peutSuperieur
+            [$routeRejet, $champMotif] = $a['rejeter_superieur']
                 ? ['demandes.rejeter.superieur', 'commentaire']
-                : ($peutGestionnaire ? ['demandes.rejeter.gestionnaire', 'commentaire'] : ['demandes.rejet.finale', 'motif_rejet']);
+                : ($a['rejeter_gestionnaire'] ? ['demandes.rejeter.gestionnaire', 'commentaire'] : ['demandes.rejet.finale', 'motif_rejet']);
         @endphp
         <div class="modal fade" id="rejetDetailModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog">

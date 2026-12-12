@@ -181,7 +181,10 @@ class LotAErgonomieTest extends TestCase
         $this->assertStringContainsString(route('demandes.valider.superieur', $d), $html);
         $this->assertStringContainsString(route('demandes.rejeter.superieur', $d), $html);
         // Aucun bouton de décision pour le demandeur ni pour un acteur d'une autre étape.
-        $this->assertStringNotContainsString('id="actions-demande"', $this->detail($this->demandeur, $d));
+        // (Lot E1.3 : le propriétaire peut voir « Modifier » ; jamais une décision.)
+        $html = $this->detail($this->demandeur, $d);
+        $this->assertStringNotContainsString(route('demandes.valider.superieur', $d), $html);
+        $this->assertStringNotContainsString(route('demandes.rejeter.superieur', $d), $html);
         $this->assertStringNotContainsString(route('demandes.validation.finale', $d), $this->detail($this->validateur, $d));
 
         // Rejet sans motif refusé côté serveur, puis rejet motivé depuis la fiche.
@@ -225,7 +228,13 @@ class LotAErgonomieTest extends TestCase
     {
         $chef = $this->compte(['Demandeur', 'Superieur', 'Gestionnaire', 'ValidateurDemande', 'SuperAdmin'], ['superieur' => 1]);
         $d = $this->demandeSoumise($chef);
-        $this->assertStringNotContainsString('id="actions-demande"', $this->detail($chef, $d));
+        // (Lot E1.3 : « Modifier » reste proposé au propriétaire ; aucune décision.)
+        $html = $this->detail($chef, $d);
+        foreach (['demandes.valider.superieur', 'demandes.rejeter.superieur', 'demandes.valider', 'demandes.rejeter.gestionnaire', 'demandes.validation.finale', 'demandes.rejet.finale'] as $route) {
+            $this->assertStringNotContainsString(route($route, $d), $html, $route);
+        }
+        $this->assertStringNotContainsString('data-action="valider"', $html);
+        $this->assertStringNotContainsString('data-action="rejeter"', $html);
         $this->actingAs($chef)->from('/x')->put(route('demandes.valider.superieur', $d))->assertForbidden();
     }
 

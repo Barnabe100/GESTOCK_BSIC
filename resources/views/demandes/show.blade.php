@@ -114,9 +114,6 @@
             </div>
         @endif
 
-        {{-- A3 et A5 : Valider, Rejeter et Confirmer la réception depuis le détail. --}}
-        @include('demandes.partials.actions_decision')
-
         @if (auth()->user()->hasAnyRole(['Gestionnaire', 'Admin', 'SuperAdmin']))
             @if ($demande->validation_superieur || $demande->validation_gestionnaire || $demande->validation_finale)
 
@@ -719,27 +716,7 @@
 
                 </table>
 
-                @if ($demande->user_id == auth()->id() && $demande->statut == 'En préparation' && $demande->articles->isNotEmpty())
-                    <div class="mt-3">
-
-                        <form action="{{ route('demandes.soumettre', $demande) }}" method="POST" class="d-inline">
-
-                            @csrf
-                            @method('PUT')
-
-                            <button type="button" class="btn btn-primary"
-                                onclick="confirmAction(this.form,'Soumettre cette demande au supérieur ?')">
-
-                                {{-- <i class="fas fa-paper-plane"></i> --}}
-
-                                Soumettre la demande
-
-                            </button>
-
-                        </form>
-
-                    </div>
-                @endif
+                {{-- E1.1 : « Soumettre la demande » est désormais dans la zone d'actions, sous ce tableau. --}}
 
 
             </div>
@@ -747,6 +724,9 @@
 
 
         </div>
+
+        {{-- E1.1 : actions autorisées APRÈS le tableau des articles (A3, A5, E1.3). --}}
+        @include('demandes.partials.actions_decision')
 
         {{-- D6 et D9 : historique des décisions, visible par toute personne
              autorisée à consulter cette demande (contrôle serveur de la fiche). --}}
