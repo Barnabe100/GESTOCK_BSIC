@@ -48,6 +48,10 @@ final class Valorisation
 
     public const LIVRAISON_MEME_JOUR = 'livraison_meme_jour';
 
+    public const STOCK_INITIAL_NEGATIF = 'stock_initial_negatif';
+
+    public const ARTICLE_CREE_APRES = 'article_cree_apres';
+
     /** @var array<int, array> chronologies et ouverture par article */
     private array $articles = [];
 
@@ -109,13 +113,22 @@ final class Valorisation
     private function valoriser(Article $article, Collection $mouvements, bool $aDesMouvements): void
     {
         $initial = (int) ($article->stock_initial ?? 0);
-        [$ouverture, $cause] = $initial > 0 ? CoutStockInitial::ouverture($article, $aDesMouvements) : [null, null];
+        if ($initial < 0) {
+            // Stock initial négatif (donnée antérieure à l'interdiction) : aucun
+            // coût ni valeur inventés ; signalé pour régularisation.
+            [$ouverture, $cause] = [null, self::STOCK_INITIAL_NEGATIF];
+            $this->evenements[$article->id][] = ['nature' => self::STOCK_INITIAL_NEGATIF, 'date' => '0000-00-00'];
+        } else {
+            [$ouverture, $cause] = $initial > 0 ? CoutStockInitial::ouverture($article, $aDesMouvements) : [null, null];
+        }
 
         $this->articles[$article->id] = [
             'avec' => $this->rejouer($article, $mouvements, $initial, $ouverture, $cause, true),
-            'sans' => $initial > 0 ? $this->rejouer($article, $mouvements, 0, null, null, false) : null,
-            'ouverture' => $initial > 0 ? $ouverture : null,
-            'causeOuverture' => $initial > 0 ? $cause : null,
+            // Chronologie sans le stock initial (dates antérieures à la création de
+            // l'article), construite pour tout stock initial non nul, négatif compris.
+            'sans' => $initial !== 0 ? $this->rejouer($article, $mouvements, 0, null, self::ARTICLE_CREE_APRES, false) : null,
+            'ouverture' => $initial !== 0 ? $ouverture : null,
+            'causeOuverture' => $initial !== 0 ? $cause : null,
             'initial' => $initial,
             'depuis' => $article->created_at?->toDateString(),
         ];
@@ -193,8 +206,8 @@ final class Valorisation
         $date = Carbon::parse($date)->toDateString();
         $avec = $a['initial'] === 0 || ($avecStockInitial ?? ($a['depuis'] === null || $a['depuis'] <= $date));
 
-        $etat = $avec ? ['cmup' => $a['ouverture'], 'cause' => $a['causeOuverture']] : ['cmup' => null, 'cause' => null];
-        foreach ($avec ? $a['avec'] : $a['sans'] as $e) {
+        $etat = $avec ? ['cmup' => $a['ouverture'], 'cause' => $a['causeOuverture']] : ['cmup' => null, 'cause' => self::ARTICLE_CREE_APRES];
+        foreach (($avec ? $a['avec'] : $a['sans']) ?? [] as $e) {
             if ($e['date'] > $date) {
                 break;
             }
@@ -225,8 +238,8 @@ final class Valorisation
         $limite = $instant->toDateTimeString();
         $avec = $a['initial'] === 0 || $a['depuis'] === null || $a['depuis'] <= $jour;
 
-        $etat = $avec ? ['cmup' => $a['ouverture'], 'cause' => $a['causeOuverture']] : ['cmup' => null, 'cause' => null];
-        foreach ($avec ? $a['avec'] : $a['sans'] as $e) {
+        $etat = $avec ? ['cmup' => $a['ouverture'], 'cause' => $a['causeOuverture']] : ['cmup' => null, 'cause' => self::ARTICLE_CREE_APRES];
+        foreach (($avec ? $a['avec'] : $a['sans']) ?? [] as $e) {
             if ($e['date'] > $jour) {
                 break;
             }
@@ -317,6 +330,8 @@ final class Valorisation
             self::STOCK_INITIAL_SANS_PRIX => 'Stock initial sans coût unitaire (CMUP non déterminable)',
             self::ENTREE_SANS_PRIX => 'Entrée de stock sans prix unitaire (CMUP non déterminable jusqu’au retour du stock à zéro)',
             self::LIVRAISON_MEME_JOUR => 'Livraison sans mouvement rattaché, le jour d’une entrée : CMUP de fin de journée (ordre des opérations inconnu)',
+            self::STOCK_INITIAL_NEGATIF => 'Stock initial négatif à régulariser : aucun coût ni valeur attribués à ce stock (CMUP non déterminable tant qu’il n’est pas compensé par une entrée)',
+            self::ARTICLE_CREE_APRES => 'Article créé après la date de l’opération : son stock initial n’est pas compté à cette date (CMUP non déterminable)',
             self::STOCK_NEGATIF => 'Stock devenu négatif',
             self::AJUSTEMENT_IGNORE => 'Mouvement d’ajustement non pris en compte',
         ];

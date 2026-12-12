@@ -48,6 +48,18 @@ class Article extends Model
                 && ! \App\Stock\CoutStockInitial::correctionEnCours()) {
                 throw new \LogicException('Le coût du stock initial est figé : seule une correction exceptionnelle peut le modifier.');
             }
+
+            // Décision d'audit : aucune nouvelle saisie d'un stock initial négatif
+            // (formulaires, traitements, imports) ; un stock initial négatif
+            // existant ne change que par la régularisation tracée.
+            if ($article->isDirty('stock_initial') && ! \App\Stock\RegularisationStockInitial::enCours()) {
+                if ((int) $article->stock_initial < 0) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['stock_initial' => 'Le stock initial ne peut pas être négatif.']);
+                }
+                if ($article->exists && (int) $article->getOriginal('stock_initial') < 0) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['stock_initial' => 'Stock initial négatif existant : sa correction passe par la régularisation tracée.']);
+                }
+            }
         });
     }
 

@@ -470,7 +470,9 @@
 
                                         </label>
 
-                                        <input type="number" id="stockInitial" name="stock_initial"
+                                        {{-- Stock initial négatif interdit (décision d'audit) ; une valeur
+                                             négative existante reste affichée et se régularise par la voie tracée. --}}
+                                        <input type="number" id="stockInitial" name="stock_initial" min="0" step="1"
                                             class="form-control">
 
                                     </div>
@@ -569,6 +571,8 @@
                 // Informations stock
                 $('#prixUnitaire').val(prix);
                 $('#stockInitial').val(stockInitial);
+                // Valeur négative existante (à régulariser) : conservée telle quelle, sans nouvelle saisie négative.
+                $('#stockInitial').attr('min', Math.min(0, parseInt(stockInitial, 10) || 0));
                 $('#stockDisponible').val(stockDisponible);
                 $('#stockSecurite').val(stockSecurite);
 

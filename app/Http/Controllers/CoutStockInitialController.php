@@ -36,4 +36,24 @@ class CoutStockInitialController extends Controller
         return redirect()->route('articles.show', $article->id)
             ->with('success', 'Coût du stock initial corrigé ; la correction est enregistrée dans le journal.');
     }
+
+    /** Régularisation tracée d'un stock initial négatif (décision d'audit). */
+    public function regulariserStockInitial(Request $request, Article $article)
+    {
+        $donnees = $request->validate([
+            'stock_initial' => 'required|integer|min:0',
+            'motif' => 'required|string|min:'.CoutStockInitial::MOTIF_MINIMUM.'|max:2000',
+        ], [
+            'stock_initial.required' => 'Le nouveau stock initial est obligatoire.',
+            'stock_initial.integer' => 'Le stock initial doit être un nombre entier.',
+            'stock_initial.min' => 'Le stock initial ne peut pas être négatif.',
+            'motif.required' => 'Le motif de la régularisation est obligatoire.',
+            'motif.min' => 'Le motif doit comporter au moins '.CoutStockInitial::MOTIF_MINIMUM.' caractères.',
+        ]);
+
+        \App\Stock\RegularisationStockInitial::regulariser($article, (int) $donnees['stock_initial'], $donnees['motif'], $request->user(), 'ecran');
+
+        return redirect()->route('articles.show', $article->id)
+            ->with('success', 'Stock initial régularisé ; la régularisation est enregistrée dans le journal.');
+    }
 }

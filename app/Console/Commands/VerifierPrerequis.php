@@ -6,15 +6,16 @@ use App\Etats\Classement;
 use Illuminate\Console\Command;
 
 /**
- * R-01 : contrôle explicite, avant mise en production, des extensions PHP
- * dont dépendent les états PDF et Excel. Code retour non nul si une extension
- * requise manque (utilisable dans une procédure de déploiement).
+ * Contrôle explicite des prérequis de GESTOK (R-01 et audit global) :
+ * - extensions PHP dont dépendent les états PDF et Excel ;
+ * - migrations en attente (lecture seule : aucune migration n'est lancée).
+ * Code retour non nul si un prérequis manque (procédure de mise à jour).
  */
 class VerifierPrerequis extends Command
 {
     protected $signature = 'gestok:verifier-prerequis';
 
-    protected $description = 'Vérifie les extensions PHP requises par GESTOK (états PDF et Excel)';
+    protected $description = 'Vérifie les prérequis de GESTOK : extensions PHP et migrations en attente (lecture seule)';
 
     /** Extension => usage. */
     private const EXTENSIONS = [
@@ -40,13 +41,44 @@ class VerifierPrerequis extends Command
         if (! Classement::disponible()) {
             $manquantes[] = 'intl (Collator)';
         }
+
+        $migrations = $this->migrationsEnAttente();
+        if ($migrations === null) {
+            $this->error('Base de données inaccessible ou table des migrations absente : statut des migrations inconnu.');
+            $manquantes[] = 'migrations (statut inconnu)';
+        } elseif ($migrations !== []) {
+            $this->warn(count($migrations).' migration(s) en attente (à appliquer après sauvegarde, avec autorisation) :');
+            foreach ($migrations as $m) {
+                $this->line('  - '.$m);
+            }
+            $manquantes[] = count($migrations).' migration(s) en attente';
+        } else {
+            $this->info('Migrations : toutes appliquées.');
+        }
         if ($manquantes !== []) {
-            $this->error('Prérequis manquants : '.implode(', ', array_unique($manquantes)).'. Les états ne peuvent pas être produits.');
+            $this->error('Prérequis manquants : '.implode(', ', array_unique($manquantes)).'. Les états et opérations de stock ne sont pas garantis.');
 
             return self::FAILURE;
         }
         $this->info('Tous les prérequis des états sont présents (PHP '.PHP_VERSION.').');
 
         return self::SUCCESS;
+    }
+
+    /** Migrations du projet non encore appliquées ; null si le statut est illisible. */
+    private function migrationsEnAttente(): ?array
+    {
+        try {
+            $migrator = app('migrator');
+            if (! $migrator->repositoryExists()) {
+                return null;
+            }
+            $fichiers = $migrator->getMigrationFiles(array_merge($migrator->paths(), [database_path('migrations')]));
+            $appliquees = $migrator->getRepository()->getRan();
+
+            return array_values(array_diff(array_keys($fichiers), $appliquees));
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 }

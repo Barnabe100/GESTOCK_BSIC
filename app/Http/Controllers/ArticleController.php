@@ -122,6 +122,21 @@ class ArticleController extends Controller
             // modifie jamais un coût de stock initial déjà figé.
             $ancienStockInitial = (int) ($article->stock_initial ?? 0);
 
+            // Stock initial négatif interdit ; une valeur négative existante ne se
+            // modifie que par la régularisation tracée (motif, auteur, journal).
+            $request->validate([
+                'stock_initial' => ['nullable', 'integer', function ($attribut, $valeur, $echec) use ($ancienStockInitial) {
+                    if ($valeur === null || $valeur === '' || (int) $valeur === $ancienStockInitial) {
+                        return;
+                    }
+                    if ((int) $valeur < 0) {
+                        $echec('Le stock initial ne peut pas être négatif.');
+                    } elseif ($ancienStockInitial < 0) {
+                        $echec('Stock initial négatif existant : sa correction passe par la régularisation tracée (fiche article).');
+                    }
+                }],
+            ], ['stock_initial.integer' => 'Le stock initial doit être un nombre entier.']);
+
             $article->update([
 
                 'prix_unitaire'    => $request->prix_unitaire,

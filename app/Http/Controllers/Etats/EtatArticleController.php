@@ -26,11 +26,17 @@ class EtatArticleController extends Controller
     */
 
     // 🔥 EXCEL
-    public function stockParArticleExcel()
+    public function stockParArticleExcel(Request $request)
     {
-        return Excel::download(
-            new StockParArticleExport,
-            'stock_par_article_' . Carbon::now()->format('Ymd_His') . '.xlsx'
+        // Gestion d'erreur commune des états (journalisation, message standard) ;
+        // téléchargement inchangé, même sans article (comportement existant).
+        return $this->produireEtat($request, '',
+            fn () => true,
+            fn () => Excel::download(
+                new StockParArticleExport,
+                'stock_par_article_' . Carbon::now()->format('Ymd_His') . '.xlsx'
+            ),
+            fn () => false
         );
     }
 

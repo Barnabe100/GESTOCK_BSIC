@@ -295,6 +295,11 @@ Route::middleware([
         ->name('articles.cout_stock_initial.corriger')
         ->middleware('can:corriger-cout-stock-initial');
 
+    // Décision d'audit : régularisation tracée d'un stock initial négatif.
+    Route::post('/articles/{article}/stock-initial/regulariser', [\App\Http\Controllers\CoutStockInitialController::class, 'regulariserStockInitial'])
+        ->name('articles.stock_initial.regulariser')
+        ->middleware('can:corriger-cout-stock-initial');
+
     Route::put('/articles/{id}/rebut', [ArticleController::class, 'miseRebut'])
         ->name(
             'articles.rebut'

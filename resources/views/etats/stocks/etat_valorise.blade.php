@@ -69,7 +69,7 @@
                         @if (! $loop->first)
                             <td></td>
                         @endif
-                        <td>{{ Presentation::total($groupe['totaux'][$cle]) }}</td>
+                        <td class="nowrap">{{ Presentation::total($groupe['totaux'][$cle]) }}</td>
                     @endforeach
                 </tr>
             @endforeach
@@ -82,7 +82,7 @@
                         @if (! $loop->first)
                             <td></td>
                         @endif
-                        <td>{{ Presentation::total($etat['totaux'][$cle]) }}</td>
+                        <td class="nowrap">{{ Presentation::total($etat['totaux'][$cle]) }}</td>
                     @endforeach
                 </tr>
             @endif

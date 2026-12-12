@@ -144,11 +144,16 @@ class EtatDemandeController extends Controller
       */
 
     // 🔥 EXCEL
-    public function demandesValideesExcel()
+    public function demandesValideesExcel(Request $request)
     {
-        return Excel::download(
-            new DemandesValideesExport,
-            'demandes_validees_' . Carbon::now()->format('Ymd_His') . '.xlsx'
+        // Gestion d'erreur commune des états ; téléchargement inchangé.
+        return $this->produireEtat($request, '',
+            fn () => true,
+            fn () => Excel::download(
+                new DemandesValideesExport,
+                'demandes_validees_' . Carbon::now()->format('Ymd_His') . '.xlsx'
+            ),
+            fn () => false
         );
     }
 
@@ -166,11 +171,16 @@ class EtatDemandeController extends Controller
     }
 
 
-    public function demandesParServiceExcel()
+    public function demandesParServiceExcel(Request $request)
     {
-        return Excel::download(
-            new DemandesParServiceExport,
-            'demandes_par_service_' . Carbon::now()->format('Ymd_His') . '.xlsx'
+        // Gestion d'erreur commune des états ; téléchargement inchangé.
+        return $this->produireEtat($request, '',
+            fn () => true,
+            fn () => Excel::download(
+                new DemandesParServiceExport,
+                'demandes_par_service_' . Carbon::now()->format('Ymd_His') . '.xlsx'
+            ),
+            fn () => false
         );
     }
 
