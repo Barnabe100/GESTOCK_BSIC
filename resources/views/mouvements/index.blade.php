@@ -60,7 +60,7 @@
 
                                     <td>
 
-                                        {{ \Carbon\Carbon::parse($mouvement->date_mouvement)->format('d/m/Y') }}
+                                        @dateJour($mouvement->date_mouvement)
 
                                     </td>
 

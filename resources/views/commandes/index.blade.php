@@ -69,14 +69,20 @@
 
                                     {{-- <td>{{ $commande->montant }}</td> --}}
 
-                                    <td>{{ $commande->date }}</td>
+                                    <td data-order="{{ $commande->date }}">@dateJour($commande->date)</td>
 
                                     <!-- VALIDATION -->
                                     <td>
                                         @if ($commande->validation)
                                             <span class="badge bg-success">Validée</span>
+                                        @elseif ($commande->statut === \App\Models\Commande::STATUT_PRETE)
+                                            <span class="badge bg-warning text-dark">À valider</span>
                                         @else
-                                            <span class="badge bg-warning">En attente</span>
+                                            {{-- Lot C : visible seulement des préparateurs (C1). --}}
+                                            <span class="badge bg-secondary">En préparation</span>
+                                            @if ($commande->derniere_action_journal === \App\Commandes\JournalCommandes::REJET)
+                                                <span class="badge bg-danger">Rejetée</span>
+                                            @endif
                                         @endif
                                     </td>
 
@@ -118,7 +124,8 @@
                                             $commande->user_id == auth()->id() ||
                                                 auth()->user()->hasAnyRole(['SuperAdmin', 'Gestionnaire']))
                                             <!-- EDIT -->
-                                            @if (!$commande->validation)
+                                            {{-- Q2 : modification seulement « En préparation ». --}}
+                                            @if ($commande->estModifiable())
                                                 <a href="{{ route('commandes.edit', $commande) }}" title="Editer"
                                                     class="btn btn-warning btn-sm">
                                                     <i class="fas fa-edit"></i>

@@ -6,17 +6,17 @@ use Carbon\Carbon;
 use Carbon\CarbonInterface;
 
 /**
- * Présentation commune des états PDF : dates jj/MM/AAAA, montants et CMUP.
+ * Présentation commune des états PDF : dates jj-mm-aaaa (A2), montants et CMUP.
  * Seule la présentation change : les dates enregistrées restent intactes.
  */
 final class FormatEtat
 {
-    /** Date au format français jj/MM/AAAA (chaîne vide si absente ou invalide). */
+    /** Date au format jj-mm-aaaa (chaîne vide si absente ou invalide), voir App\Support\FormatDate. */
     public static function date($valeur): string
     {
         $date = self::carbon($valeur);
 
-        return $date ? $date->format('d/m/Y') : '';
+        return $date ? $date->format(\App\Support\FormatDate::JOUR) : '';
     }
 
     public static function carbon($valeur): ?CarbonInterface
@@ -34,7 +34,7 @@ final class FormatEtat
         }
     }
 
-    /** Sous-titre de période : « DU 01/01/2026 AU 30/06/2026 ». */
+    /** Sous-titre de période : « DU 01-01-2026 AU 30-06-2026 ». */
     public static function periode($debut, $fin): string
     {
         return 'DU '.self::date($debut).' AU '.self::date($fin);

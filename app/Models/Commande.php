@@ -71,6 +71,48 @@ class Commande extends Model
     //         ]);
     // }
 
+    /** Lot C : journal des décisions (ajout seul). */
+    public function historique()
+    {
+        return $this->hasMany(HistoriqueCommande::class)->orderBy('id');
+    }
+
+    public const STATUT_PREPARATION = 'En préparation';
+
+    public const STATUT_PRETE = 'Prête pour validation';
+
+    /**
+     * C1 : commandes visibles par un utilisateur, filtre serveur commun à la
+     * liste, au détail et aux exports.
+     * - sans l'accès au module (Consultant) : commandes entièrement réceptionnées ;
+     * - accès au module sans droit de préparation (Validateur commande) : jamais
+     *   une commande « En préparation » (brouillon, ou retournée après rejet) ;
+     * - préparation (Gestionnaire, SuperAdmin) : toutes.
+     */
+    public function scopeVisiblesPour($query, ?User $user)
+    {
+        if (! $user || ! \App\Autorisation\Capacites::autorise($user, 'acceder-commandes')) {
+            return $query->where('livraison', 1);
+        }
+
+        if (! \App\Autorisation\Capacites::autorise($user, 'preparer-commandes')) {
+            return $query->where('statut', '!=', self::STATUT_PREPARATION);
+        }
+
+        return $query;
+    }
+
+    public function estVisiblePar(?User $user): bool
+    {
+        return static::whereKey($this->getKey())->visiblesPour($user)->exists();
+    }
+
+    /** Q2 (décision validée) : en-tête et lignes modifiables seulement « En préparation ». */
+    public function estModifiable(): bool
+    {
+        return $this->statut === self::STATUT_PREPARATION && ! $this->validation;
+    }
+
     public function scopeActif($query)
     {
         return $query->where('archiver', 0);

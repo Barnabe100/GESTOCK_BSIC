@@ -66,7 +66,7 @@ class DemandesValideesTest extends TestCase
         Demande::factory()->create(['user_id' => $this->demandeur->id, 'objet' => 'Archivee validee', 'statut' => 'Livrée - Demande clôturée',
             'date' => '2026-06-01', 'archiver' => 1, 'validation_superieur' => 1, 'validation_gestionnaire' => 1, 'validation_finale' => 1, 'livraison' => 1]);
 
-        // Circuit réel : rejet final puis remise en préparation, et validation finale.
+        // Circuit réel : rejet final (retour au gestionnaire, lot D), et validation finale.
         $this->actingAs($this->validateur)->put(route('demandes.rejet.finale', $this->id('A rejeter')), ['motif_rejet' => 'Quantités à revoir'])
             ->assertSessionHas('success', 'Demande rejetée.');
         $this->actingAs($this->validateur)->put(route('demandes.validation.finale', $this->id('A valider')))
@@ -109,8 +109,9 @@ class DemandesValideesTest extends TestCase
     public function test_circuit_reel_rejet_et_validation_finale(): void
     {
         $rejetee = Demande::where('objet', 'A rejeter')->first();
-        $this->assertSame('En préparation', $rejetee->statut);
-        $this->assertFalse($rejetee->estDefinitivementValidee(), 'Rejetée puis remise en préparation : indicateurs remis à zéro');
+        // Lot D (D2, décision Q1) : le rejet final renvoie au gestionnaire.
+        $this->assertSame('En attente gestionnaire', $rejetee->statut);
+        $this->assertFalse($rejetee->estDefinitivementValidee(), 'Rejetée à la validation finale : jamais comptée comme validée');
 
         $validee = Demande::where('objet', 'A valider')->first();
         $this->assertSame('En attente livraison', $validee->statut);

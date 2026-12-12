@@ -278,6 +278,11 @@ Route::middleware([
         ->name('commandes.valider')
         ->middleware('can:valider-commandes');
 
+    // C2 : rejet motivé par le Validateur commande (retour au gestionnaire).
+    Route::put('commandes/{id}/rejeter', [CommandeController::class, 'rejeter'])
+        ->name('commandes.rejeter')
+        ->middleware('can:valider-commandes');
+
     Route::put('commandes/{id}/livrer', [CommandeController::class, 'livrer'])
         ->name('commandes.livrer')
         ->middleware('can:receptionner-commandes');

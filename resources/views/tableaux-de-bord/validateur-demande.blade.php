@@ -49,7 +49,7 @@
                                         —
                                     @endif
                                 </td>
-                                <td data-label="À l’étape depuis" class="text-nowrap">{{ $l['depart']?->format('d/m/Y') ?? '—' }}</td>
+                                <td data-label="À l’étape depuis" class="text-nowrap">@dateJour($l['depart'])</td>
                                 <td data-label="Attente">@include('tableaux-de-bord.partials.attente', ['jours' => $l['jours'], 'enRetard' => $l['en_retard']])</td>
                                 <td data-label=""><a class="btn btn-sm btn-outline-primary" href="{{ route('demandes.show', $l['ulid']) }}">Voir le détail</a></td>
                             </tr>

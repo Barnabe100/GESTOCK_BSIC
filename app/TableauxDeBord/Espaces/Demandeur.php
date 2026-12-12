@@ -48,14 +48,15 @@ final class Demandeur implements Espace
         $enCours = $miennes()->with('historique')->where('statut', '!=', Indicateurs::CLOTUREE)->orderByDesc('id')->get();
         $journal = app(JournalDemandes::class);
 
-        $rejets = $enCours->filter(fn (Demande $d) => $journal->motifActif($d) !== null)->values();
+        // D2 : seuls les rejets à corriger par le demandeur (le rejet final revient au gestionnaire).
+        $rejets = $enCours->filter(fn (Demande $d) => $journal->rejetACorrigerParLeDemandeur($d) !== null)->values();
         $idsRejetes = $rejets->pluck('id')->all();
 
         $parStatut = $enCours->countBy('statut');
 
         $donnees = [
             'rejets' => $rejets->map(function (Demande $d) use ($journal) {
-                $motif = $journal->motifActif($d);
+                $motif = $journal->rejetACorrigerParLeDemandeur($d);
 
                 return ['ulid' => $d->ulid, 'numero' => $d->numero, 'objet' => $d->objet, 'motif' => $motif->motif,
                     'etape' => $motif->libelleEtape(), 'date' => Carbon::parse($motif->created_at)];

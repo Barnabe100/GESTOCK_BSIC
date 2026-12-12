@@ -16,6 +16,9 @@
         .tdb .rangee > [class*="col"] > .card { flex: 1 1 auto; margin-bottom: 0 !important; }
         .tdb .tronque { display: inline-block; max-width: 14rem; vertical-align: bottom; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .tdb .voir-tout { font-size: .875rem; }
+        /* A4 : la dernière action passe à la ligne au lieu de déborder. */
+        .tdb .derniere-action { max-width: 16rem; white-space: normal; }
+        .tdb .derniere-action .libelle-action { overflow-wrap: anywhere; }
         .tdb svg { max-height: 220px; }
         @media (max-width: 575.98px) {
             .tdb .table-empilable thead { display: none; }
@@ -26,6 +29,7 @@
             .tdb .table-empilable td[colspan] { justify-content: center; }
             .tdb .table-empilable td[colspan]::before { content: none; }
             .tdb .tronque { max-width: 11rem; }
+            .tdb .derniere-action { max-width: none; flex-wrap: wrap; }
         }
     </style>
 @endpush

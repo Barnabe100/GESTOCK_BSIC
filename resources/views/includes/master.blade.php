@@ -38,6 +38,13 @@
                     </div>
                 @endif
 
+                {{-- A1 : message d'accompagnement (après la création d'une demande uniquement). --}}
+                @if (session('accompagnement'))
+                    <div class="alert alert-info m-3 mt-0" role="status">
+                        <i class="fas fa-info-circle"></i> {{ session('accompagnement') }}
+                    </div>
+                @endif
+
                 @if (session('warning'))
                     <div class="alert alert-warning m-3">
                         {{ session('warning') }}

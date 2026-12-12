@@ -33,7 +33,7 @@
                                 <td data-label="Bon de commande" class="text-nowrap">{{ $c['numero'] }}</td>
                                 <td data-label="Fournisseur"><span class="tronque" style="max-width:9rem" title="{{ $c['fournisseur'] }}">{{ $c['fournisseur'] }}</span></td>
                                 @if ($d['finances'])<td data-label="Montant" class="text-nowrap">{{ number_format($c['montant'], 0, ',', ' ') }}</td>@endif
-                                <td data-label="Soumise par et le">{{ $c['soumise_par'] }} · {{ $c['soumise_le']?->format('d/m/Y') ?? '—' }}
+                                <td data-label="Soumise par et le">{{ $c['soumise_par'] }} · @dateJour($c['soumise_le'])
                                     @if ($c['soumise_par_moi']) <small class="text-muted">(vous : validation impossible)</small> @endif</td>
                                 <td data-label=""><a class="btn btn-sm btn-outline-primary" href="{{ route('commandes.show', $c['ulid']) }}">Voir le détail</a></td>
                             </tr>
@@ -56,12 +56,12 @@
                     <tbody>
                         @forelse ($d['historique'] as $c)
                             <tr>
-                                <td data-label="Bon de commande"><a href="{{ route('commandes.show', $c['ulid']) }}">{{ $c['numero'] }}</a><br><small class="text-muted">soumise par {{ $c['soumise_par'] }} · {{ $c['soumise_le']?->format('d/m/Y') ?? '—' }}</small></td>
-                                <td data-label="Validée par et le">{{ $c['validee_par'] }} · {{ $c['validee_le']?->format('d/m/Y') ?? '—' }}</td>
+                                <td data-label="Bon de commande"><a href="{{ route('commandes.show', $c['ulid']) }}">{{ $c['numero'] }}</a><br><small class="text-muted">soumise par {{ $c['soumise_par'] }} · @dateJour($c['soumise_le'])</small></td>
+                                <td data-label="Validée par et le">{{ $c['validee_par'] }} · @dateJour($c['validee_le'])</td>
                                 @if ($d['finances'])<td data-label="Montant" class="text-nowrap">{{ number_format($c['montant'], 0, ',', ' ') }}</td>@endif
                                 <td data-label="Réception">
                                     @if ($c['recue'])
-                                        <span class="badge bg-success">Reçue{{ $c['recue_le'] ? ' le '.$c['recue_le']->format('d/m/Y') : '' }}</span>
+                                        <span class="badge bg-success">Reçue{{ $c['recue_le'] ? ' le '.\App\Support\FormatDate::jour($c['recue_le']) : '' }}</span>
                                     @else
                                         <span class="badge bg-warning text-dark">En attente</span>
                                     @endif

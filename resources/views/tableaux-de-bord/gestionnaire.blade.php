@@ -75,7 +75,7 @@
                                 <td data-label="Numéro" class="text-nowrap">{{ $c['numero'] }}</td>
                                 <td data-label="Origine"><span class="tronque" style="max-width:10rem" title="Fournisseur : {{ $c['origine'] }}">{{ $c['origine'] }}</span></td>
                                 <td data-label="Étape"><span class="tronque" style="max-width:11rem" title="{{ $c['etape'] }}">{{ $c['etape'] }}</span></td>
-                                <td data-label="Depuis le" class="text-nowrap">{{ $c['depuis']->format('d/m/Y') }}</td>
+                                <td data-label="Depuis le" class="text-nowrap">@dateJour($c['depuis'])</td>
                                 <td data-label=""><a class="btn btn-sm btn-outline-primary" href="{{ route('commandes.show', $c['ulid']) }}">{{ $c['action'] }}</a></td>
                             </tr>
                         @empty
@@ -138,7 +138,7 @@
                 <ul class="list-unstyled mb-1">
                     @forelse ($d['activite'] as $a)
                         <li class="border-bottom py-1">
-                            <strong class="text-nowrap">{{ $a['date']->format('d/m H:i') }}</strong> · <span class="text-nowrap">{{ $a['numero'] ?? '—' }}</span><br>
+                            <strong class="text-nowrap">@dateHeure($a['date'])</strong> · <span class="text-nowrap">{{ $a['numero'] ?? '—' }}</span><br>
                             <span class="tronque" style="max-width:15rem" title="{{ $a['libelle'] }}">{{ $a['libelle'] }}</span>
                             <small class="text-muted">({{ $a['auteur'] ?? '—' }})</small>
                         </li>

@@ -164,7 +164,8 @@ class Demande extends Model
 
     /**
      * Anomalie C : demandes ACTUELLEMENT rejetées à un niveau donné, c'est-à-dire
-     * renvoyées en préparation pour correction et dont le dernier événement du
+     * renvoyées pour correction (en préparation, ou au gestionnaire après un
+     * rejet final : D2) et dont le dernier événement du
      * journal est un rejet de ce niveau ($action : rejet_superieur,
      * rejet_gestionnaire, rejet_final). Même définition que le motif actif (D7) :
      * dès la nouvelle soumission (ou un rejet d'un autre niveau), la demande
@@ -172,7 +173,8 @@ class Demande extends Model
      */
     public function scopeRejeteeActuellementPar($query, string $action)
     {
-        return $query->where('statut', 'En préparation')
+        // D2 : après un rejet final, la demande attend le gestionnaire.
+        return $query->whereIn('statut', \App\Demandes\JournalDemandes::statutsDeCorrection($action))
             ->whereExists(function ($q) use ($action) {
                 $q->selectRaw('1')
                     ->from('historique_demandes as h')
@@ -180,6 +182,22 @@ class Demande extends Model
                     ->where('h.action', $action)
                     ->whereRaw('h.id = (SELECT MAX(h2.id) FROM historique_demandes h2 WHERE h2.demande_id = demandes.id)');
             });
+    }
+
+    /**
+     * B1 (décision Q5) : ordre des listes de demandes, côté serveur, du plus
+     * récent au plus ancien : date de la DERNIÈRE soumission par le demandeur
+     * (journal : soumission ou nouvelle soumission), à défaut date de
+     * création, puis identifiant décroissant (départage stable). Remplace tout
+     * tri précédent ; les filtres de la requête sont conservés.
+     */
+    public function scopeOrdreChronologique($query)
+    {
+        $actions = "'".\App\Demandes\JournalDemandes::SOUMISSION."','".\App\Demandes\JournalDemandes::NOUVELLE_SOUMISSION."'";
+
+        return $query->reorder()
+            ->orderByRaw('COALESCE((SELECT MAX(hs.created_at) FROM historique_demandes hs WHERE hs.demande_id = demandes.id AND hs.action IN ('.$actions.')), demandes.created_at) DESC')
+            ->orderByDesc('demandes.id');
     }
 
     /** D7 : motif de rejet actif, déduit du journal (jamais des colonnes commentaire_*). */

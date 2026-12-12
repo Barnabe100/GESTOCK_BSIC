@@ -59,253 +59,24 @@
                         </thead>
 
                         <tbody>
+                            {{-- B2 : ligne compacte (balisage minimal, aucune fenêtre ni formulaire par article).
+                                 La mise au rebut et la suppression utilisent une fenêtre et un formulaire uniques. --}}
                             @foreach ($articles as $key => $article)
+                                @php
+                                    $nonParametre = is_null($article->prix_unitaire) || is_null($article->stock_initial) || is_null($article->stock_securite);
+                                @endphp
                                 <tr>
-
                                     <td>{{ $key + 1 }}</td>
-
                                     <td>{{ $article->code }}</td>
-
                                     <td>{{ $article->libelle }}</td>
-                                    <td>
-                                        {{ $article->categorie->libelle ?? '' }}
-                                    </td>
-                                    <td>
-                                        {{ $article->typeArticle->libelle ?? '' }}
-                                    </td>
-
-                                    <td class="text-center">
-
-                                        @if (is_null($article->prix_unitaire) || is_null($article->stock_initial) || is_null($article->stock_securite))
-                                            <span class="badge bg-danger">
-                                                <i class="fas fa-times-circle"></i>
-                                                {{-- Non paramétré --}}
-                                            </span>
-                                        @else
-                                            <span class="badge bg-success">
-                                                <i class="fas fa-check-circle"></i>
-                                                {{-- Paramétré --}}
-                                            </span>
-                                        @endif
-
-                                    </td>
-
-                                    {{-- <td>
-
-                                        @if ($article->prix_unitaire === null)
-                                            <span class="badge bg-secondary">
-                                                Non paramétré
-                                            </span>
-                                        @else
-                                            {{ number_format($article->prix_unitaire, 2, ',', ' ') }}
-                                        @endif
-
-                                    </td> --}}
-
-                                    <!-- STOCK AVEC COULEUR -->
-                                    {{-- <td>
-
-                                        @if ($article->prix_unitaire === null)
-                                            <span class="badge bg-secondary">
-                                                Non paramétré
-                                            </span>
-                                        @elseif($article->stock_disponible <= $article->stock_securite)
-                                            <span class="badge bg-danger">
-
-                                                {{ $article->stock_disponible }}
-
-                                            </span>
-                                        @else
-                                            <span class="badge bg-success">
-
-                                                {{ $article->stock_disponible }}
-
-                                            </span>
-                                        @endif
-
-                                    </td> --}}
-
-                                    {{-- <td>
-
-                                        @if ($article->prix_unitaire === null)
-                                            <span class="badge bg-secondary">
-
-                                                Non paramétré
-
-                                            </span>
-                                        @elseif($article->stock_disponible <= $article->stock_securite)
-                                            <span class="badge bg-danger">
-
-                                                <i class="fas fa-exclamation-triangle"></i>
-
-                                                Critique
-
-                                            </span>
-                                        @elseif($article->stock_disponible <= $article->stock_securite + 5)
-                                            <span class="badge bg-warning text-dark">
-
-                                                ⚠ Faible
-
-                                            </span>
-                                        @else
-                                            <span class="badge bg-success">
-
-                                                <i class="fas fa-check"></i>
-
-                                                OK
-
-                                            </span>
-                                        @endif
-
-                                    </td> --}}
-
-
-
-                                    <!-- ACTIONS -->
-                                    <td>
-
-
-
-                                        <a href="#" class="btn btn-primary btn-sm btn-stock" data-bs-toggle="modal"
-                                            data-bs-target="#stockModal"
-                                            data-url="{{ route('articles.update', $article->id) }}"
-                                            data-id="{{ $article->id }}" data-code="{{ $article->code }}"
-                                            data-libelle="{{ $article->libelle }}"
-                                            data-categorie="{{ optional($article->categorie)->libelle }}"
-                                            data-type="{{ optional($article->typeArticle)->libelle }}"
-                                            data-prix="{{ $article->prix_unitaire }}"
-                                            data-stockinitial="{{ $article->stock_initial }}"
-                                            data-stock="{{ $article->stock_disponible }}"
-                                            data-securite="{{ $article->stock_securite }}" title="Poursuivre ...">
-
-                                            <i class="fas fa-cog"></i>
-
-
-                                        </a>
-
-                                        <!-- VOIR -->
-                                        <a href="{{ route('articles.show', $article->id) }}" title="Détail"
-                                            class="btn btn-info btn-sm">
-                                            <i class="fas fa-eye"></i>
-                                        </a>
-
-                                        <!-- MODIFIER -->
-                                        <a href="{{ route('articles.edit', $article->id) }}" title="Editer"
-                                            class="btn btn-warning btn-sm">
-                                            <i class="fas fa-edit"></i>
-                                        </a>
-
-                                        <button class="btn btn-secondary btn-sm" data-bs-toggle="modal"
-                                            data-bs-target="#rebut{{ $article->id }}" title="Mise au rebut">
-
-                                            <i class="fas fa-archive"></i>
-
-
-
-                                        </button>
-
-                                        <!-- SUPPRIMER -->
-                                        <form action="{{ route('articles.destroy', $article->id) }}" method="POST"
-                                            style="display:inline-block">
-
-                                            @csrf
-                                            @method('DELETE')
-
-                                            <button type="button" title="Supprimer" class="btn btn-danger btn-sm"
-                                                onclick="confirmDelete(this.form)">
-                                                <i class="fas fa-trash"></i>
-                                            </button>
-
-                                        </form>
-
-
-
-                                        <div class="modal fade" id="rebut{{ $article->id }}">
-
-                                            <div class="modal-dialog">
-
-                                                <div class="modal-content">
-
-                                                    <div class="modal-header bg-danger text-white">
-
-                                                        <h5>
-
-                                                            Mise au rebut
-
-                                                        </h5>
-
-                                                    </div>
-
-                                                    <form action="{{ route('articles.rebut', $article->id) }}"
-                                                        method="POST">
-
-                                                        @csrf
-
-                                                        @method('PUT')
-
-                                                        <div class="modal-body">
-
-                                                            <label>
-
-                                                                Quantité
-
-                                                            </label>
-
-                                                            <input type="number" name="quantite" min="1"
-                                                                class="form-control" required>
-
-
-                                                            <label class="mt-2">
-
-                                                                Date rebut
-
-                                                            </label>
-
-                                                            <input type="date" name="date_rebut" class="form-control"
-                                                                required value="{{ date('Y-m-d') }}">
-
-
-                                                            <label class="mt-2">
-
-                                                                Motif
-
-                                                            </label>
-
-                                                            <textarea name="motif" class="form-control" required></textarea>
-
-
-                                                        </div>
-                                                    </form>
-
-
-                                                    <div class="modal-footer">
-
-                                                        <button type="button" class="btn btn-secondary"
-                                                            data-bs-dismiss="modal">
-
-                                                            Annuler
-
-                                                        </button>
-
-
-                                                        <button class="btn btn-danger">
-
-                                                            Valider
-
-                                                        </button>
-
-                                                    </div>
-
-                                                    </form>
-
-                                                </div>
-
-                                            </div>
-
-                                        </div>
-
-                                    </td>
-
+                                    <td>{{ $article->categorie->libelle ?? '' }}</td>
+                                    <td>{{ $article->typeArticle->libelle ?? '' }}</td>
+                                    <td class="text-center" data-order="{{ $nonParametre ? 0 : 1 }}"><span class="badge {{ $nonParametre ? 'bg-danger' : 'bg-success' }}" title="{{ $nonParametre ? 'Non paramétré' : 'Paramétré' }}"><i class="fas {{ $nonParametre ? 'fa-times-circle' : 'fa-check-circle' }}"></i></span></td>
+                                    <td class="text-nowrap"><a href="#" class="btn btn-primary btn-sm btn-stock" data-bs-toggle="modal" data-bs-target="#stockModal" data-url="{{ route('articles.update', $article->id) }}" data-id="{{ $article->id }}" data-code="{{ $article->code }}" data-libelle="{{ $article->libelle }}" data-categorie="{{ optional($article->categorie)->libelle }}" data-type="{{ optional($article->typeArticle)->libelle }}" data-prix="{{ $article->prix_unitaire }}" data-stockinitial="{{ $article->stock_initial }}" data-stock="{{ $article->stock_disponible }}" data-securite="{{ $article->stock_securite }}" title="Poursuivre ..."><i class="fas fa-cog"></i></a>
+                                        <a href="{{ route('articles.show', $article->id) }}" title="Détail" class="btn btn-info btn-sm"><i class="fas fa-eye"></i></a>
+                                        <a href="{{ route('articles.edit', $article->id) }}" title="Editer" class="btn btn-warning btn-sm"><i class="fas fa-edit"></i></a>
+                                        <button type="button" class="btn btn-secondary btn-sm btn-rebut" data-bs-toggle="modal" data-bs-target="#rebutModal" data-url="{{ route('articles.rebut', $article->id) }}" data-libelle="{{ $article->code }} — {{ $article->libelle }}" data-stock="{{ $article->stock_disponible }}" title="Mise au rebut"><i class="fas fa-archive"></i></button>
+                                        <button type="button" title="Supprimer" class="btn btn-danger btn-sm btn-supprimer" data-url="{{ route('articles.destroy', $article->id) }}"><i class="fas fa-trash"></i></button></td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -319,6 +90,44 @@
 
     </div>
 
+
+    <!-- ===================== MODAL MISE AU REBUT (unique, B2) ===================== -->
+    {{-- B2 : remplace les fenêtres générées pour chaque article (1 par ligne).
+         Le bouton « Valider » est désormais DANS le formulaire (il en était sorti). --}}
+    <div class="modal fade" id="rebutModal" tabindex="-1" aria-labelledby="rebutModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title" id="rebutModalLabel">Mise au rebut</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form id="formRebut" action="#" method="POST">
+                    @csrf
+                    @method('PUT')
+                    <div class="modal-body">
+                        <p class="mb-2"><strong id="rebutArticle"></strong><br>
+                            <small class="text-muted">Stock disponible : <span id="rebutStock"></span></small></p>
+                        <label for="rebutQuantite">Quantité</label>
+                        <input type="number" id="rebutQuantite" name="quantite" min="1" class="form-control" required>
+                        <label class="mt-2" for="rebutDate">Date rebut</label>
+                        <input type="date" id="rebutDate" name="date_rebut" class="form-control" required value="{{ date('Y-m-d') }}">
+                        <label class="mt-2" for="rebutMotif">Motif</label>
+                        <textarea id="rebutMotif" name="motif" class="form-control" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" class="btn btn-danger">Valider</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {{-- B2 : formulaire de suppression unique (action renseignée au clic, confirmation conservée). --}}
+    <form id="formSuppressionArticle" action="#" method="POST" class="d-none">
+        @csrf
+        @method('DELETE')
+    </form>
 
     <!-- ===================== MODAL GESTION DU STOCK ===================== -->
 
@@ -543,7 +352,23 @@
     <script>
         $(document).ready(function() {
 
-            $('.btn-stock').on('click', function() {
+            // B2 : gestionnaire délégué. DataTables retire du document les lignes
+            // des autres pages : un gestionnaire posé ligne par ligne ne les voyait pas.
+            $(document).on('click', '.btn-rebut', function() {
+                $('#formRebut').attr('action', $(this).data('url'));
+                $('#rebutArticle').text($(this).data('libelle'));
+                $('#rebutStock').text($(this).data('stock'));
+                $('#rebutQuantite').val('').attr('max', $(this).data('stock'));
+                $('#rebutMotif').val('');
+            });
+
+            $(document).on('click', '.btn-supprimer', function() {
+                const form = document.getElementById('formSuppressionArticle');
+                form.action = $(this).data('url');
+                confirmDelete(form);
+            });
+
+            $(document).on('click', '.btn-stock', function() {
 
                 let url = $(this).data('url');
                 let id = $(this).data('id');

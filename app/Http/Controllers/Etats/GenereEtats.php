@@ -114,7 +114,7 @@ trait GenereEtats
         $pdf = Pdf::loadView($vue, $variables);
 
         $canvas = $pdf->getDomPDF()->getCanvas();
-        $canvas->page_text(25, 820, 'Généré le : '.now()->format('d/m/Y à H:i:s'), null, 9, [0, 0, 0]);
+        $canvas->page_text(25, 820, 'Généré le : '.now()->format('d-m-Y à H:i:s'), null, 9, [0, 0, 0]);
         $canvas->page_text(500, 820, 'Page {PAGE_NUM}/{PAGE_COUNT}', null, 9, [0, 0, 0]);
 
         return ReponsePdf::document($pdf, $prefixe.'_'.Carbon::now()->format('Ymd_His').'.pdf', request());

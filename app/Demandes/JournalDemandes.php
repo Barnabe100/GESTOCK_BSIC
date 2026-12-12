@@ -31,6 +31,8 @@ class JournalDemandes
     public const REJET_GESTIONNAIRE = 'rejet_gestionnaire';
     public const VALIDATION_FINALE = 'validation_finale';
     public const REJET_FINAL = 'rejet_final';
+    /** D2 et D3 : le gestionnaire renvoie au valideur final une demande qu'il a rejetée. */
+    public const NOUVELLE_SOUMISSION_FINALE = 'nouvelle_soumission_finale';
     public const LIVRAISON = 'livraison';
     public const RECEPTION = 'reception';
 
@@ -46,6 +48,7 @@ class JournalDemandes
         self::VALIDATION_GESTIONNAIRE => 'gestionnaire',
         self::MODIFICATION_QUANTITES => 'gestionnaire',
         self::REJET_GESTIONNAIRE => 'gestionnaire',
+        self::NOUVELLE_SOUMISSION_FINALE => 'gestionnaire',
         self::VALIDATION_FINALE => 'validation_finale',
         self::REJET_FINAL => 'validation_finale',
         self::LIVRAISON => 'livraison',
@@ -70,6 +73,7 @@ class JournalDemandes
         self::VALIDATION_GESTIONNAIRE => 'Validation du gestionnaire (quantités accordées)',
         self::MODIFICATION_QUANTITES => 'Modification des quantités accordées',
         self::REJET_GESTIONNAIRE => 'Rejet du gestionnaire',
+        self::NOUVELLE_SOUMISSION_FINALE => 'Nouvelle soumission au valideur final après correction',
         self::VALIDATION_FINALE => 'Validation finale',
         self::REJET_FINAL => 'Rejet à la validation finale',
         self::LIVRAISON => 'Livraison',
@@ -141,20 +145,67 @@ class JournalDemandes
     }
 
     /**
-     * D7 : motif de rejet actif = dernier événement du journal s'il s'agit d'un
-     * rejet, tant que la demande est en préparation. Toute nouvelle soumission
-     * (ou autre décision) ajoutée après le rejet le rend inactif sans l'effacer.
+     * D2 (décision Q1) : statut dans lequel une demande attend la correction
+     * après un rejet de ce niveau. Rejets du supérieur et du gestionnaire :
+     * retour au demandeur (« En préparation ») ; rejet final : retour au
+     * gestionnaire (« En attente gestionnaire »), le journal distinguant ce cas.
+     */
+    public static function statutApresRejet(string $action): string
+    {
+        return $action === self::REJET_FINAL ? 'En attente gestionnaire' : 'En préparation';
+    }
+
+    /**
+     * Statuts où un rejet de ce niveau attend sa correction. Compatibilité :
+     * un rejet final enregistré AVANT le lot D a remis la demande « En
+     * préparation » (ancienne règle) ; il reste actif pour le demandeur.
+     *
+     * @return list<string>
+     */
+    public static function statutsDeCorrection(string $action): array
+    {
+        return array_values(array_unique([self::statutApresRejet($action), 'En préparation']));
+    }
+
+    /**
+     * D7 et D4 : motif de rejet actif = dernier événement du journal s'il s'agit
+     * d'un rejet ET que la demande est encore au statut de correction de ce
+     * rejet (statutsDeCorrection). Toute décision ajoutée après le rejet (nouvelle
+     * soumission, nouvelle transmission au valideur final, autre rejet) le rend
+     * inactif sans l'effacer.
      */
     public function motifActif(Demande $demande): ?HistoriqueDemande
     {
-        if ($demande->statut !== 'En préparation') {
+        if (! in_array($demande->statut, ['En préparation', 'En attente gestionnaire'], true)) {
             return null;
         }
 
-        $dernier = $demande->relationLoaded('historique')
+        $dernier = $this->dernierEvenement($demande);
+
+        return $dernier && $dernier->estUnRejet() && in_array($demande->statut, self::statutsDeCorrection($dernier->action), true)
+            ? $dernier
+            : null;
+    }
+
+    /** Rejet à corriger par le DEMANDEUR (demande en préparation). */
+    public function rejetACorrigerParLeDemandeur(Demande $demande): ?HistoriqueDemande
+    {
+        $motif = $this->motifActif($demande);
+
+        return $motif && $demande->statut === 'En préparation' ? $motif : null;
+    }
+
+    /** D3 : la demande revient-elle au gestionnaire après un rejet final ? */
+    public function estRetourneeApresRejetFinal(Demande $demande): bool
+    {
+        return $demande->statut === 'En attente gestionnaire'
+            && $this->dernierEvenement($demande)?->action === self::REJET_FINAL;
+    }
+
+    private function dernierEvenement(Demande $demande): ?HistoriqueDemande
+    {
+        return $demande->relationLoaded('historique')
             ? $demande->historique->sortByDesc('id')->first()
             : HistoriqueDemande::where('demande_id', $demande->id)->orderByDesc('id')->first();
-
-        return $dernier && $dernier->estUnRejet() ? $dernier : null;
     }
 }

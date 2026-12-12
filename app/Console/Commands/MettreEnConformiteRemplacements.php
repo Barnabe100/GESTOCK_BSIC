@@ -51,7 +51,7 @@ class MettreEnConformiteRemplacements extends Command
                 $i->libelleEntite(),
                 trim(($i->remplacant->name ?? '').' '.($i->remplacant->prenom ?? '')).' — '.($i->remplacant?->entiteDeValidation() ? InterimValidation::libelle($i->remplacant->entiteDeValidation()) : 'aucune entité'),
                 $i->remplace ? trim($i->remplace->name.' '.$i->remplace->prenom) : 'intérim antérieur',
-                $i->debut_le->format('d/m/Y').' – '.$i->fin_le->format('d/m/Y'),
+                \App\Support\FormatDate::jour($i->debut_le).' – '.\App\Support\FormatDate::jour($i->fin_le),
             ])->all());
 
         if (! $appliquer) {

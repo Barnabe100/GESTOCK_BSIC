@@ -143,7 +143,7 @@
 
                                             <td>
 
-                                                {{ $demande->date }}
+                                                @dateJour($demande->date)
 
                                             </td>
 
@@ -346,7 +346,7 @@
 
                                             <td>{{ $loop->iteration }}</td>
 
-                                            <td>{{ $demande->date }}</td>
+                                            <td data-order="{{ $demande->date }}">@dateJour($demande->date)</td>
 
                                             <td>{{ $demande->objet }}</td>
 
@@ -433,7 +433,7 @@
 
                                             <td>{{ $loop->iteration }}</td>
 
-                                            <td>{{ $demande->date }}</td>
+                                            <td data-order="{{ $demande->date }}">@dateJour($demande->date)</td>
 
                                             <td>{{ $demande->objet }}</td>
 

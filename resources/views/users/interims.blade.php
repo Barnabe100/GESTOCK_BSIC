@@ -130,7 +130,7 @@
                                         @endif
                                     </td>
                                     <td>{{ $i->remplacant->name ?? '' }} {{ $i->remplacant->prenom ?? '' }}</td>
-                                    <td>{{ $i->debut_le->format('d/m/Y') }} – {{ $i->fin_le->format('d/m/Y') }}</td>
+                                    <td>@dateJour($i->debut_le) – @dateJour($i->fin_le)</td>
                                     <td>{{ $i->motif }}</td>
                                     <td>{{ $i->auteur->name ?? '' }} {{ $i->auteur->prenom ?? '' }}</td>
                                     <td>

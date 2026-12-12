@@ -37,7 +37,7 @@
                     <tbody>
                         @forelse ($d['actions'] as $a)
                             <tr>
-                                <td data-label="Date" class="text-nowrap">{{ $a['date']->format('d/m/Y') }}</td>
+                                <td data-label="Date" class="text-nowrap">@dateJour($a['date'])</td>
                                 <td data-label="Action"><span class="tronque" title="{{ $a['action'] }}">{{ $a['action'] }}</span></td>
                                 <td data-label="Compte ou entité"><span class="tronque" title="{{ $a['cible'] }}">{{ $a['cible'] }}</span></td>
                                 <td data-label="Par">{{ $a['par'] }}</td>

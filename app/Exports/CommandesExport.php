@@ -3,18 +3,21 @@
 namespace App\Exports;
 
 use App\Models\Commande;
+use App\Support\FormatDate;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class CommandesExport implements FromCollection, WithHeadings, WithStyles
+class CommandesExport implements FromCollection, WithHeadings, WithStyles, WithColumnFormatting
 {
     /**
      * @param  bool  $receptionneesSeulement  Arbitrage A (Consultant) : seules les
      *         commandes entièrement réceptionnées (livraison = 1) sont exportées.
+     * @param  User|null  $utilisateur  C1 : filtre de visibilité de cet utilisateur.
      */
-    public function __construct(private bool $receptionneesSeulement = false)
+    public function __construct(private bool $receptionneesSeulement = false, private ?\App\Models\User $utilisateur = null)
     {
     }
 
@@ -23,6 +26,8 @@ class CommandesExport implements FromCollection, WithHeadings, WithStyles
         return Commande::with('fournisseur')
             ->where('archiver', 0)
             ->when($this->receptionneesSeulement, fn ($q) => $q->where('livraison', 1))
+            // C1 : même filtre que la liste (Validateur commande : jamais « En préparation »).
+            ->when($this->utilisateur, fn ($q) => $q->visiblesPour($this->utilisateur))
             ->get()
             ->map(function ($commande) {
 
@@ -32,7 +37,7 @@ class CommandesExport implements FromCollection, WithHeadings, WithStyles
 
                     'facture_proforma' => $commande->num_facture_proforma,
 
-                    'date' => $commande->date,
+                    'date' => FormatDate::excel($commande->date),
 
                     'fournisseur' => $commande->fournisseur->nom ?? '',
 
@@ -74,5 +79,11 @@ class CommandesExport implements FromCollection, WithHeadings, WithStyles
                 ]
             ],
         ];
+    }
+
+    /** A2 : vraies dates Excel (triables et filtrables), affichées jj-mm-aaaa. */
+    public function columnFormats(): array
+    {
+        return ['C' => FormatDate::EXCEL];
     }
 }

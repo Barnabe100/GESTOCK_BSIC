@@ -10,13 +10,13 @@
             @if ($d['perimetre']['titulaire'])
                 {{ $d['perimetre']['titulaire'] }}
             @elseif ($d['perimetre']['suspendu_jusquau'])
-                aucun : vous êtes remplacé jusqu’au {{ $d['perimetre']['suspendu_jusquau']->format('d/m/Y') }}
+                aucun : vous êtes remplacé jusqu’au @dateJour($d['perimetre']['suspendu_jusquau'])
             @elseif ($d['perimetre']['remplacements'] === [])
                 aucune entité de validation
             @endif
             @foreach ($d['perimetre']['remplacements'] as $r)
                 @if (! $loop->first || $d['perimetre']['titulaire']) · @endif
-                {{ $r['libelle'] }} (remplacement temporaire officiel de {{ $r['remplace'] }}, jusqu’au {{ $r['fin']->format('d/m/Y') }})
+                {{ $r['libelle'] }} (remplacement temporaire officiel de {{ $r['remplace'] }}, jusqu’au @dateJour($r['fin']))
             @endforeach
         </small>
     </div>
@@ -56,7 +56,7 @@
                                 <td data-label="Demandeur">{{ $l['demandeur'] }}</td>
                                 <td data-label="Entité"><span class="tronque" title="{{ $l['entite'] }}">{{ $l['entite'] }}</span></td>
                                 <td data-label="Objet"><span class="tronque" title="{{ $l['objet'] }}">{{ $l['objet'] }}</span></td>
-                                <td data-label="Soumise le" class="text-nowrap">{{ $l['depart']?->format('d/m/Y') ?? '—' }}</td>
+                                <td data-label="Soumise le" class="text-nowrap">@dateJour($l['depart'])</td>
                                 <td data-label="Attente">@include('tableaux-de-bord.partials.attente', ['jours' => $l['jours'], 'enRetard' => $l['en_retard']])</td>
                                 <td data-label=""><a class="btn btn-sm btn-outline-primary" href="{{ route('demandes.show', $l['ulid']) }}">Voir le détail</a></td>
                             </tr>

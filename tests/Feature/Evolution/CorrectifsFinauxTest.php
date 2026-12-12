@@ -308,9 +308,9 @@ class CorrectifsFinauxTest extends TestCase
         // 32 et 25 : le rejet ne modifie pas les quantités.
         $this->actingAs($this->validateur)->from('/x')->put(route('demandes.rejet.finale', $d), ['motif_rejet' => 'Revoir']);
         $this->assertSame([8, 6], $d->articles()->orderBy('id')->pluck('quantite_accordee')->map(fn ($v) => (int) $v)->all());
-        // 26 : conservées après la nouvelle soumission.
-        $this->actingAs($this->demandeur)->put(route('demandes.soumettre', $d));
-        $this->actingAs($this->superieur)->from('/x')->put(route('demandes.valider.superieur', $d));
+        // 26 : conservées au retour chez le gestionnaire (lot D, D2 : le rejet
+        // final ne repasse plus par le demandeur ni par le supérieur).
+        $this->assertSame('En attente gestionnaire', $d->fresh()->statut);
         $this->assertSame([8, 6], $d->articles()->orderBy('id')->pluck('quantite_accordee')->map(fn ($v) => (int) $v)->all());
         $nbAvant = HistoriqueDemande::where('demande_id', $d->id)->count();
 
@@ -328,7 +328,8 @@ class CorrectifsFinauxTest extends TestCase
 
         // 30 et 31 : historisées avec demande, article, avant, après, auteur, date et motif.
         $evts = HistoriqueDemande::where('demande_id', $d->id)->orderBy('id')->get()->slice(-2)->values();
-        $this->assertSame([JournalDemandes::VALIDATION_GESTIONNAIRE, JournalDemandes::MODIFICATION_QUANTITES], $evts->pluck('action')->all());
+        // Lot D (D3) : la première décision après le rejet final est une nouvelle soumission au valideur final.
+        $this->assertSame([JournalDemandes::NOUVELLE_SOUMISSION_FINALE, JournalDemandes::MODIFICATION_QUANTITES], $evts->pluck('action')->all());
         $this->assertSame(['Budget réduit', 'Article plus nécessaire'], $evts->pluck('motif')->all());
         foreach ($evts as $e) {
             $this->assertSame([$d->id, $this->gestionnaire->id], [(int) $e->demande_id, (int) $e->effectue_par]);

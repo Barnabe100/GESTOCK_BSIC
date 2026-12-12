@@ -8,8 +8,8 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 use Tests\TestCase;
 
 /**
- * Présentation des états : dates jj/mm/aaaa (PDF) et vraies dates Excel
- * (dd/mm/yyyy, triables et filtrables), titres uniformes sur une ligne (deux
+ * Présentation des états : dates jj-mm-aaaa (PDF) et vraies dates Excel
+ * (dd-mm-yyyy, triables et filtrables), titres uniformes sur une ligne (deux
  * au maximum), nombreuses catégories, cohérence des totaux PDF / Excel,
  * colonnes de l'état de stock final et de l'état en quantité.
  */
@@ -53,7 +53,7 @@ class PresentationEtatsTest extends TestCase
 
             // Titre en tête, sur une ligne (deux au maximum), puis la période.
             $titreLignes = $avecPeriode
-                ? array_slice($lignes, 0, array_search('DU 01/01/2026 AU 30/06/2026', $lignes, true))
+                ? array_slice($lignes, 0, array_search('DU 01-01-2026 AU 30-06-2026', $lignes, true))
                 : [$lignes[0]];
             $this->assertNotEmpty($titreLignes, $pdf);
             $this->assertLessThanOrEqual(2, count($titreLignes), $pdf);
@@ -65,7 +65,7 @@ class PresentationEtatsTest extends TestCase
             $police = $f->getStyle('A3')->getFont();
             $this->assertSame([true, 14.0, 'Calibri', '000000'], [$police->getBold(), (float) $police->getSize(), $police->getName(), $police->getColor()->getRGB()], $excel);
             $this->assertSame('center', $f->getStyle('A3')->getAlignment()->getHorizontal(), $excel);
-            $this->assertSame($avecPeriode ? 'DU 01/01/2026 AU 30/06/2026' : null, $f->getCell('A4')->getValue(), $excel);
+            $this->assertSame($avecPeriode ? 'DU 01-01-2026 AU 30-06-2026' : null, $f->getCell('A4')->getValue(), $excel);
         }
     }
 
@@ -75,22 +75,22 @@ class PresentationEtatsTest extends TestCase
             $texte = $this->textePdf($pdf, $avecPeriode ? self::PERIODE : []);
             $this->assertDoesNotMatchRegularExpression('/\b\d{4}-\d{2}-\d{2}\b/', $texte, $pdf);
         }
-        $this->assertStringContainsString('30/06/2026', $this->textePdf('etats.stock_final.pdf', self::PERIODE));
-        $this->assertMatchesRegularExpression('/10\/01\/2026\s+Toner/', $this->textePdf('etats.entrees_stock.pdf', self::PERIODE));
-        $this->assertMatchesRegularExpression('/05\/03\/2026\s+DEM-/', $this->textePdf('etats.demandes.par_agence.pdf', self::PERIODE));
+        $this->assertStringContainsString('30-06-2026', $this->textePdf('etats.stock_final.pdf', self::PERIODE));
+        $this->assertMatchesRegularExpression('/10-01-2026\s+Toner/', $this->textePdf('etats.entrees_stock.pdf', self::PERIODE));
+        $this->assertMatchesRegularExpression('/05-03-2026\s+DEM-/', $this->textePdf('etats.demandes.par_agence.pdf', self::PERIODE));
     }
 
     public function test_dates_excel_vraies_dates_triables_et_filtrables(): void
     {
         // [route Excel, colonne des dates, dates attendues dans l'ordre].
         $cas = [
-            ['etats.entrees_stock.excel', 'A', ['10/01/2026', '10/02/2026']],
-            ['etats.sorties_stock.excel', 'A', ['05/03/2026', '05/03/2026']],
-            ['etats.stock_final.excel', 'A', ['30/06/2026', '30/06/2026']],
-            ['etats.demandes.par_agence.excel', 'A', ['05/03/2026', '05/03/2026']],
-            ['etats.demandes.par_departement.excel', 'A', ['05/03/2026', '05/03/2026']],
-            ['etats.demandes.validees.excel', 'B', ['05/03/2026']],
-            ['etats.demandes.par_service.excel', 'B', ['05/03/2026']],
+            ['etats.entrees_stock.excel', 'A', ['10-01-2026', '10-02-2026']],
+            ['etats.sorties_stock.excel', 'A', ['05-03-2026', '05-03-2026']],
+            ['etats.stock_final.excel', 'A', ['30-06-2026', '30-06-2026']],
+            ['etats.demandes.par_agence.excel', 'A', ['05-03-2026', '05-03-2026']],
+            ['etats.demandes.par_departement.excel', 'A', ['05-03-2026', '05-03-2026']],
+            ['etats.demandes.validees.excel', 'B', ['05-03-2026']],
+            ['etats.demandes.par_service.excel', 'B', ['05-03-2026']],
         ];
         foreach ($cas as [$route, $colonne, $attendues]) {
             $f = $this->feuille($route, str_contains($route, 'validees') || str_contains($route, 'service') ? [] : self::PERIODE);
@@ -99,7 +99,7 @@ class PresentationEtatsTest extends TestCase
                 $c = $f->getCell($colonne.$l);
                 if (is_numeric($c->getValue())) {
                     $this->assertTrue(Date::isDateTime($c), "$route $colonne$l");
-                    $this->assertSame('dd/mm/yyyy', $c->getStyle()->getNumberFormat()->getFormatCode(), "$route $colonne$l");
+                    $this->assertSame('dd-mm-yyyy', $c->getStyle()->getNumberFormat()->getFormatCode(), "$route $colonne$l");
                     $dates[] = $c->getFormattedValue();
                 } else {
                     $this->assertDoesNotMatchRegularExpression('/^\d{4}-\d{2}-\d{2}/', (string) $c->getValue(), "$route : aucune date en texte");
@@ -116,8 +116,8 @@ class PresentationEtatsTest extends TestCase
             $this->assertStringContainsString($libelle, $texte);
         }
         // Toner : 16 × 1 500 = 24 000 ; Ramette : 15 × 2 500 = 37 500 ; total 61 500.
-        $this->assertMatchesRegularExpression('/30\/06\/2026\s+Toner\s+16\s+1 500,00\s+24 000/u', $texte);
-        $this->assertMatchesRegularExpression('/30\/06\/2026\s+Ramette\s+15\s+2 500,00\s+37 500/u', $texte);
+        $this->assertMatchesRegularExpression('/30-06-2026\s+Toner\s+16\s+1 500,00\s+24 000/u', $texte);
+        $this->assertMatchesRegularExpression('/30-06-2026\s+Ramette\s+15\s+2 500,00\s+37 500/u', $texte);
         $this->assertMatchesRegularExpression('/TOTAL GÉNÉRAL\s+61 500/u', $texte);
 
         $f = $this->feuille('etats.stock_final.excel', self::PERIODE);
@@ -164,7 +164,7 @@ class PresentationEtatsTest extends TestCase
         }
         $texte = $this->textePdf('etats.stock_final.pdf', self::PERIODE);
         $lignes = array_values(array_filter(array_map('trim', explode("\n", $texte))));
-        $this->assertSame(['ÉTAT DE STOCK FINAL', 'DU 01/01/2026 AU 30/06/2026'], array_slice($lignes, 0, 2), 'Titre puis période, sans chevauchement');
+        $this->assertSame(['ÉTAT DE STOCK FINAL', 'DU 01-01-2026 AU 30-06-2026'], array_slice($lignes, 0, 2), 'Titre puis période, sans chevauchement');
         foreach (range(1, 40) as $i) {
             $this->assertSame(1, substr_count($texte, sprintf('Article %02d', $i)), "Article $i : ni perdu ni dupliqué");
         }

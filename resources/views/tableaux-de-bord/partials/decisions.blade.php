@@ -7,7 +7,7 @@
                 @forelse ($decisions as $x)
                     <tr>
                         <td data-label="Référence"><a href="{{ route('demandes.show', $x['ulid']) }}">{{ $x['numero'] }}</a><br><small class="text-muted tronque" title="{{ $x['objet'] }}">{{ $x['objet'] }}</small></td>
-                        <td data-label="Date" class="text-nowrap">{{ $x['date']->format('d/m/Y') }}</td>
+                        <td data-label="Date" class="text-nowrap">@dateJour($x['date'])</td>
                         <td data-label="Décision"><span class="badge {{ $x['rejet'] ? 'bg-danger' : 'bg-success' }}">{{ $x['libelle'] }}</span></td>
                         <td data-label="Motif"><span class="tronque" title="{{ $x['motif'] }}">{{ $x['motif'] ?: '—' }}</span></td>
                     </tr>

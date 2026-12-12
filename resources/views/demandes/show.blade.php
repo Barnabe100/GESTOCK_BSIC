@@ -34,7 +34,7 @@
                     <div class="col-md-6 mb-3">
                         <label>Date</label>
                         <div class="form-control bg-light">
-                            {{ $demande->date }}
+                            @dateJour($demande->date)
                         </div>
                     </div>
 
@@ -100,12 +100,22 @@
                 {{ $rejetActif->motif }}
 
                 <div class="small mt-2">
-                    Rejet du {{ $rejetActif->created_at->format('d/m/Y à H:i') }}
+                    Rejet du @dateHeure($rejetActif->created_at)
                     par {{ $rejetActif->auteur ?? '—' }}
                 </div>
+                @if ($demande->statut === 'En attente gestionnaire')
+                    {{-- D2 : le rejet final revient au gestionnaire, pas au demandeur. --}}
+                    <div class="small mt-1">
+                        La demande est revenue au gestionnaire : il corrige les quantités accordées puis la transmet
+                        à nouveau au valideur final, ou la rejette vers le demandeur.
+                    </div>
+                @endif
 
             </div>
         @endif
+
+        {{-- A3 et A5 : Valider, Rejeter et Confirmer la réception depuis le détail. --}}
+        @include('demandes.partials.actions_decision')
 
         @if (auth()->user()->hasAnyRole(['Gestionnaire', 'Admin', 'SuperAdmin']))
             @if ($demande->validation_superieur || $demande->validation_gestionnaire || $demande->validation_finale)
@@ -142,7 +152,7 @@
 
                                     <div class="form-control bg-light">
 
-                                        {{ $demande->date_validation_superieur }}
+                                        @dateHeure($demande->date_validation_superieur)
 
                                     </div>
 
@@ -171,7 +181,7 @@
 
                                         <div class="form-control bg-light">
 
-                                            {{ $demande->date_validation_gestionnaire }}
+                                            @dateHeure($demande->date_validation_gestionnaire)
 
                                         </div>
 
@@ -202,7 +212,7 @@
 
                                         <div class="form-control bg-light">
 
-                                            {{ $demande->date_validation_finale }}
+                                            @dateHeure($demande->date_validation_finale)
 
                                         </div>
 
@@ -261,7 +271,7 @@
                         </div>
 
                         <div class="col-md-8">
-                            {{ $demande->date_reception }}
+                            @dateHeure($demande->date_reception)
                         </div>
                     </div>
 
@@ -371,6 +381,14 @@
 
             <div class="card-body">
 
+                {{-- D1 : stock disponible pour le valideur final (et le gestionnaire), aux
+                     étapes de décision seulement ; jamais pour le demandeur ni sur sa
+                     propre demande (politiques decider*). --}}
+                @php
+                    $voirStock = ($demande->statut === 'En attente validation finale'
+            && (auth()->user()->can('deciderFinale', $demande) || auth()->user()->can('deciderGestionnaire', $demande)))
+        || ($demande->statut === 'En attente gestionnaire' && auth()->user()->can('deciderGestionnaire', $demande));
+                @endphp
                 <table class="table table-bordered table-striped">
 
                     <thead style="background-color: #c3c3ee;">
@@ -379,6 +397,9 @@
                             <th>Article</th>
                             <th>Quantité demandée</th>
                             <th>Quantité accordée</th>
+                            @if ($voirStock)
+                                <th>Stock disponible</th>
+                            @endif
                             <th width="120px">Actions</th>
                         </tr>
                     </thead>
@@ -398,7 +419,8 @@
 
                                 <td>
 
-                                    @if ($ligne->quantite_accordee)
+                                    {{-- D4 : une quantité accordée de 0 est une décision, affichée telle quelle. --}}
+                                    @if (! is_null($ligne->quantite_accordee))
                                         <span class="badge bg-success">
 
                                             {{ $ligne->quantite_accordee }}
@@ -413,6 +435,12 @@
                                     @endif
 
                                 </td>
+
+                                @if ($voirStock)
+                                    <td data-label="Stock disponible">
+                                        <span @class(['badge', 'bg-danger' => ! is_null($ligne->quantite_accordee) && $ligne->article->stock_disponible < $ligne->quantite_accordee, 'bg-secondary' => is_null($ligne->quantite_accordee) || $ligne->article->stock_disponible >= $ligne->quantite_accordee])>{{ $ligne->article->stock_disponible }}</span>
+                                    </td>
+                                @endif
 
 
 
@@ -679,7 +707,7 @@
                         @empty
 
                             <tr>
-                                <td colspan="4" class="text-center">
+                                <td colspan="{{ $voirStock ? 6 : 5 }}" class="text-center">
                                     Aucun article ajouté
                                 </td>
                             </tr>
@@ -749,7 +777,7 @@
                         <tbody>
                             @foreach ($demande->historique as $evenement)
                                 <tr>
-                                    <td>{{ $evenement->created_at->format('d/m/Y H:i') }}</td>
+                                    <td>@dateHeure($evenement->created_at)</td>
                                     <td>{{ $evenement->libelleEtape() }}</td>
                                     <td>{{ $evenement->libelleAction() }}</td>
                                     <td>{{ $evenement->auteur ?? '—' }}</td>

@@ -54,7 +54,7 @@
                     <div class="col-md-6 mb-3">
                         <label>Date</label>
                         <div class="form-control bg-light">
-                            {{ $commande->date }}
+                            @dateJour($commande->date)
                         </div>
                     </div>
 
@@ -64,8 +64,13 @@
 
                             @if ($commande->validation)
                                 <span class="badge bg-success">Validée</span>
+                            @elseif ($commande->statut === \App\Models\Commande::STATUT_PRETE)
+                                <span class="badge bg-warning text-dark">Prête pour validation</span>
                             @else
-                                <span class="badge bg-warning">En attente</span>
+                                <span class="badge bg-secondary">En préparation</span>
+                                @if ($rejetActif ?? null)
+                                    <span class="badge bg-danger">Rejetée : à corriger</span>
+                                @endif
                             @endif
 
                             @if ($commande->livraison)
@@ -130,6 +135,9 @@
         </div>
 
 
+        {{-- Lot C : motif du rejet en cours, puis décisions du Validateur commande (A3, C2). --}}
+        @include('commandes.partials.decision', ['commande' => $commande, 'rejetActif' => $rejetActif ?? null])
+
         @hasanyrole('Gestionnaire|SuperAdmin')
             <!-- 🔥 AJOUT ARTICLE -->
             <div class="card mt-4 shadow-sm">
@@ -140,7 +148,7 @@
 
                 <div class="card-body">
 
-                    @if (!$commande->validation)
+                    @if ($commande->estModifiable()) {{-- Q2 : « En préparation » seulement --}}
                         <form method="POST" action="{{ route('article_commande.store') }}">
                             @csrf
 
@@ -346,7 +354,7 @@
                                     <td>
 
 
-                                        @if (!$commande->validation)
+                                        @if ($commande->estModifiable()) {{-- Q2 : « En préparation » seulement --}}
                                             <form method="POST" action="{{ route('article_commande.destroy', $ligne) }}"
                                                 style="display:inline-block">
 
@@ -365,7 +373,7 @@
                                             </button>
                                         @endif
 
-                                        @if (!$commande->validation)
+                                        @if ($commande->estModifiable()) {{-- Q2 : « En préparation » seulement --}}
                                             <button class="btn btn-warning btn-sm" data-bs-toggle="modal"
                                                 data-bs-target="#editArticleCommande{{ $ligne->ulid }}">
 
@@ -520,7 +528,7 @@
 
                                 {{-- <i class="fas fa-paper-plane"></i> --}}
 
-                                Soumettre la commande
+                                {{ ($rejetActif ?? null) ? 'Soumettre à nouveau la commande corrigée' : 'Soumettre la commande' }}
 
                             </button>
 
@@ -532,6 +540,9 @@
             </div>
 
         </div>
+
+        {{-- Lot C : journal des décisions de la commande (ajout seul). --}}
+        @include('commandes.partials.journal', ['commande' => $commande])
 
     </div>
 

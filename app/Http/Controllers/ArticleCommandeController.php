@@ -53,6 +53,12 @@ class ArticleCommandeController extends Controller
             return back()->with('error', 'Commande déjà validée');
         }
 
+        // Q2 : lignes modifiables seulement « En préparation » (pas pendant
+        // « Prête pour validation » ; à nouveau après un rejet).
+        if (! $commande->estModifiable()) {
+            return back()->with('error', \App\Http\Controllers\CommandeController::MESSAGE_NON_MODIFIABLE);
+        }
+
         $montantUtilise =
             $commande->articles->sum(
                 function ($item) {
@@ -134,6 +140,12 @@ class ArticleCommandeController extends Controller
         // (message existant).
         if ($commande->validation) {
             return back()->with('error', 'Commande déjà validée');
+        }
+
+        // Q2 : lignes modifiables seulement « En préparation » (pas pendant
+        // « Prête pour validation » ; à nouveau après un rejet).
+        if (! $commande->estModifiable()) {
+            return back()->with('error', \App\Http\Controllers\CommandeController::MESSAGE_NON_MODIFIABLE);
         }
 
         $request->validate([
@@ -220,6 +232,12 @@ class ArticleCommandeController extends Controller
             return back()->with('error', 'Commande déjà validée');
         }
 
+        // Q2 : lignes modifiables seulement « En préparation » (pas pendant
+        // « Prête pour validation » ; à nouveau après un rejet).
+        if ($ligne->commande && ! $ligne->commande->estModifiable()) {
+            return back()->with('error', \App\Http\Controllers\CommandeController::MESSAGE_NON_MODIFIABLE);
+        }
+
         $ligne->delete();
 
         return back()->with(
@@ -237,7 +255,7 @@ class ArticleCommandeController extends Controller
         // Arbitrage A : sans l'accès complet au module, export limité aux
         // commandes entièrement réceptionnées (filtre côté serveur).
         return Excel::download(
-            new ArticleCommandesExport(! \App\Autorisation\Capacites::autorise(auth()->user(), 'acceder-commandes')),
+            new ArticleCommandesExport(utilisateur: auth()->user()),
             'articles-commandes.xlsx'
         );
     }
@@ -248,7 +266,7 @@ class ArticleCommandeController extends Controller
         // Arbitrage A : sans l'accès complet au module, export limité aux
         // commandes entièrement réceptionnées (filtre côté serveur).
         return Excel::download(
-            new ArticleCommandesExport(! \App\Autorisation\Capacites::autorise(auth()->user(), 'acceder-commandes')),
+            new ArticleCommandesExport(utilisateur: auth()->user()),
             'articles-commandes.csv'
         );
     }

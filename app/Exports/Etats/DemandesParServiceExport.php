@@ -63,7 +63,7 @@ class DemandesParServiceExport implements FromCollection, WithHeadings, WithStyl
 
     /**
      * Titre commun des états, en-têtes en gras, dates converties en vraies
-     * dates Excel (jj/mm/aaaa) ; colonnes et données inchangées.
+     * dates Excel (jj-mm-aaaa) ; colonnes et données inchangées.
      */
     public function styles(Worksheet $sheet)
     {

@@ -97,7 +97,7 @@
             <div class="card-body">
                 <ul class="list-unstyled mb-1">
                     @forelse ($d['actions'] as $a)
-                        <li class="mb-1"><strong>{{ $a['date']->format('d/m') }}</strong> · {{ $a['action'] }} : {{ $a['cible'] }}</li>
+                        <li class="mb-1"><strong>@dateJour($a['date'])</strong> · {{ $a['action'] }} : {{ $a['cible'] }}</li>
                     @empty
                         <li>Aucune action tracée</li>
                     @endforelse

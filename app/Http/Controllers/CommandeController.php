@@ -13,10 +13,15 @@ use Maatwebsite\Excel\Facades\Excel;
 use App\Models\MouvementStock;
 use App\Models\ArticleCommande;
 use App\Models\ReceptionCommande;
+use App\Commandes\JournalCommandes;
+use App\Demandes\JournalDemandes;
 
 class CommandeController extends Controller
 {
     use Concerns\ResoutIdentifiantsPublics;
+
+    /** Q2 : message commun des gardes de modification (en-tête et lignes). */
+    public const MESSAGE_NON_MODIFIABLE = 'Cette commande n’est modifiable qu’« En préparation » (après un rejet, elle y revient pour correction).';
 
 
 
@@ -83,7 +88,12 @@ class CommandeController extends Controller
             ->where('archiver', 0)
             // A1 : sans l'accès complet au module, seules les commandes
             // réceptionnées (entièrement reçues) sont consultables.
-            ->when(! $this->accesComplet(), fn ($q) => $q->where('livraison', 1))
+            // C1 : le Validateur commande ne voit jamais une commande « En
+            // préparation » (filtre serveur commun : liste, détail, exports).
+            ->visiblesPour(auth()->user())
+            // Lot C : dernier événement du journal (badge « Rejetée »), sans requête par ligne.
+            ->addSelect(['derniere_action_journal' => \App\Models\HistoriqueCommande::select('action')
+                ->whereColumn('commande_id', 'commandes.id')->orderByDesc('id')->limit(1)])
             ->latest()
             ->get();
 
@@ -131,7 +141,9 @@ class CommandeController extends Controller
         ]));
 
         // A1 : accès direct à une commande non réceptionnée refusé au Consultant.
-        abort_unless($this->accesComplet() || $commande->livraison, 403);
+        // C1 : accès direct à une commande « En préparation » refusé au
+        // Validateur commande (même filtre que la liste).
+        abort_unless($commande->estVisiblePar(auth()->user()), 403);
 
         // D14 : ancienne URL numérique, une fois l'accès vérifié -> URL ULID (302).
         if ($redirection = $this->versUrlCanonique($commande, $id)) {
@@ -143,7 +155,11 @@ class CommandeController extends Controller
             ->where('archiver', 0)
             ->orderBy('libelle')
             ->get();
-        return view('commandes.show', compact('commande', 'articles'));
+        // Lot C : journal des décisions et motif du rejet en cours.
+        $commande->load('historique');
+        $rejetActif = app(JournalCommandes::class)->motifActif($commande);
+
+        return view('commandes.show', compact('commande', 'articles', 'rejetActif'));
     }
 
     // 🔥 EDIT
@@ -156,6 +172,12 @@ class CommandeController extends Controller
         if ($redirection = $this->versUrlCanonique($commande, $id)) {
             return $redirection;
         }
+
+        // Q2 : modification seulement « En préparation » (y compris après un rejet).
+        if (! $commande->estModifiable()) {
+            return redirect()->route('commandes.show', $commande)->with('error', self::MESSAGE_NON_MODIFIABLE);
+        }
+
         $fournisseurs = Fournisseur::where('archiver', 0)->get();
 
         return view('commandes.edit', compact('commande', 'fournisseurs'));
@@ -169,6 +191,11 @@ class CommandeController extends Controller
         // 🔥 bloquer si déjà validée
         if ($commande->validation) {
             return back()->with('error', 'Commande déjà validée');
+        }
+
+        // Q2 : plus aucune modification pendant « Prête pour validation ».
+        if (! $commande->estModifiable()) {
+            return back()->with('error', self::MESSAGE_NON_MODIFIABLE);
         }
 
         $request->validate([
@@ -232,13 +259,56 @@ class CommandeController extends Controller
                 abort(403);
             }
 
+            $statutAvant = $commande->statut;
+
             $commande->update([
                 'validation' => 1,
                 'validee_par' => auth()->id(),
                 'validee_le' => now(),
             ]);
 
+            // Lot C : la validation est tracée dans le journal (même transaction).
+            app(JournalCommandes::class)->consigner($commande, JournalCommandes::VALIDATION, $statutAvant);
+
             return back()->with('success', 'Commande validée');
+        });
+    }
+
+    /**
+     * C2 : rejet par le Validateur commande d'une commande soumise. Motif
+     * obligatoire (contrôlé côté serveur), jamais par la personne qui l'a
+     * soumise (décision 3.6), commande verrouillée, transaction. La commande
+     * retourne « En préparation » au Gestionnaire pour correction : ses lignes
+     * sont conservées telles quelles (aucune écriture sur les lignes) ; le
+     * motif, l'auteur et la date sont consignés dans le journal.
+     */
+    public function rejeter(Request $request, $id)
+    {
+        return DB::transaction(function () use ($request, $id) {
+            $commande = $this->trouverParIdentifiantPublicVerrouille(Commande::class, $id);
+
+            abort_unless(
+                $commande->statut === Commande::STATUT_PRETE && ! $commande->validation && ! $commande->livraison,
+                403
+            );
+
+            if ((int) $commande->soumise_par === (int) auth()->id()) {
+                abort(403);
+            }
+
+            [$motif, $erreur] = JournalDemandes::validerMotif($request->input('motif_rejet'));
+            if ($erreur) {
+                return back()->with('error', $erreur);
+            }
+
+            $statutAvant = $commande->statut;
+
+            $commande->update(['statut' => Commande::STATUT_PREPARATION]);
+
+            app(JournalCommandes::class)->consigner($commande, JournalCommandes::REJET, $statutAvant, $motif);
+
+            // Le validateur ne voit plus la commande (C1) : retour à la liste.
+            return redirect()->route('commandes.index')->with('success', 'Commande rejetée : elle retourne au gestionnaire pour correction.');
         });
     }
 
@@ -373,50 +443,64 @@ class CommandeController extends Controller
         });
     }
 
+    /**
+     * Soumission (C3 : et nouvelle soumission après un rejet). Transaction et
+     * verrou de la commande ; les lignes ne sont ni recréées ni copiées : la
+     * commande corrigée est soumise telle quelle. Événement consigné au journal.
+     */
     public function soumettre($id)
     {
-        $commande = $this->trouverParIdentifiantPublic(Commande::class, $id, fn ($q) => $q->with('articles'));
+        return DB::transaction(function () use ($id) {
+            $commande = $this->trouverParIdentifiantPublicVerrouille(Commande::class, $id);
+            $commande->load('articles');
 
-        // La commande doit être en préparation
-        if ($commande->statut != 'En préparation') {
-            return back()->with(
-                'error',
-                'Cette commande ne peut plus être soumise.'
-            );
-        }
+            // La commande doit être en préparation
+            if ($commande->statut != Commande::STATUT_PREPARATION || $commande->validation) {
+                return back()->with(
+                    'error',
+                    'Cette commande ne peut plus être soumise.'
+                );
+            }
 
-        // Au moins un article
-        if ($commande->articles->isEmpty()) {
-            return back()->with(
-                'error',
-                'Veuillez ajouter au moins un article.'
-            );
-        }
+            // Au moins un article
+            if ($commande->articles->isEmpty()) {
+                return back()->with(
+                    'error',
+                    'Veuillez ajouter au moins un article.'
+                );
+            }
 
-        // Vérification du montant utilisé
-        $montantUtilise = $commande->articles->sum(function ($item) {
-            return $item->quantite * $item->prix_unitaire;
+            // Vérification du montant utilisé
+            $montantUtilise = $commande->articles->sum(function ($item) {
+                return $item->quantite * $item->prix_unitaire;
+            });
+
+            if ($montantUtilise != $commande->montant) {
+                return back()->with(
+                    'error',
+                    'Le montant de la commande doit être entièrement réparti avant la soumission.'
+                );
+            }
+
+            $journal = app(JournalCommandes::class);
+            $nouvelle = $journal->aDejaEteRejetee($commande);
+            $statutAvant = $commande->statut;
+
+            $commande->update([
+                'statut' => Commande::STATUT_PRETE,
+                'soumise_par' => auth()->id(),
+                'soumise_le' => now(),
+            ]);
+
+            $journal->consigner($commande, $nouvelle ? JournalCommandes::NOUVELLE_SOUMISSION : JournalCommandes::SOUMISSION, $statutAvant);
+
+            return redirect()
+                ->route('commandes.index')
+                ->with(
+                    'success',
+                    $nouvelle ? 'Commande corrigée et soumise à nouveau.' : 'Commande soumise avec succès.'
+                );
         });
-
-        if ($montantUtilise != $commande->montant) {
-            return back()->with(
-                'error',
-                'Le montant de la commande doit être entièrement réparti avant la soumission.'
-            );
-        }
-
-        $commande->update([
-            'statut' => 'Prête pour validation',
-            'soumise_par' => auth()->id(),
-            'soumise_le' => now(),
-        ]);
-
-        return redirect()
-            ->route('commandes.index')
-            ->with(
-                'success',
-                'Commande soumise avec succès.'
-            );
     }
 
 
@@ -426,7 +510,7 @@ class CommandeController extends Controller
         // Arbitrage A : sans l'accès complet au module, export limité aux
         // commandes entièrement réceptionnées (filtre côté serveur).
         return Excel::download(
-            new CommandesExport(! \App\Autorisation\Capacites::autorise(auth()->user(), 'acceder-commandes')),
+            new CommandesExport(utilisateur: auth()->user()),
             'commandes.xlsx'
         );
     }
@@ -437,7 +521,7 @@ class CommandeController extends Controller
         // Arbitrage A : sans l'accès complet au module, export limité aux
         // commandes entièrement réceptionnées (filtre côté serveur).
         return Excel::download(
-            new CommandesExport(! \App\Autorisation\Capacites::autorise(auth()->user(), 'acceder-commandes')),
+            new CommandesExport(utilisateur: auth()->user()),
             'commandes.csv'
         );
     }

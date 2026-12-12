@@ -48,7 +48,7 @@
             <button class="btn btn-primary w-100" type="submit">Appliquer</button>
         </div>
         <small class="text-muted">
-            Période {{ $f['initiale'] ? 'initiale : 12 mois glissants' : 'choisie' }} (du {{ $f['debut']->format('d/m/Y') }} au {{ $f['fin']->format('d/m/Y') }}).
+            Période {{ $f['initiale'] ? 'initiale : 12 mois glissants' : 'choisie' }} (du @dateJour($f['debut']) au @dateJour($f['fin'])).
             Entrées, sorties, commandes réceptionnées et demandes clôturées suivent la période ; les articles critiques reflètent l’état actuel du stock.
         </small>
     </div>
@@ -83,7 +83,7 @@
                     <tbody>
                         @forelse ($d['derniers_mouvements'] as $m)
                             <tr>
-                                <td data-label="Date" class="text-nowrap">{{ $m['date']->format('d/m/Y') }}</td>
+                                <td data-label="Date" class="text-nowrap">@dateJour($m['date'])</td>
                                 <td data-label="Type"><span class="badge {{ ['ENTREE' => 'bg-success', 'SORTIE' => 'bg-danger'][$m['type']] ?? 'bg-secondary' }}">{{ ['ENTREE' => 'Entrée', 'SORTIE' => 'Sortie', 'REBUT' => 'Rebut'][$m['type']] ?? $m['type'] }}</span></td>
                                 <td data-label="Article"><span class="tronque" style="max-width:9rem" title="{{ $m['article'] }}">{{ $m['article'] }}</span></td>
                                 <td data-label="Quantité">{{ $m['quantite'] }}</td>

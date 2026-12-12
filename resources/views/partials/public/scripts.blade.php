@@ -18,7 +18,11 @@
 <script>
     $(document).ready(function() {
 
+        // B1 : l'ordre initial est celui du serveur (plus récent d'abord) ;
+        // DataTables ne retrie plus sur la première colonne au chargement.
+        // Le tri par clic sur une colonne reste disponible.
         $('.datatable').DataTable({
+            order: [],
             responsive: true,
             language: {
                 url: "/assets/datatables/fr-FR.json"

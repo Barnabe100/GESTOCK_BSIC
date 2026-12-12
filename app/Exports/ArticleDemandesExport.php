@@ -3,12 +3,14 @@
 namespace App\Exports;
 
 use App\Models\ArticleDemande;
+use App\Support\FormatDate;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class ArticleDemandesExport implements FromCollection, WithHeadings, WithStyles
+class ArticleDemandesExport implements FromCollection, WithHeadings, WithStyles, WithColumnFormatting
 {
     public function collection()
     {
@@ -32,7 +34,7 @@ class ArticleDemandesExport implements FromCollection, WithHeadings, WithStyles
 
                     'quantite' => $ligne->quantite,
 
-                    'date_demande' => $ligne->demande->date ?? '',
+                    'date_demande' => FormatDate::excel($ligne->demande->date ?? null),
                 ];
             });
     }
@@ -58,5 +60,11 @@ class ArticleDemandesExport implements FromCollection, WithHeadings, WithStyles
                 ]
             ],
         ];
+    }
+
+    /** A2 : vraies dates Excel (triables et filtrables), affichées jj-mm-aaaa. */
+    public function columnFormats(): array
+    {
+        return ['F' => FormatDate::EXCEL];
     }
 }

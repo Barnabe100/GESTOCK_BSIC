@@ -195,7 +195,15 @@ class AnomaliesFinalesTest extends TestCase
             }
 
             // Corrigée et soumise à nouveau : quitte l'onglet ; la décision reste dans l'historique.
-            $this->actingAs($this->demandeur)->put(route('demandes.soumettre', $d));
+            // Lot D (D2, D3) : après un rejet final, c'est le gestionnaire qui transmet à nouveau.
+            if ($niveau === 'fin') {
+                $this->assertSame('En attente gestionnaire', $d->fresh()->statut);
+                $this->actingAs($this->gestionnaire)->from('/x')->put(route('demandes.valider', $d),
+                    ['quantite_accordee' => [$d->articles()->first()->article_id => (int) $d->articles()->first()->quantite_accordee]])
+                    ->assertSessionHas('success');
+            } else {
+                $this->actingAs($this->demandeur)->put(route('demandes.soumettre', $d));
+            }
             $this->assertNotContains("REJET-$niveau", $this->ongletRejetees($qui, $route));
             $this->assertSame(1, $d->historique()->where('action', 'like', 'rejet_%')->count());
             $this->assertNull($d->fresh()->motifRejetActif());

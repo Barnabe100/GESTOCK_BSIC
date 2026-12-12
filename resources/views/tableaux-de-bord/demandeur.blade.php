@@ -17,7 +17,7 @@
 @foreach ($d['rejets'] as $r)
     <div class="alert alert-danger py-2 mb-2" data-alerte="rejet">
         <strong>Demande rejetée à corriger :</strong> {{ $r['numero'] }}, « {{ $r['objet'] }} ».
-        Motif ({{ $r['etape'] }}, {{ $r['date']->format('d/m/Y') }}) : « {{ $r['motif'] }} ».
+        Motif ({{ $r['etape'] }}, @dateJour($r['date'])) : « {{ $r['motif'] }} ».
         <a href="{{ route('demandes.show', $r['ulid']) }}">Corriger la demande</a>
     </div>
 @endforeach
@@ -41,7 +41,7 @@
             <div class="card-body">
                 <table class="table table-bordered table-sm align-middle table-empilable">
                     <thead>
-                        <tr><th>Numéro</th><th>Objet</th><th>Étape actuelle</th><th style="min-width:120px">Avancement</th><th>Dernière action</th></tr>
+                        <tr><th>Numéro</th><th>Objet</th><th>Étape actuelle</th><th style="min-width:120px">Avancement</th><th style="min-width:10rem">Dernière action</th></tr>
                     </thead>
                     <tbody>
                         @forelse ($d['en_cours'] as $l)
@@ -56,11 +56,17 @@
                                         @endfor
                                     </div>
                                 </td>
-                                <td data-label="Dernière action">
-                                    <span class="tronque" title="{{ $l['derniere_action']['libelle'] ?? '' }}">{{ $l['derniere_action'] ? $l['derniere_action']['date']->format('d/m') . ' · ' . $l['derniere_action']['libelle'] : '—' }}</span>
+                                <td data-label="Dernière action" class="derniere-action">
+                                    {{-- A4 : date puis libellé sur deux lignes, retour à la ligne autorisé ; plus de débordement. --}}
+                                    @if ($l['derniere_action'])
+                                        <span class="d-block text-nowrap small text-muted">@dateJour($l['derniere_action']['date'])</span>
+                                        <span class="d-block libelle-action">{{ $l['derniere_action']['libelle'] }}</span>
+                                    @else
+                                        —
+                                    @endif
                                     @if ($l['a_receptionner'])
-                                        {{-- A5 : formulaire existant (commentaire obligatoire), sur la fiche. --}}
-                                        <a class="btn btn-sm btn-success ms-1" href="{{ route('demandes.show', $l['ulid']) }}">Confirmer…</a>
+                                        {{-- A5 : le formulaire de confirmation (commentaire obligatoire) est sur la fiche. --}}
+                                        <a class="btn btn-sm btn-success mt-1" href="{{ route('demandes.show', $l['ulid']) }}#actions-demande">Confirmer…</a>
                                     @endif
                                 </td>
                             </tr>
@@ -90,8 +96,9 @@
                     @forelse ($d['collegues'] as $c)
                         <li class="d-flex justify-content-between align-items-center gap-2 border-bottom py-1">
                             <span><strong class="text-nowrap">{{ $c['numero'] }}</strong><br>
-                                <small class="text-muted">{{ $c['collegue'] }} · livrée le {{ $c['livree_le']?->format('d/m/Y') ?? '—' }}</small></span>
-                            <a class="btn btn-sm btn-outline-success text-nowrap" href="{{ route('demandes.show', $c['ulid']) }}">Confirmer…</a>
+                                <small class="text-muted">{{ $c['collegue'] }} · livrée le @dateJour($c['livree_le'])</small></span>
+                            {{-- A5 : « Détail » ; la confirmation se fait sur la fiche (même règle : même agence ou même département). --}}
+                            <a class="btn btn-sm btn-outline-primary text-nowrap" href="{{ route('demandes.show', $c['ulid']) }}#actions-demande">Détail</a>
                         </li>
                     @empty
                         <li class="text-center">Aucune réception en attente</li>
@@ -112,7 +119,7 @@
                 <ul class="list-unstyled mb-1">
                     @forelse ($d['activites'] as $a)
                         <li class="mb-1 {{ $a['rejet'] ? 'text-danger' : '' }}">
-                            <strong>{{ $a['date']->format('d/m H:i') }}</strong> · {{ $a['numero'] }} : {{ $a['libelle'] }}
+                            <strong>@dateHeure($a['date'])</strong> · {{ $a['numero'] }} : {{ $a['libelle'] }}
                             @if ($a['auteur']) <small class="text-muted">({{ $a['auteur'] }})</small> @endif
                         </li>
                     @empty
@@ -132,7 +139,7 @@
                         <li class="border-bottom py-1">
                             <a class="text-nowrap" href="{{ route('demandes.show', $c['ulid']) }}">{{ $c['numero'] }}</a>
                             · <span class="tronque" style="max-width:9rem" title="{{ $c['objet'] }}">{{ $c['objet'] }}</span>
-                            <small class="text-muted text-nowrap">· reçue le {{ $c['date']?->format('d/m/Y') ?? '—' }}</small>
+                            <small class="text-muted text-nowrap">· reçue le @dateJour($c['date'])</small>
                         </li>
                     @empty
                         <li class="text-center">Aucune demande clôturée</li>

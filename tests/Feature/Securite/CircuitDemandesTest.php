@@ -228,13 +228,14 @@ class CircuitDemandesTest extends TestCase
     }
 
     // ---------------- Rejet : retour « En préparation » (décision validée) ----------------
+    // Lot D (D2) : le rejet FINAL ne revient plus au demandeur mais au
+    // gestionnaire (test dédié ci-dessous) ; supérieur et gestionnaire inchangés.
 
     public function test_un_rejet_renvoie_en_preparation_puis_la_demande_est_resoumise(): void
     {
         $cas = [
             ['attente_sup', $this->superieur, 'demandes.rejeter.superieur', ['commentaire' => 'à revoir']],
             ['attente_gest', $this->gestionnaire, 'demandes.rejeter.gestionnaire', ['commentaire' => 'à revoir']],
-            ['attente_finale', $this->validateur, 'demandes.rejet.finale', ['motif_rejet' => 'à revoir']],
         ];
 
         foreach ($cas as [$etat, $acteur, $route, $donnees]) {
@@ -250,6 +251,37 @@ class CircuitDemandesTest extends TestCase
                 ['article_id' => $ligne->article_id, 'quantite' => 3])->assertSessionHas('success');
             $this->actingAs($this->demandeur)->put(route('demandes.soumettre', $d))->assertRedirect(route('mes.demandes'));
             $this->assertSame('En attente supérieur', $d->fresh()->statut, $route);
+        }
+    }
+
+    public function test_un_rejet_final_revient_au_gestionnaire_qui_transmet_a_nouveau_ou_rejette(): void
+    {
+        foreach (['transmettre', 'rejeter'] as $suite) {
+            $d = $this->demande('attente_finale');
+            $this->actingAs($this->validateur)->from('/x')->put(route('demandes.rejet.finale', $d), ['motif_rejet' => 'à revoir'])
+                ->assertSessionHas('success', 'Demande rejetée.');
+            $d->refresh();
+            $this->assertSame('En attente gestionnaire', $d->statut);
+            $this->assertSame([1, 0, 0], [(int) $d->validation_superieur, (int) $d->validation_gestionnaire, (int) $d->validation_finale]);
+            $this->assertSame(2, (int) $d->articles()->first()->quantite_accordee, 'Quantités accordées conservées.');
+
+            // Le demandeur ne corrige pas : la demande n'est pas chez lui.
+            $ligne = $d->articles()->first();
+            $this->actingAs($this->demandeur)->from('/x')->put(route('article-demandes.update', $ligne),
+                ['article_id' => $ligne->article_id, 'quantite' => 3])->assertSessionMissing('success');
+            $this->actingAs($this->demandeur)->put(route('demandes.soumettre', $d));
+            $this->assertSame('En attente gestionnaire', $d->fresh()->statut);
+            // Le valideur final ne peut plus décider tant que le gestionnaire n'a pas transmis.
+            $this->actingAs($this->validateur)->put(route('demandes.validation.finale', $d))->assertSessionHas('error');
+
+            if ($suite === 'transmettre') {
+                $this->actingAs($this->gestionnaire)->from('/x')->put(route('demandes.valider', $d), $this->quantites($d))->assertSessionHas('success');
+                $this->assertSame('En attente validation finale', $d->fresh()->statut);
+            } else {
+                $this->actingAs($this->gestionnaire)->from('/x')->put(route('demandes.rejeter.gestionnaire', $d), ['commentaire' => 'à revoir'])
+                    ->assertSessionHas('success', 'Demande rejetée.');
+                $this->assertSame('En préparation', $d->fresh()->statut, 'Le gestionnaire renvoie au demandeur.');
+            }
         }
     }
 

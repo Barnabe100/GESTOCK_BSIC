@@ -171,7 +171,7 @@
 
                                         <td>{{ $demande->objet }}</td>
 
-                                        <td>{{ $demande->date }}</td>
+                                        <td data-order="{{ $demande->date }}">@dateJour($demande->date)</td>
 
                                         <td>{{ $demande->user->name ?? '' }} {{ $demande->user->prenom ?? '' }}</td>
 
@@ -194,6 +194,10 @@
                                         <td>
 
                                             @include('includes.statut-demande')
+                                            {{-- D3 : retour du valideur final, à corriger puis à transmettre à nouveau. --}}
+                                            @if (($demande->derniere_action_journal ?? null) === \App\Demandes\JournalDemandes::REJET_FINAL)
+                                                <span class="badge bg-danger">Rejet final : à corriger</span>
+                                            @endif
 
                                         </td>
 
@@ -603,7 +607,7 @@
 
                                         <td>{{ $demande->objet }}</td>
 
-                                        <td>{{ $demande->date }}</td>
+                                        <td data-order="{{ $demande->date }}">@dateJour($demande->date)</td>
 
                                         <td>
                                             {{ $demande->user->name ?? '' }} {{ $demande->user->prenom ?? '' }}
@@ -681,7 +685,7 @@
 
                                         <td>{{ $demande->objet }}</td>
 
-                                        <td>{{ $demande->date }}</td>
+                                        <td data-order="{{ $demande->date }}">@dateJour($demande->date)</td>
 
                                         <td>
 
@@ -767,7 +771,7 @@
 
                                         <td>{{ $demande->objet }}</td>
 
-                                        <td>{{ $demande->date }}</td>
+                                        <td data-order="{{ $demande->date }}">@dateJour($demande->date)</td>
 
                                         <td>
 
@@ -846,7 +850,7 @@
 
                                         <td>{{ $demande->objet }}</td>
 
-                                        <td>{{ $demande->date }}</td>
+                                        <td data-order="{{ $demande->date }}">@dateJour($demande->date)</td>
 
                                         <td>
 
@@ -945,7 +949,7 @@
 
                                         <td>{{ $demande->objet }}</td>
 
-                                        <td>{{ $demande->date }}</td>
+                                        <td data-order="{{ $demande->date }}">@dateJour($demande->date)</td>
 
                                         <td>
 

@@ -30,7 +30,7 @@
                                 <td data-label="Numéro" class="text-nowrap">{{ $l['numero'] }}</td>
                                 <td data-label="Demandeur"><span class="tronque" title="{{ $l['demandeur'] }} ({{ $l['entite'] }})">{{ $l['demandeur'] }}</span></td>
                                 <td data-label="Objet"><span class="tronque" title="{{ $l['objet'] }}">{{ $l['objet'] }}</span></td>
-                                <td data-label="Date" class="text-nowrap">{{ \Illuminate\Support\Carbon::parse($l['date'])->format('d/m/Y') }}</td>
+                                <td data-label="Date" class="text-nowrap">@dateJour($l['date'])</td>
                                 <td data-label=""><a class="btn btn-sm btn-outline-primary" href="{{ route('demandes.show', $l['ulid']) }}">Voir</a></td>
                             </tr>
                         @empty

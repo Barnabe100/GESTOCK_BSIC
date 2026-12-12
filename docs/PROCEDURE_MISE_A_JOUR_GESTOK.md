@@ -34,6 +34,8 @@ php artisan migrate:status
 
 `gestok:verifier-prerequis` liste aussi les migrations en attente. Une base non migrée provoque des erreurs, par exemple `Unknown column 'source_type'` sur les états des demandes, ou `Unknown column 'cout_stock_initial_fige_le'` à la réception, à la livraison ou à la mise au rebut.
 
+Lots A à D (décembre 2026) : une migration additive, `2026_12_14_000001_creer_le_journal_des_commandes` (table `historique_commandes`). Sans elle, la soumission, le rejet et la validation des commandes échouent (`Table 'historique_commandes' doesn't exist`) : le journal est écrit dans la même transaction, donc rien n'est enregistré à moitié.
+
 ## 3. Installer les dépendances
 
 ```bash

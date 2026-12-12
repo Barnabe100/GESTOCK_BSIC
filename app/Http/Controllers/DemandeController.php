@@ -23,6 +23,9 @@ use HasRoles;
 
 class DemandeController extends Controller
 {
+    /** A1 : guide le demandeur après la création (l'ajout des articles est une étape distincte). */
+    public const MESSAGE_APRES_CREATION = 'Votre demande a été créée. Pour ajouter des articles, veuillez accéder au détail de la demande.';
+
     use Concerns\ResoutIdentifiantsPublics;
 
     /** D6 : service unique d'écriture du journal des décisions. */
@@ -42,13 +45,13 @@ class DemandeController extends Controller
                 'validation_superieur',
                 1
             )
-                ->latest()
+                ->ordreChronologique()
                 ->get();
             return view('demandes.index', compact('demandes'));
         } else {
             // Socle des droits (N-04) : les demandes de l'utilisateur (user_id), et
             // non la demande dont l'identifiant est égal au sien.
-            $demandes = Demande::where('archiver', 0)->where('user_id', $user_id)->get();
+            $demandes = Demande::where('archiver', 0)->where('user_id', $user_id)->ordreChronologique()->get();
             return view('demandes.index', compact('demandes', 'estMesDemandes'));
         }
     }
@@ -77,7 +80,7 @@ class DemandeController extends Controller
         ])
             ->where('user_id', auth()->id())
             ->where('archiver', 0)
-            ->latest()
+            ->ordreChronologique()
             ->get();
 
         return view(
@@ -108,7 +111,7 @@ class DemandeController extends Controller
             ->where('archiver', 0)
             // N03 : même entité de validation (type explicite de l'entité).
             ->whereHas('user', fn ($q) => User::filtrerMemeEntite($q, $user))
-            ->latest()
+            ->ordreChronologique()
             ->get();
 
 
@@ -133,6 +136,11 @@ class DemandeController extends Controller
                     'archiver',
                     0
                 )
+                // D3 : dernier événement du journal (repère des demandes revenues
+                // après un rejet final), sans requête par ligne.
+                ->addSelect(['derniere_action_journal' => \App\Models\HistoriqueDemande::select('action')
+                    ->whereColumn('demande_id', 'demandes.id')->orderByDesc('id')->limit(1)])
+                ->ordreChronologique()
                 ->get();
 
             $traitees = Demande::with(
@@ -151,7 +159,7 @@ class DemandeController extends Controller
                     'archiver',
                     0
                 )
-                ->latest()
+                ->ordreChronologique()
                 ->get();
 
             $rejetees = Demande::with(
@@ -165,7 +173,7 @@ class DemandeController extends Controller
                     'archiver',
                     0
                 )
-                ->latest()
+                ->ordreChronologique()
                 ->get();
 
             $enAttenteLivraison = Demande::with(
@@ -184,7 +192,7 @@ class DemandeController extends Controller
                     'statut',
                     'En attente livraison'
                 )
-                ->latest()
+                ->ordreChronologique()
                 ->get();
 
             $enAttenteReception = Demande::with(
@@ -203,7 +211,7 @@ class DemandeController extends Controller
                     'statut',
                     'En attente réception demandeur'
                 )
-                ->latest()
+                ->ordreChronologique()
                 ->get();
 
             $cloturees = Demande::with(
@@ -222,7 +230,7 @@ class DemandeController extends Controller
                     'statut',
                     'Livrée - Demande clôturée'
                 )
-                ->latest()
+                ->ordreChronologique()
                 ->get();
 
             return view(
@@ -249,7 +257,7 @@ class DemandeController extends Controller
             'user.agence',
             'user.departement'
         ])
-            ->latest()
+            ->ordreChronologique()
             // N03 + Q3 : son entité de validation, plus les entités dont il
             // assure l'intérim.
             ->whereHas('user', fn ($q) => User::filtrerEntitesDeValidation($q, $superieur));
@@ -265,7 +273,7 @@ class DemandeController extends Controller
                 0
             )
             ->where('user_id', '!=', $superieur->id)
-            ->latest()
+            ->ordreChronologique()
             ->get();
 
         $validees = (clone $baseQuery)
@@ -276,7 +284,7 @@ class DemandeController extends Controller
                 'archiver',
                 0
             )
-            ->latest()
+            ->ordreChronologique()
             ->get();
 
         // Anomalie C : rejets ACTUELS du niveau supérieur, dans son périmètre
@@ -286,7 +294,7 @@ class DemandeController extends Controller
                 'archiver',
                 0
             )
-            ->latest()
+            ->ordreChronologique()
             ->get();
 
         return view(
@@ -378,8 +386,11 @@ class DemandeController extends Controller
 
         // pivot article_demande à gérer après
 
+        // A1 : message d'accompagnement, posé uniquement après une création
+        // (message ponctuel : affiché une seule fois, sous la confirmation).
         return redirect()->route('mes.demandes')
-            ->with('success', $seulValidateur ? 'Demande créée. '.self::MESSAGE_SECOND_VALIDATEUR : 'Demande créée');
+            ->with('success', $seulValidateur ? 'Demande créée. '.self::MESSAGE_SECOND_VALIDATEUR : 'Demande créée')
+            ->with('accompagnement', self::MESSAGE_APRES_CREATION);
     }
 
     public function edit($id)
@@ -603,6 +614,11 @@ class DemandeController extends Controller
                 );
             }
 
+            // D5 : étape respectée, y compris par accès direct à la route :
+            // saisie à l'étape du gestionnaire (y compris après un rejet final),
+            // ou modification motivée avant la validation finale.
+            abort_unless(in_array($demande->statut, ['En attente gestionnaire', 'En attente validation finale', 'En attente accord demandeur'], true), 403);
+
             // C1 : demande vide refusée (message métier maîtrisé, plus d'erreur
             // 500), quantités accordées contrôlées AVANT toute écriture.
             $lignes = ArticleDemande::where('demande_id', $demande->id)->lockForUpdate()->get();
@@ -645,6 +661,8 @@ class DemandeController extends Controller
 
             // S-13 : le message distingue la première saisie d'une modification.
             $premiereSaisie = ! $demande->validation_gestionnaire;
+            // D3 : demande revenue au gestionnaire après un rejet final (journal).
+            $apresRejetFinal = $this->journal()->estRetourneeApresRejetFinal($demande);
             $statutAvant = $demande->statut;
 
             // D8 : anciennes et nouvelles valeurs de chaque ligne saisie. Changer
@@ -762,6 +780,21 @@ class DemandeController extends Controller
             // D6 et D8 : validation du gestionnaire, ou modification motivée des
             // quantités déjà accordées ; une resaisie identique n'est pas une
             // décision et n'est pas journalisée.
+            // D3 : après un rejet final, la transmission au valideur final est
+            // toujours tracée comme une nouvelle soumission (quantités et motif
+            // de modification éventuel), distincte de la première validation.
+            if ($apresRejetFinal) {
+                $this->journal()->consigner(
+                    $demande,
+                    JournalDemandes::NOUVELLE_SOUMISSION_FINALE,
+                    $statutAvant,
+                    $motifModification,
+                    ['lignes' => $lignesSaisies, 'quantites_modifiees' => $quantitesModifiees]
+                );
+
+                return back()->with('success', 'Demande corrigée et transmise à nouveau au valideur final.');
+            }
+
             if ($premiereSaisie || $quantitesModifiees) {
                 $this->journal()->consigner(
                     $demande,
@@ -1110,6 +1143,7 @@ class DemandeController extends Controller
                     'Rejetée gestionnaire'
                 ]
             )
+            ->ordreChronologique()
             ->get();
 
         $validees = Demande::with(
@@ -1124,6 +1158,7 @@ class DemandeController extends Controller
                 'archiver',
                 0
             )
+            ->ordreChronologique()
             ->get();
 
         $rejetees = Demande::with(
@@ -1137,6 +1172,7 @@ class DemandeController extends Controller
                 'archiver',
                 0
             )
+            ->ordreChronologique()
             ->get();
 
         return view(
@@ -1175,15 +1211,18 @@ class DemandeController extends Controller
 
             $statutAvant = $demande->statut;
 
-            // Décision validée : retour « En préparation » après un rejet.
-            // D8 : les quantités accordées sont CONSERVÉES (aucune écriture sur
-            // les lignes) ; seul le gestionnaire peut ensuite les modifier.
+            // D2 (décision Q1) : le rejet final revient au GESTIONNAIRE, au statut
+            // existant « En attente gestionnaire » ; le journal (dernier événement
+            // = rejet_final) distingue ce cas. La validation du supérieur reste
+            // acquise. D4 : les quantités accordées sont CONSERVÉES (aucune
+            // écriture sur les lignes) ; le gestionnaire les corrige (motif
+            // obligatoire si elles changent) puis transmet à nouveau, ou rejette
+            // la demande vers le demandeur.
             $demande->update([
                 'validation_finale' => 0,
                 'validation_gestionnaire' => 0,
-                'validation_superieur' => 0,
                 'commentaire_validation_finale' => $motif,
-                'statut' => 'En préparation'
+                'statut' => JournalDemandes::statutApresRejet(JournalDemandes::REJET_FINAL),
             ]);
 
             $this->journal()->consigner($demande, JournalDemandes::REJET_FINAL, $statutAvant, $motif);

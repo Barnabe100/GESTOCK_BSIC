@@ -143,7 +143,7 @@ class Lot2HistoriqueRejetsTest extends TestCase
 
     // ---------------- 13 à 15 : un rejet à chaque niveau, puis correction ----------------
 
-    /** @dataProvider niveaux */
+    /** @dataProvider niveauxVersLeDemandeur */
     public function test_13_14_15_rejet_correction_nouvelle_soumission(string $niveau, string $etape, string $libelle): void
     {
         $d = $this->nouvelleDemande();
@@ -163,7 +163,7 @@ class Lot2HistoriqueRejetsTest extends TestCase
         $encadre = $this->encadreActif($d);
         $this->assertStringContainsString("Motif du rejet : ({$libelle})", $encadre);
         $this->assertStringContainsString("Motif {$niveau}", $encadre);
-        $this->assertStringContainsString('29/11/2026', $encadre);
+        $this->assertStringContainsString('29-11-2026', $encadre);
 
         $this->corriger($d, 6);
         $this->soumettre($d);
@@ -187,6 +187,49 @@ class Lot2HistoriqueRejetsTest extends TestCase
         $this->assertNull($this->encadreActif($d));
     }
 
+    /** Lot D (D2) : seuls les rejets du supérieur et du gestionnaire reviennent au demandeur. */
+    public static function niveauxVersLeDemandeur(): array
+    {
+        return array_slice(self::niveaux(), 0, 2, true);
+    }
+
+    /** Lot D (D2, D3, D4) : le rejet final revient au gestionnaire, qui corrige et transmet à nouveau. */
+    public function test_15_bis_rejet_final_correction_par_le_gestionnaire(): void
+    {
+        $d = $this->nouvelleDemande();
+        $this->validerSup($d);
+        $this->saisir($d, 8)->assertSessionHas('success');
+
+        $this->rejeter('fin', $d, 'Motif fin')->assertSessionHas('success', 'Demande rejetée.');
+        $d->refresh();
+        $this->assertSame('En attente gestionnaire', $d->statut);
+        $this->assertSame([1, 0, 0], [(int) $d->validation_superieur, (int) $d->validation_gestionnaire, (int) $d->validation_finale]);
+        $this->assertSame(8, (int) $d->articles()->first()->quantite_accordee, 'D4 : quantités conservées.');
+
+        // Motif actif identifiable (étape, auteur, date), avec la mention du retour au gestionnaire.
+        $encadre = $this->encadreActif($d);
+        $this->assertStringContainsString('Motif du rejet : (Valideur final)', $encadre);
+        $this->assertStringContainsString('Motif fin', $encadre);
+        $this->assertStringContainsString('29-11-2026', $encadre);
+        $this->assertStringContainsString('revenue au gestionnaire', $encadre);
+        // Le demandeur n'a rien à corriger (pas de rejet « à corriger » sur son tableau de bord).
+        $this->assertSame([], app(\App\TableauxDeBord\Espaces\Demandeur::class)->donnees($this->demandeur, request())['rejets']);
+
+        // Correction motivée par le gestionnaire puis nouvelle transmission.
+        $this->saisir($d, 6)->assertSessionHas('error');
+        $this->saisir($d, 6, 'Quantité corrigée')->assertSessionHas('success', 'Demande corrigée et transmise à nouveau au valideur final.');
+        $this->assertSame('En attente validation finale', $d->fresh()->statut);
+        $this->assertNull($this->encadreActif($d));
+        $this->assertSame(
+            [JournalDemandes::REJET_FINAL, JournalDemandes::NOUVELLE_SOUMISSION_FINALE],
+            array_slice($this->actions($d), -2)
+        );
+
+        $this->validerFinale($d);
+        $this->actingAs($this->gestionnaire)->from('/x')->post(route('demandes.livrer', $d))->assertSessionHas('success', 'Demande livrée');
+        $this->assertSame(1, HistoriqueDemande::where('demande_id', $d->id)->where('action', JournalDemandes::REJET_FINAL)->count());
+    }
+
     public static function niveaux(): array
     {
         return [
@@ -204,6 +247,8 @@ class Lot2HistoriqueRejetsTest extends TestCase
         $this->validerSup($d);
         $this->saisir($d, 8);
         $this->rejeter('fin', $d, 'ANCIEN-FINAL');
+        // Lot D (D2, D3) : retour au gestionnaire, qui renvoie au demandeur.
+        $this->rejeter('gest', $d, 'ANCIEN-GEST')->assertSessionHas('success');
         $this->soumettre($d);
         $this->rejeter('sup', $d, 'NOUVEAU-SUP')->assertSessionHas('success');
 
@@ -211,6 +256,7 @@ class Lot2HistoriqueRejetsTest extends TestCase
         $this->assertStringContainsString('(Supérieur hiérarchique)', $encadre);
         $this->assertStringContainsString('NOUVEAU-SUP', $encadre);
         $this->assertStringNotContainsString('ANCIEN-FINAL', $encadre);
+        $this->assertStringNotContainsString('ANCIEN-GEST', $encadre);
     }
 
     public function test_17_rejet_gestionnaire_puis_rejet_du_superieur(): void
@@ -246,6 +292,12 @@ class Lot2HistoriqueRejetsTest extends TestCase
             foreach (array_diff($attendus, [$motif]) as $ancien) {
                 $this->assertStringNotContainsString($ancien, $encadre, "Ancien motif {$ancien} réaffiché comme actif.");
             }
+            // Lot D (D2, D3) : après un rejet final, le gestionnaire renvoie au demandeur.
+            if ($niveau === 'fin') {
+                $this->rejeter('gest', $d, "G-{$motif}")->assertSessionHas('success');
+                $attendus[] = "G-{$motif}";
+                $this->assertStringContainsString("G-{$motif}", $this->encadreActif($d));
+            }
             $this->soumettre($d);
             $this->assertNull($this->encadreActif($d));
             // 30 : la saisie du gestionnaire ne fait réapparaître aucun ancien motif.
@@ -253,8 +305,11 @@ class Lot2HistoriqueRejetsTest extends TestCase
             $this->saisir($d, 8, 'ajustement');
             $this->assertNull($this->encadreActif($d));
             $this->actingAs($this->validateur)->from('/x')->put(route('demandes.rejet.finale', $d), ['motif_rejet' => 'TEMP']);
-            // remise dans l'état « En attente supérieur » pour le tour suivant
             $attendus[] = 'TEMP';
+            // remise dans l'état « En attente supérieur » pour le tour suivant
+            // (lot D : le rejet final passe par le gestionnaire).
+            $this->rejeter('gest', $d, 'TEMP-G');
+            $attendus[] = 'TEMP-G';
             $this->soumettre($d);
         }
 
@@ -379,9 +434,8 @@ class Lot2HistoriqueRejetsTest extends TestCase
 
         $this->rejeter('fin', $d, 'Revoir');
         $this->assertSame([10, 8], [(int) $ligne->fresh()->quantite, (int) $ligne->fresh()->quantite_accordee], '26-27 : rien n’est réinitialisé.');
-        $this->soumettre($d);
-        $this->assertSame([10, 8], [(int) $ligne->fresh()->quantite, (int) $ligne->fresh()->quantite_accordee], 'Conservées après la nouvelle soumission.');
-        $this->validerSup($d);
+        // Lot D (D2) : le rejet final revient directement au gestionnaire.
+        $this->assertSame('En attente gestionnaire', $d->fresh()->statut);
 
         // La valeur conservée reste proposée au gestionnaire, avec le champ du motif.
         $html = $this->actingAs($this->gestionnaire)->get(route('demandes.gestionnaire'))->getContent();
@@ -397,14 +451,13 @@ class Lot2HistoriqueRejetsTest extends TestCase
         $this->validerSup($d2);
         $this->saisir($d2, 4);
         $this->rejeter('fin', $d2, 'Revoir');
-        $this->soumettre($d2);
-        $this->validerSup($d2);
         $this->saisir($d2, 4)->assertSessionHas('success');
 
         // Modifier avec motif : accepté et historisé (anciennes et nouvelles valeurs).
         $this->saisir($d, 5, 'Arbitrage budgétaire')->assertSessionHas('success');
         $evt = HistoriqueDemande::where('demande_id', $d->id)->latest('id')->first();
-        $this->assertSame([JournalDemandes::VALIDATION_GESTIONNAIRE, 'Arbitrage budgétaire', $this->gestionnaire->id],
+        // Lot D (D3) : transmission après rejet final tracée comme nouvelle soumission au valideur final.
+        $this->assertSame([JournalDemandes::NOUVELLE_SOUMISSION_FINALE, 'Arbitrage budgétaire', $this->gestionnaire->id],
             [$evt->action, $evt->motif, (int) $evt->effectue_par]);
         $this->assertEquals([['article_id' => $this->article->id, 'article' => 'Ramette', 'quantite_demandee' => 10, 'avant' => 8, 'apres' => 5]],
             $evt->donnees['lignes']);

@@ -16,11 +16,11 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  * Mise en forme commune des états Excel, alignée sur les PDF : même titre
  * (police, taille, graisse, alignement), même période, mêmes en-têtes, mêmes
  * lignes de catégorie et de total. Les dates sont de vraies dates Excel au
- * format jj/mm/aaaa (triables et filtrables), les montants des nombres.
+ * format jj-mm-aaaa (triables et filtrables), les montants des nombres.
  */
 final class FeuilleEtat
 {
-    public const FORMAT_DATE = 'dd/mm/yyyy';
+    public const FORMAT_DATE = \App\Support\FormatDate::EXCEL;
 
     public const FORMAT_MONTANT = '#,##0';
 
@@ -129,7 +129,7 @@ final class FeuilleEtat
         }
     }
 
-    /** Vraie date Excel (nombre de série) au format jj/mm/aaaa. */
+    /** Vraie date Excel (nombre de série) au format jj-mm-aaaa. */
     public function date(string $cellule, $valeur): void
     {
         $date = FormatEtat::carbon($valeur);
