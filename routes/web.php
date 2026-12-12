@@ -290,6 +290,11 @@ Route::middleware([
         ->name('article_commande.destroy')
         ->middleware('can:preparer-commandes');
 
+    // R-03 : correction exceptionnelle du coût du stock initial (autorisée, motivée, journalisée).
+    Route::post('/articles/{article}/cout-stock-initial', [\App\Http\Controllers\CoutStockInitialController::class, 'corriger'])
+        ->name('articles.cout_stock_initial.corriger')
+        ->middleware('can:corriger-cout-stock-initial');
+
     Route::put('/articles/{id}/rebut', [ArticleController::class, 'miseRebut'])
         ->name(
             'articles.rebut'

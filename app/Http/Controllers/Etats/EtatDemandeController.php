@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Etats;
 
+use App\Etats\EtatsDemandes;
 use App\Http\Controllers\Controller;
 use App\Models\Article;
 use App\Models\Commande;
@@ -102,17 +103,19 @@ class EtatDemandeController extends Controller
     ) {
         $c = $this->criteresEtat($request, 'demandes_agence', ['agence_id' => 'nullable|integer|exists:agences,id']);
 
+        // Même critère que le PDF : au moins une ligne de demande à présenter (R-12).
         return $this->produireEtat($request, 'demandes_agence',
-            fn () => $this->requeteDemandesParAgence($c)->exists(),
-            fn () => Excel::download(
+            fn () => EtatsDemandes::etat('agence', $c),
+            fn ($etat) => Excel::download(
                 new DemandesParAgenceExport(
                     $c['date_debut'],
                     $c['date_fin'],
-                    $c['agence_id'] ?? null
+                    $c['agence_id'] ?? null,
+                    $etat
                 ),
                 'demandes_par_agence_' . Carbon::now()->format('Ymd_His') . '.xlsx'
             ),
-            fn ($existe) => ! $existe
+            fn ($etat) => count($etat['groupes']) === 0
         );
     }
 
@@ -123,59 +126,17 @@ class EtatDemandeController extends Controller
         $c = $this->criteresEtat($request, 'demandes_agence', ['agence_id' => 'nullable|integer|exists:agences,id']);
 
         return $this->produireEtat($request, 'demandes_agence',
-            fn () => $this->requeteDemandesParAgence($c)
-                ->get()
-                ->sortBy(function ($demande) {
-                    return
-                        $demande->user->agence->nom
-                        ?? '';
-                }),
-            fn ($demandes) => $this->pdfEtat('etats.demandes.demandes_par_agence', [
-                'demandes' => $demandes,
+            fn () => EtatsDemandes::etat('agence', $c),
+            fn ($etat) => $this->pdfEtat('etats.demandes.demandes_par_agence', [
+                'etat' => $etat,
                 'dateDebut' => $c['date_debut'],
                 'dateFin' => $c['date_fin'],
-            ], 'demandes_par_agence')
+            ], 'demandes_par_agence'),
+            fn ($etat) => count($etat['groupes']) === 0
         );
     }
 
-    /** Demandes livrées et clôturées de la période, filtre agence optionnel (mêmes critères que l'export Excel). */
-    private function requeteDemandesParAgence(array $c)
-    {
-        $query = Demande::with([
-            'user.agence',
-            'articles.article',
-            'articles.article.categorie'
-        ])
-            ->where('archiver', 0)
-            ->where('statut', 'Livrée - Demande clôturée')
-            ->whereBetween(
-                'date',
-                [
-                    $c['date_debut'],
-                    $c['date_fin']
-                ]
-            );
 
-        // filtre agence optionnel
-        if (
-            !empty($c['agence_id'])
-        ) {
-
-            $query->whereHas(
-                'user',
-                function ($q)
-                use ($c) {
-
-                    $q->where(
-                        'agence_id',
-                        $c['agence_id']
-                    );
-                }
-            );
-        }
-
-        return $query;
-    }
     /*
       |--------------------------------------------------------------------------
       | DEMANDES VALIDÉES
@@ -237,17 +198,19 @@ class EtatDemandeController extends Controller
     ) {
         $c = $this->criteresEtat($request, 'demandes_departement', ['departement_id' => 'nullable|integer|exists:departements,id']);
 
+        // Même critère que le PDF : au moins une ligne de demande à présenter (R-12).
         return $this->produireEtat($request, 'demandes_departement',
-            fn () => $this->requeteDemandesParDepartement($c)->exists(),
-            fn () => Excel::download(
+            fn () => EtatsDemandes::etat('departement', $c),
+            fn ($etat) => Excel::download(
                 new DemandesParDepartementExport(
                     $c['date_debut'],
                     $c['date_fin'],
-                    $c['departement_id'] ?? null
+                    $c['departement_id'] ?? null,
+                    $etat
                 ),
                 'demandes_par_departement_' . Carbon::now()->format('Ymd_His') . '.xlsx'
             ),
-            fn ($existe) => ! $existe
+            fn ($etat) => count($etat['groupes']) === 0
         );
     }
 
@@ -257,63 +220,14 @@ class EtatDemandeController extends Controller
         $c = $this->criteresEtat($request, 'demandes_departement', ['departement_id' => 'nullable|integer|exists:departements,id']);
 
         return $this->produireEtat($request, 'demandes_departement',
-            fn () => $this->requeteDemandesParDepartement($c)
-                ->get()
-                ->sortBy(
-                    function ($demande) {
-                        return
-                            $demande
-                            ->user
-                            ->departement
-                            ->nom
-                            ?? '';
-                    }
-                ),
-            fn ($demandes) => $this->pdfEtat('etats.demandes.demandes_par_departement', [
-                'demandes' => $demandes,
+            fn () => EtatsDemandes::etat('departement', $c),
+            fn ($etat) => $this->pdfEtat('etats.demandes.demandes_par_departement', [
+                'etat' => $etat,
                 'dateDebut' => $c['date_debut'],
                 'dateFin' => $c['date_fin'],
-            ], 'demandes_par_departement')
+            ], 'demandes_par_departement'),
+            fn ($etat) => count($etat['groupes']) === 0
         );
     }
 
-    /** Demandes livrées et clôturées de la période, filtre département optionnel (mêmes critères que l'export Excel). */
-    private function requeteDemandesParDepartement(array $c)
-    {
-        $query = Demande::with([
-            'user.departement',
-            'articles.article.categorie'
-        ])
-            ->where('archiver', 0)
-            ->where('statut', 'Livrée - Demande clôturée')
-            ->whereBetween(
-                'date',
-                [
-                    $c['date_debut'],
-                    $c['date_fin']
-                ]
-            );
-
-        /*
-        Filtre département optionnel
-        */
-        if (
-            !empty($c['departement_id'])
-        ) {
-
-            $query->whereHas(
-                'user',
-                function ($q)
-                use ($c) {
-
-                    $q->where(
-                        'departement_id',
-                        $c['departement_id']
-                    );
-                }
-            );
-        }
-
-        return $query;
-    }
 }

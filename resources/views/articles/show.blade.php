@@ -57,11 +57,18 @@
 
                         <label>Coût Moyen Pondéré</label>
 
+                        {{-- CMUP calculé une seule fois (calcul complet de la valorisation). --}}
+                        @php($cmup = $article->cmp)
+
                         <div class="form-control bg-light">
 
-                            {{ number_format($article->cmp, 2, ',', ' ') }}
+                            {{ \App\Etats\FormatEtat::cmup($cmup) }}
 
-                            FCFA
+                            @if ($cmup !== null)
+                                FCFA
+                            @else
+                                (non déterminable : coût manquant)
+                            @endif
 
                         </div>
 
@@ -70,6 +77,8 @@
 
 
                 </div>
+
+                @include('articles.partials.cout_stock_initial', ['article' => $article])
 
                 <div class="row">
 

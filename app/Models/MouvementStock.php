@@ -35,6 +35,13 @@ class MouvementStock extends Model
      */
     protected static function booted(): void
     {
+        // R-03 : le premier mouvement d'un article fige le coût de son stock initial.
+        static::creating(function (MouvementStock $m) {
+            if ($m->article_id !== null) {
+                \App\Stock\CoutStockInitial::figerAuPremierMouvement((int) $m->article_id);
+            }
+        });
+
         static::saving(function (MouvementStock $m) {
             if ($m->source_type === null) {
                 if ($m->source_id !== null || $m->reference_source !== null) {

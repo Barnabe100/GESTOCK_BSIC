@@ -2,209 +2,57 @@
 
 namespace App\Exports\Etats;
 
+use App\Etats\FormatEtat;
+use App\Etats\Presentation;
 use Maatwebsite\Excel\Concerns\FromArray;
-
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-
 use Maatwebsite\Excel\Concerns\WithStyles;
-
+use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-use Maatwebsite\Excel\Concerns\WithTitle;
-use Carbon\Carbon;
-
-
-
-class EtatStockExport implements
-
-    FromArray,
-
-    ShouldAutoSize,
-
-    WithStyles,
-
-    WithTitle
-
+/** État des stocks en quantité (Excel), regroupé par catégorie comme le PDF. */
+class EtatStockExport implements FromArray, WithStyles, WithTitle
 {
-
-    protected $data;
-
-    protected $dateDebut;
-
-    protected $dateFin;
-
-
-
     public function __construct(
-
-        $data,
-
-        $dateDebut,
-
-        $dateFin
-
+        protected array $data,
+        protected $dateDebut,
+        protected $dateFin
     ) {
-
-        $this->data = $data;
-
-        $this->dateDebut = $dateDebut;
-
-        $this->dateFin = $dateFin;
     }
-
-
-
-    /*
-    Données
-    */
 
     public function array(): array
     {
-
         return [];
     }
 
-
-
-    /*
-    Nom feuille
-    */
-
     public function title(): string
     {
-
         return 'Etat Stock';
     }
 
+    public function styles(Worksheet $sheet)
+    {
+        $f = new FeuilleEtat($sheet, 5);
+        $f->titre('ÉTAT DES STOCKS EN QUANTITÉ', FormatEtat::periode($this->dateDebut, $this->dateFin));
+        $f->entetes(5, ['INTITULÉ', 'STOCK EN DÉBUT DE PÉRIODE', 'ENTRÉE DE LA PÉRIODE', 'SORTIE DE LA PÉRIODE', 'STOCK EN FIN DE PÉRIODE']);
 
+        if (count($this->data) === 0) {
+            $f->aucuneDonnee(6);
+            $derniere = 6;
+        } else {
+            $derniere = $f->parCategorie(6, Presentation::parCategorie($this->data), function (int $l, array $d) use ($f) {
+                $f->texte('A'.$l, $d['article']);
+                $f->quantite('B'.$l, $d['stock_debut']);
+                $f->quantite('C'.$l, $d['entrees']);
+                $f->quantite('D'.$l, $d['sorties']);
+                $f->quantite('E'.$l, $d['stock_fin']);
+            });
+        }
 
-    /*
-    Styles + contenu
-    */
-
-    public function styles(
-
-        Worksheet $sheet
-
-    ) {
-
-        /*
-        TITRE
-        */
-
-        $sheet->mergeCells(
-            'A3:E3'
-        );
-
-
-
-        $sheet->setCellValue(
-
-            'A3',
-
-            'ETAT DES STOCKS EN QUANTITE DU '
-
-                . Carbon::parse($this->dateDebut)->format('d/m/Y')
-
-                . ' AU '
-
-                . Carbon::parse($this->dateFin)->format('d/m/Y')
-
-        );
-
-
-
-        /*
-        EN-TÊTES
-        */
-
-        $sheet->fromArray(
-
-            [
-
-                [
-
-                    // 'DATE ARTICLE',
-                    'INTITULE ARTICLE',
-
-                    'STOCK EN DEBUT DE PERIODE',
-
-                    'ENTREE DE LA PERIODE',
-
-                    'SORTIE DE LA PERIODE',
-
-                    'STOCK EN FIN DE PERIODE'
-
-                ]
-
-            ],
-
-            null,
-
-            'A5'
-
-        );
-
-
-
-        /*
-        DONNÉES
-        */
-
-        $sheet->fromArray(
-
-            $this->data,
-
-            null,
-
-            'A6'
-
-        );
-
-
-
-        /*
-        STYLE TITRE
-        */
-
-        $sheet->getStyle(
-            'A3'
-        )->applyFromArray([
-
-            'font' => [
-
-                'bold' => true,
-
-                'size' => 14
-
-            ],
-
-            'alignment' => [
-
-                'horizontal' =>
-
-                'center'
-
-            ]
-
-        ]);
-
-
-
-        /*
-        STYLE ENTÊTES
-        */
-
-        $sheet->getStyle(
-            'A5:E5'
-        )->applyFromArray([
-
-            'font' => [
-
-                'bold' => true
-
-            ]
-
-        ]);
+        $f->bordures(5, $derniere);
+        if (count($this->data) > 0) {
+            $f->filtre(5, $derniere);
+            $f->retourALaLigne(['A'], 6, $derniere);
+        }
+        $f->largeurs([40, 18, 18, 18, 18]);
     }
 }

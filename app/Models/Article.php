@@ -22,6 +22,7 @@ class Article extends Model
 
     protected $casts = [
         'parametre_le' => 'datetime',
+        'cout_stock_initial_fige_le' => 'datetime',
     ];
 
     /**
@@ -38,6 +39,14 @@ class Article extends Model
 
             if ($article->isDirty('parametre_le') && $article->getOriginal('parametre_le') !== null) {
                 $article->parametre_le = $article->getOriginal('parametre_le');
+            }
+
+            // R-03 : une fois figé, le coût du stock initial ne change que par
+            // une correction exceptionnelle (autorisée, motivée, journalisée).
+            if ($article->getOriginal('cout_stock_initial_fige_le') !== null
+                && $article->isDirty(['cout_stock_initial', 'cout_stock_initial_fige_le'])
+                && ! \App\Stock\CoutStockInitial::correctionEnCours()) {
+                throw new \LogicException('Le coût du stock initial est figé : seule une correction exceptionnelle peut le modifier.');
             }
         });
     }
@@ -103,42 +112,16 @@ class Article extends Model
     }
 
 
-    public function getCmpAttribute()
+    /**
+     * CMUP courant (coût moyen unitaire pondéré permanent, à la date du jour),
+     * calculé par App\Etats\Valorisation comme dans les états : stock initial
+     * au prix de la fiche, puis recalcul à chaque entrée valorisée. Null si le
+     * CMUP n'est pas déterminable (prix manquant), jamais un zéro inventé.
+     */
+    public function getCmpAttribute(): ?float
     {
-        $entrees = $this->mouvements()
-            ->where(
-                'type',
-                'ENTREE'
-            )
-            ->whereNotNull(
-                'prix_unitaire'
-            )
-            ->get();
-
-        $quantiteTotale =
-            $entrees->sum(
-                'quantite'
-            );
-
-        if ($quantiteTotale == 0) {
-
-            return 0;
-        }
-
-        $valeurTotale =
-            $entrees->sum(function ($mouvement) {
-
-                return
-                    $mouvement->quantite
-                    *
-                    $mouvement->prix_unitaire;
-            });
-
-        return round(
-            $valeurTotale
-                /
-                $quantiteTotale,
-            2
+        return \App\Etats\Valorisation::cmupPresente(
+            \App\Etats\Valorisation::pour([$this])->cmupA((int) $this->id, now()->toDateString())
         );
     }
 

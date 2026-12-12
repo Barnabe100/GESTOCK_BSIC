@@ -100,12 +100,8 @@ trait GenereEtats
      */
     protected function stockInitialPertinent($article, $dateReference)
     {
-        if ($article->created_at !== null
-            && $article->created_at->toDateString() > Carbon::parse($dateReference)->toDateString()) {
-            return 0;
-        }
-
-        return $article->stock_initial;
+        // Règle unique, partagée par les états et la valorisation.
+        return \App\Etats\Valorisation::stockInitialCompte($article, $dateReference);
     }
 
     /**

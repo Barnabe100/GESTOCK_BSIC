@@ -45,6 +45,8 @@ class RolesAndPermissionsSeeder extends Seeder
 
             // STOCK
             'gerer-stock',
+            // R-03 : correction exceptionnelle du coût du stock initial (SuperAdmin uniquement)
+            'corriger-cout-stock-initial',
 
             // UTILISATEURS
             'gerer-utilisateurs',

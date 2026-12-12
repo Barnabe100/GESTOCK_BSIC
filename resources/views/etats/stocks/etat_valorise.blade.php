@@ -1,270 +1,95 @@
+@php
+    use App\Etats\FormatEtat;
+    use App\Etats\Presentation;
+    use App\Etats\Classement;
+    $cles = ['stock_debut_valeur', 'entree_valeur', 'sortie_valeur', 'stock_fin_valeur'];
+    $etat = Presentation::parCategorie($data, $cles);
+    $partiel = collect($etat['totaux'])->contains(fn ($t) => $t['partiel']);
+@endphp
 <!DOCTYPE html>
-
 <html>
 
 <head>
-
     <meta charset="utf-8">
-
-    <style>
-        body {
-            font-family: sans-serif;
-            font-size: 11px;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        th,
-        td {
-            border: 1px solid #000;
-            padding: 4px;
-            text-align: center;
-        }
-
-        .header-table td {
-            border: none;
-        }
-    </style>
-
+    <title>État valorisé des stocks</title>
+    @include('etats.pdf.styles', ['taille' => 10])
 </head>
 
 <body>
-
-    <table class="header-table">
-
-        <tr>
-
-            <td width="20%">
-
-                <img src="{{ public_path('assets/BSICBF-1.png') }}" width="100">
-                <!-- LOGO -->
-                {{-- <img src="{{ asset('assets/bsic.png') }}" alt="Logo" class="img-fluid mb-4" width="210"> --}}
-
-            </td>
-
-            @php
-                use Carbon\Carbon;
-            @endphp
-
-            <td width="80%">
-
-                <h3>
-
-                    ETAT VALORISE DES STOCKS
-
-                </h3>
-
-                <strong>
-                    DU
-                    {{ Carbon::parse($dateDebut)->format('d/m/Y') }}
-                    AU
-                    {{ Carbon::parse($dateFin)->format('d/m/Y') }}
-                </strong>
-
-            </td>
-
-        </tr>
-
-    </table>
-
-
+    @include('etats.pdf.entete', ['titre' => 'ÉTAT VALORISÉ DES STOCKS', 'periode' => FormatEtat::periode($dateDebut, $dateFin)])
 
     <table>
-
         <thead>
-
             <tr>
-
-                {{-- <th rowspan="2">
-
-                    DATE
-
-                </th> --}}
-
-                <th rowspan="2">
-
-                    INTITULE
-
-                </th>
-
-                <th colspan="2">
-
-                    STOCK EN DEBUT
-                    DE PERIODE
-
-                </th>
-
-                <th colspan="2">
-
-                    ENTREE DE LA
-                    PERIODE
-
-                </th>
-
-                <th colspan="2">
-
-                    SORTIE DE LA
-                    PERIODE
-
-                </th>
-
-                <th colspan="2">
-
-                    STOCK EN FIN
-                    DE PERIODE
-
-                </th>
-
+                <th rowspan="2">INTITULÉ</th>
+                <th colspan="2">STOCK EN DÉBUT DE PÉRIODE</th>
+                <th colspan="2">ENTRÉE DE LA PÉRIODE</th>
+                <th colspan="2">SORTIE DE LA PÉRIODE</th>
+                <th colspan="2">STOCK EN FIN DE PÉRIODE</th>
             </tr>
-
             <tr>
-
-                <th>
-
-                    QTE
-
-                </th>
-
-                <th>
-
-                    VALEUR
-
-                </th>
-
-                <th>
-
-                    QTE
-
-                </th>
-
-                <th>
-
-                    VALEUR
-
-                </th>
-
-                <th>
-
-                    QTE
-
-                </th>
-
-                <th>
-
-                    VALEUR
-
-                </th>
-
-                <th>
-
-                    QTE
-
-                </th>
-
-                <th>
-
-                    VALEUR
-
-                </th>
-
+                <th>QTÉ</th>
+                <th>VALEUR</th>
+                <th>QTÉ</th>
+                <th>VALEUR</th>
+                <th>QTÉ</th>
+                <th>VALEUR</th>
+                <th>QTÉ</th>
+                <th>VALEUR</th>
             </tr>
-
         </thead>
-
         <tbody>
-
             @if (count($data) == 0)
-                <tr>
-
-                    <td colspan="4"
-                        style="
-            font-weight:bold;
-            background-color:#f2f2f2;
-            color:#c0392b;
-            text-align:center;
-            ">
-
-                        AUCUNE DONNÉE DISPONIBLE
-                        POUR LA PÉRIODE SÉLECTIONNÉE
-
-                    </td>
-
+                <tr class="aucune-donnee">
+                    <td colspan="9">AUCUNE DONNÉE DISPONIBLE POUR LA PÉRIODE SÉLECTIONNÉE</td>
                 </tr>
             @endif
 
-            @foreach ($data as $ligne)
-                <tr>
-
-                    {{-- <td>
-
-                        {{ $ligne['date'] }}
-
-                    </td> --}}
-
-                    <td>
-
-                        {{ $ligne['article'] }}
-
-                    </td>
-
-                    <td>
-
-                        {{ $ligne['stock_debut_qte'] }}
-
-                    </td>
-
-                    <td>
-
-                        {{ number_format($ligne['stock_debut_valeur'], 2, ',', ' ') }}
-
-                    </td>
-
-                    <td>
-
-                        {{ $ligne['entree_qte'] }}
-
-                    </td>
-
-                    <td>
-
-                        {{ number_format($ligne['entree_valeur'], 2, ',', ' ') }}
-
-                    </td>
-
-                    <td>
-
-                        {{ $ligne['sortie_qte'] }}
-
-                    </td>
-
-                    <td>
-
-                        {{ number_format($ligne['sortie_valeur'], 2, ',', ' ') }}
-
-                    </td>
-
-                    <td>
-
-                        {{ $ligne['stock_fin_qte'] }}
-
-                    </td>
-
-                    <td>
-
-                        {{ number_format($ligne['stock_fin_valeur'], 2, ',', ' ') }}
-
-                    </td>
-
+            @foreach ($etat['groupes'] as $categorie => $groupe)
+                <tr class="ligne-categorie">
+                    <td colspan="9">CATÉGORIE : {{ Classement::majuscules($categorie) }}</td>
+                </tr>
+                @foreach ($groupe['lignes'] as $ligne)
+                    <tr>
+                        <td>{{ $ligne['article'] }}</td>
+                        <td>{{ FormatEtat::quantite($ligne['stock_debut_qte']) }}</td>
+                        <td>{{ FormatEtat::montant($ligne['stock_debut_valeur']) }}</td>
+                        <td>{{ FormatEtat::quantite($ligne['entree_qte']) }}</td>
+                        <td>{{ FormatEtat::montant($ligne['entree_valeur']) }}</td>
+                        <td>{{ FormatEtat::quantite($ligne['sortie_qte']) }}</td>
+                        <td>{{ FormatEtat::montant($ligne['sortie_valeur']) }}</td>
+                        <td>{{ FormatEtat::quantite($ligne['stock_fin_qte']) }}</td>
+                        <td>{{ FormatEtat::montant($ligne['stock_fin_valeur']) }}</td>
+                    </tr>
+                @endforeach
+                <tr class="ligne-total">
+                    {{-- Libellé étendu sur la colonne de quantité vide qui le suit (lisibilité). --}}
+                    <td class="libelle" colspan="2">TOTAL CATÉGORIE {{ Classement::majuscules($categorie) }}</td>
+                    @foreach ($cles as $cle)
+                        @if (! $loop->first)
+                            <td></td>
+                        @endif
+                        <td>{{ Presentation::total($groupe['totaux'][$cle]) }}</td>
+                    @endforeach
                 </tr>
             @endforeach
 
+            @if (count($data))
+                <tr class="ligne-total-groupe">
+                    {{-- Libellé étendu sur la colonne de quantité vide qui le suit (lisibilité). --}}
+                    <td class="libelle" colspan="2">TOTAL GÉNÉRAL</td>
+                    @foreach ($cles as $cle)
+                        @if (! $loop->first)
+                            <td></td>
+                        @endif
+                        <td>{{ Presentation::total($etat['totaux'][$cle]) }}</td>
+                    @endforeach
+                </tr>
+            @endif
         </tbody>
-
     </table>
 
+    @include('etats.pdf.notes', ['lacunes' => $lacunes ?? [], 'totalPartiel' => $partiel])
 </body>
 
 </html>

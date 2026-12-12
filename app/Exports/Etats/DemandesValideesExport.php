@@ -5,10 +5,11 @@ namespace App\Exports\Etats;
 use App\Models\Demande;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class DemandesValideesExport implements FromCollection, WithHeadings, WithStyles
+class DemandesValideesExport implements FromCollection, WithHeadings, WithStyles, WithCustomStartCell
 {
     /**
      * 🔥 DONNÉES
@@ -54,19 +55,26 @@ class DemandesValideesExport implements FromCollection, WithHeadings, WithStyles
         ];
     }
 
+    /** Titre commun en ligne 3 ; en-têtes en ligne 5 ; données à partir de la ligne 6. */
+    public function startCell(): string
+    {
+        return 'A5';
+    }
+
     /**
-     * 🔥 STYLE
+     * Titre commun des états, en-têtes en gras, dates converties en vraies
+     * dates Excel (jj/mm/aaaa) ; colonnes et données inchangées.
      */
     public function styles(Worksheet $sheet)
     {
-        return [
-
-            1 => [
-                'font' => [
-                    'bold' => true
-                ]
-            ]
-
-        ];
+        $f = new FeuilleEtat($sheet, 4);
+        $f->titre('ÉTAT DES DEMANDES VALIDÉES');
+        $f->styleEntete('A5:D5');
+        $derniere = $sheet->getHighestRow();
+        $f->datesColonne('B', 6, $derniere);
+        $f->bordures(5, $derniere);
+        $f->filtre(5, $derniere);
+        $f->retourALaLigne(['A', 'C'], 6, $derniere);
+        $f->largeurs([36, 14, 28, 14]);
     }
 }

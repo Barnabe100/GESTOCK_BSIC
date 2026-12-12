@@ -1,187 +1,73 @@
+@php
+    use App\Etats\FormatEtat;
+    use App\Etats\Presentation;
+    use App\Etats\Classement;
+    $etat = Presentation::parCategorie($data, ['valeur'], ['date', 'mouvement_id']);
+@endphp
 <!DOCTYPE html>
-
 <html>
 
 <head>
-
     <meta charset="utf-8">
-
-    <title>
-
-        Etat des sorties de stock
-
-    </title>
-
-    <style>
-        body {
-            font-family: sans-serif;
-            font-size: 12px;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        th,
-        td {
-            border: 1px solid #000;
-            padding: 5px;
-            text-align: center;
-        }
-
-        .header-table td {
-            border: none;
-        }
-
-        h3 {
-            margin: 0;
-        }
-    </style>
-
+    <title>État des sorties de stock</title>
+    @include('etats.pdf.styles', ['taille' => 11])
 </head>
 
 <body>
-
-    <table class="header-table">
-
-        <tr>
-
-            <td width="20%">
-
-                <img src="{{ public_path('assets/BSICBF-1.png') }}" width="100">
-                <!-- LOGO -->
-
-            </td>
-            @php
-                use Carbon\Carbon;
-            @endphp
-
-            <td width="80%" align="center">
-
-                <h3>
-
-                    ETAT DES SORTIES DE STOCK
-
-                </h3>
-
-                <strong>
-                    DU
-                    {{ Carbon::parse($dateDebut)->format('d/m/Y') }}
-                    AU
-                    {{ Carbon::parse($dateFin)->format('d/m/Y') }}
-                </strong>
-
-            </td>
-
-        </tr>
-
-    </table>
-
+    @include('etats.pdf.entete', ['titre' => 'ÉTAT DES SORTIES DE STOCK', 'periode' => FormatEtat::periode($dateDebut, $dateFin)])
 
     <table>
-
         <thead>
-
             <tr>
-
-                <th rowspan="2">
-
-                    DATE
-
-                </th>
-
-                <th rowspan="2">
-
-                    INTITULE
-
-                </th>
-
-                <th colspan="2">
-
-                    SORTIE DE LA PERIODE
-
-                </th>
-
+                <th rowspan="2" style="width: 14%;">DATE</th>
+                <th rowspan="2">INTITULÉ</th>
+                <th colspan="2">SORTIE DE LA PÉRIODE</th>
             </tr>
-
             <tr>
-
-                <th>
-
-                    QUANTITE
-
-                </th>
-
-                <th>
-
-                    VALEUR
-
-                </th>
-
+                <th style="width: 14%;">QUANTITÉ</th>
+                <th style="width: 20%;">VALEUR</th>
             </tr>
-
         </thead>
-
         <tbody>
-
             @if (count($data) == 0)
-
-                <tr>
-
-                    <td colspan="3"
-                        style="
-                    font-weight:bold;
-                    background-color:#f2f2f2;
-                    color:#c0392b;
-                    text-align:center;
-                ">
-
-                        AUCUNE DONNÉE DISPONIBLE
-                        POUR LA PÉRIODE SÉLECTIONNÉE
-
-                    </td>
-
+                <tr class="aucune-donnee">
+                    <td colspan="4">AUCUNE DONNÉE DISPONIBLE POUR LA PÉRIODE SÉLECTIONNÉE</td>
                 </tr>
-            @else
-                @foreach (collect($data)->groupBy('article') as $article => $lignes)
-                    <tr>
+            @endif
 
-                        <td colspan="4"
-                            style="
-                            font-weight:bold;
-                            background-color:#f2f2f2;
-                            text-align:left;
-                        ">
-
-                            INTITULE :
-                            {{ strtoupper($article) }}
-
-                        </td>
-
+            @foreach ($etat['groupes'] as $categorie => $groupe)
+                <tr class="ligne-categorie">
+                    <td colspan="4">CATÉGORIE : {{ Classement::majuscules($categorie) }}</td>
+                </tr>
+                @foreach (collect($groupe['lignes'])->groupBy('article_id') as $lignes)
+                    <tr class="ligne-groupe">
+                        <td colspan="4">INTITULÉ : {{ Classement::majuscules($lignes->first()['article']) }}</td>
                     </tr>
-
                     @foreach ($lignes as $ligne)
                         <tr>
-
-                            <td>{{ $ligne['date'] }}</td>
-
+                            <td class="nowrap">{{ FormatEtat::date($ligne['date']) }}</td>
                             <td>{{ $ligne['article'] }}</td>
-
-                            <td>{{ $ligne['quantite'] }}</td>
-
-                            <td>{{ number_format($ligne['valeur'], 2, ',', ' ') }}</td>
-
+                            <td>{{ FormatEtat::quantite($ligne['quantite']) }}</td>
+                            <td>{{ FormatEtat::montant($ligne['valeur']) }}</td>
                         </tr>
                     @endforeach
                 @endforeach
+                <tr class="ligne-total">
+                    <td colspan="3" class="libelle">TOTAL CATÉGORIE {{ Classement::majuscules($categorie) }}</td>
+                    <td>{{ Presentation::total($groupe['totaux']['valeur']) }}</td>
+                </tr>
+            @endforeach
 
+            @if (count($data))
+                <tr class="ligne-total-groupe">
+                    <td colspan="3" class="libelle">TOTAL GÉNÉRAL</td>
+                    <td>{{ Presentation::total($etat['totaux']['valeur']) }}</td>
+                </tr>
             @endif
-
         </tbody>
-
     </table>
 
+    @include('etats.pdf.notes', ['lacunes' => $lacunes ?? [], 'totalPartiel' => $etat['totaux']['valeur']['partiel']])
 </body>
 
 </html>

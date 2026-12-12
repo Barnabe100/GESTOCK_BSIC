@@ -2,32 +2,25 @@
 
 namespace App\Exports\Etats;
 
+use App\Etats\FormatEtat;
+use App\Etats\Presentation;
 use Maatwebsite\Excel\Concerns\FromArray;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Style\Border;
-use Carbon\Carbon;
 
-class EtatStockFinalExport implements
-    FromArray,
-    ShouldAutoSize,
-    WithStyles,
-    WithTitle
+/**
+ * État de stock final (Excel) : mêmes données, colonnes, classement et totaux
+ * que le PDF (DATE | INTITULÉ | QUANTITÉ | CMUP | VALEUR, par catégorie).
+ */
+class EtatStockFinalExport implements FromArray, WithStyles, WithTitle
 {
-    protected $data;
-    protected $dateDebut;
-    protected $dateFin;
-
     public function __construct(
-        $data,
-        $dateDebut,
-        $dateFin
+        protected array $data,
+        protected $dateDebut,
+        protected $dateFin,
+        protected array $lacunes = []
     ) {
-        $this->data = $data;
-        $this->dateDebut = $dateDebut;
-        $this->dateFin = $dateFin;
     }
 
     public function array(): array
@@ -40,252 +33,37 @@ class EtatStockFinalExport implements
         return 'Stock Final';
     }
 
-    public function styles(
-        Worksheet $sheet
-    ) {
+    public function styles(Worksheet $sheet)
+    {
+        $f = new FeuilleEtat($sheet, 5);
+        $f->titre('ÉTAT DE STOCK FINAL', FormatEtat::periode($this->dateDebut, $this->dateFin));
 
-        /*
-        Titre
-        */
+        $sheet->mergeCells('A5:A6');
+        $sheet->mergeCells('B5:B6');
+        $sheet->mergeCells('C5:E5');
+        $f->entetes(5, ['DATE', 'INTITULÉ', 'STOCK EN FIN DE PÉRIODE', null, null]);
+        $f->entetes(6, [null, null, 'QUANTITÉ', 'CMUP', 'VALEUR']);
 
-        $sheet->mergeCells(
-            'A3:D3'
-        );
-
-        $sheet->setCellValue(
-
-            'A3',
-
-            'ETAT DE STOCK FINAL DU '
-
-                . Carbon::parse($this->dateDebut)->format('d/m/Y')
-
-                . ' AU '
-
-                . Carbon::parse($this->dateFin)->format('d/m/Y')
-
-        );
-
-        /*
-        Entêtes fusionnés
-        */
-
-        $sheet->mergeCells(
-            'A5:A6'
-        );
-
-        $sheet->mergeCells(
-            'B5:B6'
-        );
-
-        $sheet->mergeCells(
-            'C5:D5'
-        );
-
-        $sheet->setCellValue(
-            'A5',
-            'DATE'
-        );
-
-        $sheet->setCellValue(
-            'B5',
-            'INTITULE'
-        );
-
-        $sheet->setCellValue(
-            'C5',
-            'STOCK EN FIN DE LA PERIODE'
-        );
-
-        $sheet->setCellValue(
-            'C6',
-            'QUANTITE'
-        );
-
-        $sheet->setCellValue(
-            'D6',
-            'VALEUR'
-        );
-
-        /*
-        Données
-        */
-
-        $ligne = 7;
-
-        foreach (
-            $this->data
-            as
-            $item
-        ) {
-
-            $sheet->setCellValue(
-                'A' . $ligne,
-                $item['date']
-            );
-
-            $sheet->setCellValue(
-                'B' . $ligne,
-                $item['article']
-            );
-
-            $sheet->setCellValue(
-                'C' . $ligne,
-                $item['quantite']
-            );
-
-            $sheet->setCellValue(
-                'D' . $ligne,
-                $item['valeur']
-            );
-
-            $ligne++;
+        $etat = Presentation::parCategorie($this->data, ['valeur']);
+        if (count($this->data) === 0) {
+            $f->aucuneDonnee(7);
+            $derniere = 7;
+        } else {
+            $derniere = $f->parCategorie(7, $etat, function (int $l, array $d) use ($f) {
+                $f->date('A'.$l, $d['date']);
+                $f->texte('B'.$l, $d['article']);
+                $f->quantite('C'.$l, $d['quantite']);
+                $f->cmup('D'.$l, $d['cmp']);
+                $f->montant('E'.$l, $d['valeur']);
+            }, [5 => 'valeur']);
         }
 
-        //Condition pour verifier si les données sont disponibles
-        if (
-            count($this->data) == 0
-        ) {
-
-            $sheet->mergeCells(
-                'A7:D7'
-            );
-
-            $sheet->setCellValue(
-
-                'A7',
-
-                'AUCUNE DONNEE DISPONIBLE POUR LA PERIODE SELECTIONNEE'
-
-            );
-
-            $sheet->getStyle(
-                'A7'
-            )->applyFromArray([
-
-                'font' => [
-
-                    'bold' => true,
-                    'size' => 12
-
-                ],
-
-                'alignment' => [
-
-                    'horizontal' => 'center'
-
-                ],
-
-                'fill' => [
-
-                    'fillType' =>
-                    \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-
-                    'startColor' => [
-
-                        'rgb' => 'D9D9D9'
-
-                    ]
-
-                ]
-
-            ]);
+        $f->bordures(5, $derniere);
+        if (count($this->data) > 0) {
+            $f->filtre(6, $derniere);
+            $f->retourALaLigne(['B'], 7, $derniere);
         }
-
-        /*
-        Style titre
-        */
-
-        $sheet->getStyle(
-            'A3:D3'
-        )->applyFromArray([
-
-            'font' => [
-
-                'bold' => true,
-                'size' => 14
-
-            ],
-
-            'alignment' => [
-
-                'horizontal' => 'center'
-
-            ]
-
-        ]);
-
-        /*
-        Style entêtes
-        */
-
-        $sheet->getStyle(
-            'A5:D6'
-        )->applyFromArray([
-
-            'font' => [
-
-                'bold' => true
-
-            ],
-
-            'alignment' => [
-
-                'horizontal' => 'center',
-                'vertical' => 'center'
-
-            ]
-
-        ]);
-
-        /*
-        Bordures
-        */
-
-        $sheet->getStyle(
-            'A5:D' . ($ligne - 1)
-        )->applyFromArray([
-
-            'borders' => [
-
-                'allBorders' => [
-
-                    'borderStyle' =>
-                    Border::BORDER_THIN
-
-                ]
-
-            ]
-
-        ]);
-
-        /*
-        Format valeur monétaire
-        */
-
-        $sheet->getStyle(
-            'D7:D' . ($ligne - 1)
-        )
-            ->getNumberFormat()
-            ->setFormatCode(
-                '#,##0.00'
-            );
-
-        /*
-        Centrage du bloc fusionné
-        */
-
-        $sheet->getStyle(
-            'C5:D5'
-        )->applyFromArray([
-
-            'alignment' => [
-
-                'horizontal' => 'center',
-                'vertical' => 'center'
-
-            ]
-
-        ]);
+        $f->notes($derniere + 1, $this->lacunes, $etat['totaux']['valeur']['partiel']);
+        $f->largeurs([14, 40, 14, 16, 18]);
     }
 }

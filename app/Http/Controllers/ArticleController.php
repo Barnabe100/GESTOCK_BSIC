@@ -118,6 +118,10 @@ class ArticleController extends Controller
         // Mise à jour depuis le popup Stock
         if ($request->has('stock_initial')) {
 
+            // R-03 : le prix saisi ici est le prix ACTUEL de la fiche ; il ne
+            // modifie jamais un coût de stock initial déjà figé.
+            $ancienStockInitial = (int) ($article->stock_initial ?? 0);
+
             $article->update([
 
                 'prix_unitaire'    => $request->prix_unitaire,
@@ -129,6 +133,8 @@ class ArticleController extends Controller
                 'stock_securite'   => $request->stock_securite,
 
             ]);
+
+            \App\Stock\CoutStockInitial::figerAuParametrage($article, $ancienStockInitial);
 
             return redirect()
                 ->route('articles.index')

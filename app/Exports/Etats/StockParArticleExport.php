@@ -2,69 +2,55 @@
 
 namespace App\Exports\Etats;
 
-use App\Models\Article;
+use App\Etats\EtatsArticles;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class StockParArticleExport implements FromCollection, WithHeadings, WithStyles
+/** État du stock par article (Excel) : mêmes articles, ordre et colonnes que le PDF. */
+class StockParArticleExport implements FromCollection, WithHeadings, WithStyles, WithCustomStartCell
 {
     public function collection()
     {
-        return Article::where('archiver', 0)
-            ->get()
-            ->map(function ($article) {
-
-                return [
-
-                    'code' => $article->code,
-
-                    'designation' => $article->designation,
-
-                    'categorie' =>
-                    $article->categorie->libelle ?? '',
-
-                    'stock_disponible' =>
-                    $article->stock_disponible,
-
-                    'stock_securite' =>
-                    $article->stock_securite,
-
-                    'etat_stock' =>
-                    $article->stock_disponible
-                        <= $article->stock_securite
-                        ? 'Critique'
-                        : 'Disponible',
-
-                ];
-            });
+        return EtatsArticles::stockParArticle()->map(fn ($article) => [
+            'code' => $article->code,
+            // La désignation d'un article est son libellé (aucune colonne « designation »).
+            'designation' => $article->libelle,
+            'categorie' => $article->categorie->libelle ?? '',
+            'stock_disponible' => $article->stock_disponible,
+            'stock_securite' => $article->stock_securite,
+            'etat_stock' => EtatsArticles::etatStock($article),
+        ]);
     }
 
     public function headings(): array
     {
         return [
-
             'Code',
             'Désignation',
             'Catégorie',
             'Stock disponible',
             'Stock sécurité',
-            'État stock'
-
+            'État stock',
         ];
+    }
+
+    public function startCell(): string
+    {
+        return 'A5';
     }
 
     public function styles(Worksheet $sheet)
     {
-        return [
-
-            1 => [
-                'font' => [
-                    'bold' => true
-                ]
-            ]
-
-        ];
+        $f = new FeuilleEtat($sheet, 6);
+        $f->titre('ÉTAT DU STOCK PAR ARTICLE');
+        $f->styleEntete('A5:F5');
+        $derniere = $sheet->getHighestRow();
+        $f->bordures(5, $derniere);
+        $f->filtre(5, $derniere);
+        $f->retourALaLigne(['B', 'C'], 6, $derniere);
+        $f->largeurs([14, 36, 28, 16, 16, 14]);
     }
 }

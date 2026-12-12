@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Etats;
 
+use App\Etats\EtatsArticles;
 use App\Http\Controllers\Controller;
 
 use App\Models\Article;
@@ -36,13 +37,9 @@ class EtatArticleController extends Controller
     // 🔥 PDF
     public function stockParArticlePdf(Request $request)
     {
-        // Hors menu (menu « articles » en commentaire). Requête métier inchangée.
+        // Hors menu (menu « articles » en commentaire). Périmètre inchangé ; tri par catégorie puis intitulé.
         return $this->produireEtat($request, '',
-            fn () => Article::with([
-                'categorie'
-            ])
-                ->where('archiver', 0)
-                ->get(),
+            fn () => EtatsArticles::stockParArticle(),
             fn ($articles) => $this->pdfEtat('etats.articles.stock_par_article', compact('articles'), 'stock_par_article')
         );
     }
