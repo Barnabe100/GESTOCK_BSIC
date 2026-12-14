@@ -13,7 +13,7 @@
                 <h5>Détail commande</h5>
                 @if ($commande->user_id == auth()->id())
                     <a href="{{ route('commandes.index') }}" class="btn btn-light btn-sm">
-                        ← Retour
+                        <i class="fas fa-arrow-left"></i> Retour
                     </a>
                 @endif
             </div>

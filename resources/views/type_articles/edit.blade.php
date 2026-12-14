@@ -36,8 +36,9 @@
                     <!-- LIGNE 1 -->
                     <div class="row">
 
+                        {{-- Lot G : code court et libellé sur une ligne, description sur toute la largeur. --}}
                         <!-- CODE -->
-                        <div class="col-md-6 mb-3">
+                        <div class="col-md-4 mb-3">
                             <label class="form-label">Code</label>
 
                             {{-- Complément E5 : code jamais transformé automatiquement ; verrouillé dès que des
@@ -74,7 +75,7 @@
                         </div>
 
                         <!-- LIBELLE -->
-                        <div class="col-md-6 mb-3">
+                        <div class="col-md-8 mb-3">
                             <label class="form-label">Libellé</label>
 
                             <input type="text" name="libelle" class="form-control @error('libelle') is-invalid @enderror"
@@ -93,7 +94,7 @@
                     <div class="row">
 
                         <!-- DESCRIPTION -->
-                        <div class="col-md-6 mb-3">
+                        <div class="col-md-12 mb-3">
 
                             <label class="form-label">Description</label>
 
@@ -109,18 +110,7 @@
 
                     </div>
 
-                    <!-- BOUTONS -->
-                    <div style="display: flex; gap: 10px;">
-
-                        <button type="submit" class="btn btn-success">
-                            Enregistrer
-                        </button>
-
-                        <a href="{{ route('type-articles.index') }}" class="btn btn-secondary">
-                            Retour
-                        </a>
-
-                    </div>
+                    <x-actions-formulaire :retour="route('type-articles.index')" />
 
                 </form>
 

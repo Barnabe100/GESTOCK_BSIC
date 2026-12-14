@@ -44,8 +44,8 @@
 
                     </div>
 
-                    <button class="btn btn-success">Enregistrer</button>
-                    <a href="{{ route('mes.demandes') }}" class="btn btn-secondary">Retour</a>
+                    {{-- Lot G : boutons regroupés et homogènes. --}}
+                    <x-actions-formulaire :retour="route('mes.demandes')" />
 
                 </form>
 

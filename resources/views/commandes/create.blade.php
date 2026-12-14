@@ -75,10 +75,8 @@
 
                     </div>
 
-                    <button class="btn btn-success">Enregistrer</button>
-                    <a href="{{ route('commandes.index') }}" class="btn btn-secondary">
-                        Retour
-                    </a>
+                    {{-- Lot G : boutons regroupés et homogènes. --}}
+                    <x-actions-formulaire :retour="route('commandes.index')" />
 
                 </form>
 

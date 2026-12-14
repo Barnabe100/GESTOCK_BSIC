@@ -12,7 +12,7 @@
                 <h5 class="mb-0">Remplaçants temporaires de validation</h5>
 
                 <a href="{{ route('users.index') }}" class="btn btn-light btn-sm">
-                    ← Retour
+                    <i class="fas fa-arrow-left"></i> Retour
                 </a>
             </div>
 
@@ -98,7 +98,8 @@
 
                     </div>
 
-                    <button class="btn btn-success">Enregistrer</button>
+                    {{-- Lot G : boutons regroupés et homogènes. --}}
+                    <x-actions-formulaire :retour="route('users.index')" />
 
                 </form>
 

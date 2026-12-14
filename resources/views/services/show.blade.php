@@ -4,62 +4,32 @@
 
 @section('content')
 
-<div class="container-fluid mt-4">
-    <div class="card shadow-sm">
+    <div class="container-fluid mt-4">
+        <div class="card shadow-sm">
 
-        <div class="card-header bg-primary text-white d-flex justify-content-between">
-            <h5>Détail du service</h5>
-
-            <a href="{{ route('services.index') }}" class="btn btn-light btn-sm">
-                ← Retour
-            </a>
-        </div>
-
-        <div class="card-body">
-
-            <div class="row">
-
-                {{-- Lot F : le code n’est plus demandé ni affiché (les anciens codes restent en base, historique). --}}
-
-                <div class="col-md-6 mb-3">
-                    <label>Nom</label>
-                    <div class="form-control bg-light">
-                        {{ $service->nom }}
-                    </div>
-                </div>
-
-            </div>
-
-            <div class="row">
-
-                <div class="col-md-6 mb-3">
-                    <label>Localisation</label>
-                    <div class="form-control bg-light">
-                        {{ $service->localisation }}
-                    </div>
-                </div>
-
-                <div class="col-md-6 mb-3">
-                    <label>Département</label>
-                    <div class="form-control bg-light">
-                        {{ $service->departement->nom ?? '' }}
-                    </div>
-                </div>
-
-            </div>
-
-            <div class="d-flex justify-content-between">
-                <a href="{{ route('services.index') }}" class="btn btn-secondary">
-                    ← Retour
-                </a>
-
-                <a href="{{ route('services.edit', $service->id) }}" class="btn btn-warning">
-                    <i class="fas fa-edit"></i>
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Détail du service</h5>
+                <a href="{{ route('services.index') }}" class="btn btn-light btn-sm">
+                    <i class="fas fa-arrow-left"></i> Retour
                 </a>
             </div>
 
+            <div class="card-body">
+
+                {{-- Lot F : le code n’est plus affiché. Lot G : même disposition que le formulaire. --}}
+                <div class="row">
+                    <x-champ-lecture label="Nom">{{ $service->nom }}</x-champ-lecture>
+                    <x-champ-lecture label="Localisation">{{ $service->localisation }}</x-champ-lecture>
+                </div>
+
+                <div class="row">
+                    <x-champ-lecture label="Département" col="col-md-12">{{ $service->departement->nom ?? '' }}</x-champ-lecture>
+                </div>
+
+                <x-actions-fiche :retour="route('services.index')" :modifier="route('services.edit', $service->id)" />
+
+            </div>
         </div>
     </div>
-</div>
 
 @endsection

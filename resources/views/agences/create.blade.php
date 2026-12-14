@@ -8,7 +8,7 @@
         <div class="card shadow-sm">
 
             <div class="card-header bg-primary text-white">
-                <h5>Créer une agence</h5>
+                <h5 class="mb-0">Créer une agence</h5>
             </div>
 
             <div class="card-body">
@@ -16,46 +16,38 @@
                 <form method="POST" action="{{ route('agences.store') }}">
                     @csrf
 
+                    {{-- Lot G : code court et type sur une portion de ligne, nom et lieu sur le reste. --}}
                     <div class="row">
-
-                        <div class="col-md-6 mb-3">
-                            <label>Code</label>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Code</label>
                             <span class="text-danger">*</span>
-                            <input type="text" name="code" class="form-control" required>
+                            <input type="text" name="code" class="form-control" value="{{ old('code') }}" required>
                         </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label>Nom</label>
+                        <div class="col-md-8 mb-3">
+                            <label class="form-label">Nom</label>
                             <span class="text-danger">*</span>
-                            <input type="text" name="nom" class="form-control" required>
+                            <input type="text" name="nom" class="form-control" value="{{ old('nom') }}" required>
                         </div>
-
                     </div>
 
                     <div class="row">
-
-                        <div class="col-md-12 mb-3">
-                            <label>Lieu</label>
-                            <input type="text" name="lieu" class="form-control">
+                        <div class="col-md-8 mb-3">
+                            <label class="form-label">Lieu</label>
+                            <input type="text" name="lieu" class="form-control" value="{{ old('lieu') }}">
                         </div>
 
-                    </div>
-
-                    <div class="row">
-
-                        <div class="col-md-6 mb-3">
-                            <label>Type</label>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Type</label>
                             <span class="text-danger">*</span>
                             <select name="type" class="form-control" required>
                                 <option value="AGENCE" {{ old('type', 'AGENCE') === 'AGENCE' ? 'selected' : '' }}>Agence</option>
                                 <option value="SIEGE" {{ old('type') === 'SIEGE' ? 'selected' : '' }}>Siège</option>
                             </select>
                         </div>
-
                     </div>
 
-                    <button class="btn btn-success">Enregistrer</button>
-                    <a href="{{ route('agences.index') }}" class="btn btn-secondary">Retour</a>
+                    <x-actions-formulaire :retour="route('agences.index')" />
 
                 </form>
 

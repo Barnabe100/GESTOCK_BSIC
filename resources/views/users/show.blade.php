@@ -25,7 +25,7 @@
                 <h5>Détail utilisateur</h5>
 
                 <a href="{{ url()->previous() }}" class="btn btn-light btn-sm">
-                    ← Retour
+                    <i class="fas fa-arrow-left"></i> Retour
                 </a>
             </div>
 
@@ -113,19 +113,14 @@
 
         </div>
 
-        @if (auth()->id() == $user->id)
-            <div class="mt-3">
-
+        {{-- Lot G : actions regroupées (même condition qu'avant pour le mot de passe). --}}
+        <x-actions-fiche :retour="url()->previous()">
+            @if (auth()->id() == $user->id)
                 <a href="{{ route('users.edit', $user) }}" class="btn btn-warning">
-
-                    <i class="fas fa-key"></i>
-
-                    Modifier mon mot de passe
-
+                    <i class="fas fa-key"></i> Modifier mon mot de passe
                 </a>
-
-            </div>
-        @endif
+            @endif
+        </x-actions-fiche>
 
     </div>
 

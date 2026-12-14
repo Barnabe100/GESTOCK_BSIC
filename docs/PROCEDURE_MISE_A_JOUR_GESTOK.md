@@ -38,6 +38,8 @@ Lots A à D (décembre 2026) : une migration additive, `2026_12_14_000001_creer_
 
 Lot F : migration `2026_12_15_000001_rendre_facultatifs_les_codes_des_categories_et_services` (codes des catégories et des services facultatifs, aucune donnée modifiée). Sans elle, la création d'une catégorie ou d'un service échoue, car le formulaire ne demande plus de code.
 
+Lot G : migration `2026_12_16_000001_rendre_facultatif_le_code_des_fournisseurs` (code fournisseur facultatif, aucune donnée modifiée). Sans elle, la création d'un fournisseur échoue, car le formulaire ne demande plus de code.
+
 ## 3. Installer les dépendances
 
 ```bash

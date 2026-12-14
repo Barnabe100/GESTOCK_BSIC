@@ -142,6 +142,9 @@
 
                 </div>
 
+                {{-- Lot G : actions regroupées en bas de fiche (mêmes droits que la liste : gerer-stock). --}}
+                <x-actions-fiche :retour="route('articles.index')" :modifier="route('articles.edit', $article->id)" />
+
             </div>
         </div>
 

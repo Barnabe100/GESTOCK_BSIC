@@ -8,7 +8,7 @@
         <div class="card shadow-sm">
 
             <div class="card-header bg-primary text-white">
-                <h5>Modifier le service</h5>
+                <h5 class="mb-0">Modifier le service</h5>
             </div>
 
             <div class="card-body">
@@ -17,28 +17,24 @@
                     @csrf
                     @method('PUT')
 
+                    {{-- Lot F : le code n’est plus demandé ni affiché. Lot G : même disposition que la création. --}}
                     <div class="row">
-
-                        {{-- Lot F : le code n’est plus demandé ni affiché (les anciens codes restent en base, historique). --}}
-
                         <div class="col-md-6 mb-3">
-                            <label>Nom</label>
+                            <label class="form-label">Nom</label>
                             <input type="text" name="nom" class="form-control"
                                 value="{{ old('nom', $service->nom) }}">
                         </div>
 
-                    </div>
-
-                    <div class="row">
-
                         <div class="col-md-6 mb-3">
-                            <label>Localisation</label>
+                            <label class="form-label">Localisation</label>
                             <input type="text" name="localisation" class="form-control"
                                 value="{{ old('localisation', $service->localisation) }}">
                         </div>
+                    </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label>Département</label>
+                    <div class="row">
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label">Département</label>
                             <select name="departement_id" class="form-control select2">
                                 @foreach ($departements as $dep)
                                     <option value="{{ $dep->id }}"
@@ -48,13 +44,9 @@
                                 @endforeach
                             </select>
                         </div>
-
                     </div>
 
-                    <div style="display: flex; gap: 10px;">
-                        <button class="btn btn-success">Enregistrer</button>
-                        <a href="{{ route('services.index') }}" class="btn btn-secondary">Retour</a>
-                    </div>
+                    <x-actions-formulaire :retour="route('services.index')" />
 
                 </form>
 

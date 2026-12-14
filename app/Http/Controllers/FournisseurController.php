@@ -22,15 +22,18 @@ class FournisseurController extends Controller
         return view('fournisseurs.create');
     }
 
+    /**
+     * Lot G : aucun code fournisseur n'est demandé, généré ni écrit (colonne
+     * facultative ; les anciens codes restent en base, inchangés, et ne sont
+     * plus affichés), comme pour les catégories et les services (lot F).
+     */
     public function store(Request $request)
     {
         $request->validate([
-            'code' => 'required|unique:fournisseurs',
             'nom' => 'required',
         ]);
 
         Fournisseur::create([
-            'code' => $request->code,
             'nom' => $request->nom,
             'telephone' => $request->telephone,
             'email' => $request->email,
@@ -51,7 +54,19 @@ class FournisseurController extends Controller
     {
         $fournisseur = Fournisseur::findOrFail($id);
 
-        $fournisseur->update($request->all());
+        // Lot G : mêmes champs et même contrôle que la création ; le code n'est
+        // jamais touché (même transmis) et l'archivage reste réservé à destroy.
+        // Auparavant, toute la requête était enregistrée telle quelle.
+        $request->validate([
+            'nom' => 'required',
+        ]);
+
+        $fournisseur->update([
+            'nom' => $request->nom,
+            'telephone' => $request->telephone,
+            'email' => $request->email,
+            'adresse' => $request->adresse,
+        ]);
 
         return redirect()->route('fournisseurs.index')
             ->with('success', 'Fournisseur modifié');

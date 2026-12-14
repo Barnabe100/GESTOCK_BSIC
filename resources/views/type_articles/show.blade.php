@@ -26,74 +26,21 @@
             <!-- BODY -->
             <div class="card-body">
 
+                {{-- Lot G : même disposition que le formulaire. --}}
                 <div class="row">
-
-                    <!-- CODE -->
-                    <div class="col-md-6 mb-3">
-
-                        <label class="fw-bold">Code</label>
-
-                        <div class="form-control bg-light">
-                            {{ $typeArticle->code }}
-                        </div>
-
-                    </div>
-
-                    <!-- LIBELLE -->
-                    <div class="col-md-6 mb-3">
-
-                        <label class="fw-bold">Libellé</label>
-
-                        <div class="form-control bg-light">
-                            {{ $typeArticle->libelle }}
-                        </div>
-
-                    </div>
-
+                    <x-champ-lecture label="Code" col="col-md-4">{{ $typeArticle->code }}</x-champ-lecture>
+                    <x-champ-lecture label="Libellé" col="col-md-8">{{ $typeArticle->libelle }}</x-champ-lecture>
+                    <x-champ-lecture label="Description" col="col-md-12" :multiligne="true">{{ $typeArticle->description ?? 'Aucune description' }}</x-champ-lecture>
                 </div>
 
-                <div class="row">
-
-                    <!-- DESCRIPTION -->
-                    <div class="col-md-6 mb-3">
-
-                        <label class="fw-bold">
-                            Description
-                        </label>
-
-                        <div class="form-control bg-light" style="min-height:80px;">
-
-                            {{ $typeArticle->description ?? 'Aucune description' }}
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <!-- ACTIONS -->
-                <div class="d-flex justify-content-between mt-3">
-
-                    <a href="{{ route('type-articles.index') }}" class="btn btn-secondary">
-
-                        Retour
-
-                    </a>
-
-                    @can('gerer-type-article')
-                        <a href="{{ route('type-articles.edit', $typeArticle->id) }}" class="btn btn-warning">
-
-                            Modifier
-
-                        </a>
-                    @endcan
-
-                </div>
+                {{-- Condition d'affichage de « Modifier » inchangée. --}}
+                @can('gerer-type-article')
+                    <x-actions-fiche :retour="route('type-articles.index')" :modifier="route('type-articles.edit', $typeArticle->id)" />
+                @else
+                    <x-actions-fiche :retour="route('type-articles.index')" />
+                @endcan
 
             </div>
-
         </div>
-
     </div>
-
 @endsection

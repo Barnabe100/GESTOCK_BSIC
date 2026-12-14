@@ -21,20 +21,16 @@
 
                 <form id="formDemandesDepartement">
 
-                    <div class="mb-3">
-
-                        <label>Date début</label>
-
-                        <input type="date" name="date_debut" max="{{ date('Y-m-d') }}" class="form-control" required>
-
-                    </div>
-
-                    <div class="mb-3">
-
-                        <label>Date fin</label>
-
-                        <input type="date" name="date_fin" max="{{ date('Y-m-d') }}" class="form-control" required>
-
+                    {{-- Lot G : dates de la période sur une même ligne (empilées sur mobile). --}}
+                    <div class="row">
+                        <div class="col-sm-6 mb-3">
+                            <label class="form-label">Date début</label>
+                            <input type="date" name="date_debut" max="{{ date('Y-m-d') }}" class="form-control" required>
+                        </div>
+                        <div class="col-sm-6 mb-3">
+                            <label class="form-label">Date fin</label>
+                            <input type="date" name="date_fin" max="{{ date('Y-m-d') }}" class="form-control" required>
+                        </div>
                     </div>
 
                     <div class="mb-3">

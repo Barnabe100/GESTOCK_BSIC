@@ -39,8 +39,10 @@
 
                     @csrf
 
+                    {{-- Lot G : code court et libellé sur une ligne, description sur toute la largeur. --}}
+                    <div class="row">
                     <!-- CODE -->
-                    <div class="mb-3">
+                    <div class="col-md-4 mb-3">
                         <label class="form-label">
                             Code du type d'article
                         </label>
@@ -60,7 +62,7 @@
                     </div>
 
                     <!-- LIBELLE -->
-                    <div class="mb-3">
+                    <div class="col-md-8 mb-3">
                         <label class="form-label">
                             Libellé du type d'article
                         </label>
@@ -77,7 +79,7 @@
                     </div>
 
                     <!-- DESCRIPTION -->
-                    <div class="mb-3">
+                    <div class="col-md-12 mb-3">
                         <label class="form-label">
                             Description
                         </label>
@@ -92,20 +94,9 @@
                         @enderror
                     </div>
 
-                    <!-- BOUTONS -->
-                    <div class="d-flex gap-2">
-
-                        <button type="submit" class="btn btn-success">
-                            Enregistrer
-                        </button>
-
-                        <a href="{{ route('type-articles.index') }}" class="btn btn-secondary">
-
-                            Retour
-
-                        </a>
-
                     </div>
+
+                    <x-actions-formulaire :retour="route('type-articles.index')" />
 
                 </form>
 

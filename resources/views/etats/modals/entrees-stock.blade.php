@@ -21,28 +21,16 @@
 
             <div class="modal-body">
 
-                <div class="mb-3">
-
-                    <label>
-
-                        Date début
-
-                    </label>
-
-                    <input type="date" id="date_debut_entree" max="{{ date('Y-m-d') }}" class="form-control">
-
-                </div>
-
-                <div class="mb-3">
-
-                    <label>
-
-                        Date fin
-
-                    </label>
-
-                    <input type="date" id="date_fin_entree" max="{{ date('Y-m-d') }}" class="form-control">
-
+                {{-- Lot G : dates de la période sur une même ligne (empilées sur mobile). --}}
+                <div class="row">
+                    <div class="col-sm-6 mb-3">
+                        <label class="form-label">Date début</label>
+                        <input type="date" id="date_debut_entree" max="{{ date('Y-m-d') }}" class="form-control">
+                    </div>
+                    <div class="col-sm-6 mb-3">
+                        <label class="form-label">Date fin</label>
+                        <input type="date" id="date_fin_entree" max="{{ date('Y-m-d') }}" class="form-control">
+                    </div>
                 </div>
 
             </div>

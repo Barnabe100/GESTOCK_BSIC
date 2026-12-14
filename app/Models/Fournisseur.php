@@ -10,7 +10,8 @@ class Fournisseur extends Model
     use HasFactory;
 
     protected $fillable = [
-        'code',
+        // Lot G : 'code' retiré de l'affectation de masse (plus jamais saisi ni
+        // écrit ; colonne facultative, anciens codes conservés).
         'nom',
         'telephone',
         'email',

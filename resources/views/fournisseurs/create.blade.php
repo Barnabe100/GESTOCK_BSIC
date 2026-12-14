@@ -5,67 +5,63 @@
 @section('content')
 
     <div class="container-fluid mt-4">
-
         <div class="card shadow-sm">
 
             <div class="card-header bg-primary text-white">
-                <h5>Créer un fournisseur</h5>
+                <h5 class="mb-0">Créer un fournisseur</h5>
             </div>
 
             <div class="card-body">
 
+                @if ($errors->any())
+                    <div class="alert alert-danger">
+                        <ul class="mb-0">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
                 <form method="POST" action="{{ route('fournisseurs.store') }}">
                     @csrf
 
+                    {{-- Lot G : le code fournisseur n’est plus demandé ni affiché (les anciens codes restent en base).
+                         Nom et email sur une ligne, téléphone et adresse sur la suivante. --}}
                     <div class="row">
-
                         <div class="col-md-6 mb-3">
-                            <label>Code</label>
+                            <label class="form-label">Nom</label>
                             <span class="text-danger">*</span>
-                            <input type="text" name="code" class="form-control" value="{{ old('code') }}" required>
+                            <input type="text" name="nom" class="form-control @error('nom') is-invalid @enderror" value="{{ old('nom') }}" required>
+                            @error('nom')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
                         </div>
 
                         <div class="col-md-6 mb-3">
-                            <label>Nom</label>
-                            <span class="text-danger">*</span>
-                            <input type="text" name="nom" class="form-control" value="{{ old('nom') }}" required>
+                            <label class="form-label">Email</label>
+                            <input type="email" name="email" class="form-control" value="{{ old('email') }}">
                         </div>
-
                     </div>
 
                     <div class="row">
-
-                        <div class="col-md-6 mb-3">
-                            <label>Téléphone</label>
-                            <input type="text" name="telephone" class="form-control">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Téléphone</label>
+                            <input type="text" name="telephone" class="form-control" value="{{ old('telephone') }}">
                         </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label>Email</label>
-                            <input type="email" name="email" class="form-control">
+                        <div class="col-md-8 mb-3">
+                            <label class="form-label">Adresse</label>
+                            <input type="text" name="adresse" class="form-control" value="{{ old('adresse') }}">
                         </div>
-
                     </div>
 
-                    <div class="row">
-
-                        <div class="col-md-6 mb-3">
-                            <label>Adresse</label>
-                            <input type="text" name="adresse" class="form-control">
-                        </div>
-
-                    </div>
-
-                    <button class="btn btn-success">Enregistrer</button>
-
-                    <a href="{{ route('fournisseurs.index') }}" class="btn btn-secondary">Retour</a>
+                    <x-actions-formulaire :retour="route('fournisseurs.index')" />
 
                 </form>
 
             </div>
-
         </div>
-
     </div>
 
 @endsection

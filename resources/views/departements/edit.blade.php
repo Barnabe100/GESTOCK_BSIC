@@ -28,9 +28,8 @@
                     @method('PUT')
 
                     <div class="row">
-
-                        <div class="col-md-6 mb-3">
-                            <label>Code</label>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Code</label>
                             <input type="text" name="code" class="form-control @error('code') is-invalid @enderror"
                                 value="{{ old('code', $departement->code) }}">
                             @error('code')
@@ -38,17 +37,19 @@
                             @enderror
                         </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label>Nom</label>
+                        <div class="col-md-8 mb-3">
+                            <label class="form-label">Nom</label>
                             <input type="text" name="nom" class="form-control @error('nom') is-invalid @enderror"
                                 value="{{ old('nom', $departement->nom) }}">
                             @error('nom')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
+                    </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label>Agence</label>
+                    <div class="row">
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label">Agence</label>
                             <select name="agence_id" class="form-control select2">
                                 @foreach ($agences as $ag)
                                     <option value="{{ $ag->id }}"
@@ -58,14 +59,9 @@
                                 @endforeach
                             </select>
                         </div>
-
                     </div>
 
-                    <div style="display: flex; gap: 10px;">
-                        <button class="btn btn-success">Enregistrer</button>
-                        <a href="{{ route('departements.index') }}" class="btn btn-secondary">Retour</a>
-
-                    </div>
+                    <x-actions-formulaire :retour="route('departements.index')" />
 
                 </form>
 

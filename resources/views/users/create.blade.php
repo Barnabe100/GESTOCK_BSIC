@@ -141,8 +141,8 @@
                         </div>
                     @endif
 
-                    <button class="btn btn-success">Enregistrer</button>
-                    <a href="{{ route('users.index') }}" class="btn btn-secondary">Retour</a>
+                    {{-- Lot G : boutons regroupés et homogènes. --}}
+                    <x-actions-formulaire :retour="route('users.index')" />
 
                 </form>
 

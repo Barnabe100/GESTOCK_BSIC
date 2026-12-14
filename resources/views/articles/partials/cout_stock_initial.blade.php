@@ -6,9 +6,11 @@
 @php
     $statutCout = \App\Stock\CoutStockInitial::statut($article);
     $corrections = \App\Models\CorrectionCoutStockInitial::where('article_id', $article->id)->orderByDesc('id')->limit(5)->get();
+    // Lot G : sans le formulaire de correction (droit absent), l'information occupe toute la ligne.
+    $colInfo = auth()->user()?->can(\App\Stock\CoutStockInitial::PERMISSION) ? 'col-md-6' : 'col-md-12';
 @endphp
 <div class="row">
-    <div class="col-md-6 mb-3">
+    <div class="{{ $colInfo }} mb-3">
         <label>Coût du stock initial (valorisation)</label>
         <div class="form-control bg-light">
             @if ($statutCout === \App\Stock\CoutStockInitial::FIGE)
@@ -54,7 +56,7 @@
 @endphp
 @if ((int) $article->stock_initial < 0)
     <div class="row">
-        <div class="col-md-6 mb-3">
+        <div class="{{ $colInfo }} mb-3">
             <label>Stock initial</label>
             <div class="form-control bg-light">
                 <span class="badge bg-danger">Négatif : {{ $article->stock_initial }}</span>

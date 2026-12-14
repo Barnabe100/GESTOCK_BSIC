@@ -271,21 +271,8 @@
 
                     @endif
 
-                    <button class="btn btn-success">
-
-                        Enregistrer
-
-                    </button>
-
-                    @if ($profilPersonnel)
-                        <a href="{{ route('mon.profil') }}" class="btn btn-secondary">
-                            Retour
-                        </a>
-                    @else
-                        <a href="{{ route('users.index') }}" class="btn btn-secondary">
-                            Retour
-                        </a>
-                    @endif
+                    {{-- Lot G : boutons regroupés et homogènes. --}}
+                    <x-actions-formulaire :retour="$profilPersonnel ? route('mon.profil') : route('users.index')" />
 
                 </form>
 

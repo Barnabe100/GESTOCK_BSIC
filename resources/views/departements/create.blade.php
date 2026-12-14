@@ -17,9 +17,8 @@
                     @csrf
 
                     <div class="row">
-
-                        <div class="col-md-6 mb-3">
-                            <label>Code</label>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Code</label>
                             <span class="text-danger">*</span>
                             <input type="text" name="code" class="form-control @error('code') is-invalid @enderror"
                                 value="{{ old('code') }}" required>
@@ -28,8 +27,8 @@
                             @enderror
                         </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label>Nom</label>
+                        <div class="col-md-8 mb-3">
+                            <label class="form-label">Nom</label>
                             <span class="text-danger">*</span>
                             <input type="text" name="nom" class="form-control @error('nom') is-invalid @enderror"
                                 value="{{ old('nom') }}" required>
@@ -37,22 +36,23 @@
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
+                    </div>
 
+                    <div class="row">
                         <div class="col-md-12 mb-3">
-                            <label>Agence</label>
+                            <label class="form-label">Agence</label>
                             <span class="text-danger">*</span>
                             <select name="agence_id" class="form-control select2" required>
                                 <option value=""></option>
                                 @foreach ($agences as $ag)
-                                    <option value="{{ $ag->id }}">{{ $ag->nom }}</option>
+                                    <option value="{{ $ag->id }}" {{ old('agence_id') == $ag->id ? 'selected' : '' }}>{{ $ag->nom }}</option>
                                 @endforeach
                             </select>
                         </div>
-
                     </div>
 
-                    <button class="btn btn-success">Enregistrer</button>
-                    <a href="{{ route('departements.index') }}" class="btn btn-secondary">Retour</a>
+                    <x-actions-formulaire :retour="route('departements.index')" />
+
                 </form>
 
             </div>

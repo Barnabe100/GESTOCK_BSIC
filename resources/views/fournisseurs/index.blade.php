@@ -42,7 +42,6 @@
                         <thead style="background-color: #c3c3ee;">
                             <tr>
                                 <th>#</th>
-                                <th>Code</th>
                                 <th>Nom</th>
                                 <th>Téléphone</th>
                                 <th>Email</th>
@@ -57,7 +56,6 @@
 
                                     <td>{{ $key + 1 }}</td>
 
-                                    <td>{{ $fournisseur->code }}</td>
 
                                     <td>{{ $fournisseur->nom }}</td>
 
