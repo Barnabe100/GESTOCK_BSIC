@@ -4,13 +4,14 @@ namespace App\Exports\Etats;
 
 use App\Etats\EtatsArticles;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /** État du stock par article (Excel) : mêmes articles, ordre et colonnes que le PDF. */
-class StockParArticleExport implements FromCollection, WithHeadings, WithStyles, WithCustomStartCell
+class StockParArticleExport implements FromCollection, WithStrictNullComparison, WithHeadings, WithStyles, WithCustomStartCell
 {
     public function collection()
     {
@@ -52,5 +53,9 @@ class StockParArticleExport implements FromCollection, WithHeadings, WithStyles,
         $f->filtre(5, $derniere);
         $f->retourALaLigne(['B', 'C'], 6, $derniere);
         $f->largeurs([14, 36, 28, 16, 16, 14]);
+        // Lot F : quantités au format des états (0 affiché, comparaison stricte).
+        if ($derniere >= 6) {
+            $sheet->getStyle('D6:E'.$derniere)->getNumberFormat()->setFormatCode(FeuilleEtat::FORMAT_QUANTITE);
+        }
     }
 }

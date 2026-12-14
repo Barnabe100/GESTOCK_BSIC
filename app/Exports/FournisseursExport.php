@@ -4,11 +4,12 @@ namespace App\Exports;
 
 use App\Models\Fournisseur;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class FournisseursExport implements FromCollection, WithHeadings, WithStyles
+class FournisseursExport implements FromCollection, WithStrictNullComparison, WithHeadings, WithStyles
 {
     public function collection()
     {

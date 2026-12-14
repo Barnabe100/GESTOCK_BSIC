@@ -139,9 +139,10 @@ class DemandesValideesTest extends TestCase
         $lignes = (new DemandesValideesExport)->collection();
 
         $this->assertEqualsCanonicalizing($this->valideesAttendues(), $lignes->pluck('objet')->all());
-        $this->assertSame(['objet', 'date', 'utilisateur', 'validation'], array_keys($lignes->first()));
+        // Lot F : N° demande ajouté en première colonne, comme dans le PDF.
+        $this->assertSame(['numero', 'objet', 'date', 'utilisateur', 'validation'], array_keys($lignes->first()));
         $this->assertSame(['Validée'], $lignes->pluck('validation')->unique()->values()->all());
-        $this->assertSame(['Objet', 'Date', 'Utilisateur', 'Validation'], (new DemandesValideesExport)->headings());
+        $this->assertSame(['N° demande', 'Objet', 'Date', 'Utilisateur', 'Validation'], (new DemandesValideesExport)->headings());
 
         $reponse = $this->actingAs($this->gestionnaire)->get(route('etats.demandes.validees.excel'));
         $reponse->assertOk();
@@ -187,8 +188,9 @@ class DemandesValideesTest extends TestCase
 
         // Colonnes, en-têtes et filtre existant (non archivées) inchangés.
         $this->assertEqualsCanonicalizing(array_keys($this->attendu), $lignes->keys()->all());
-        $this->assertSame(['objet', 'date', 'utilisateur', 'service', 'validation'], array_keys($lignes->first()));
-        $this->assertSame(['Objet', 'Date', 'Utilisateur', 'Service', 'Validation'], (new DemandesParServiceExport)->headings());
+        // Lot F : N° demande ajouté en première colonne, comme dans le PDF.
+        $this->assertSame(['numero', 'objet', 'date', 'utilisateur', 'service', 'validation'], array_keys($lignes->first()));
+        $this->assertSame(['N° demande', 'Objet', 'Date', 'Utilisateur', 'Service', 'Validation'], (new DemandesParServiceExport)->headings());
 
         // validation_finale = 0 ou 1, y compris rejet puis remise en préparation (vraie action) et validation finale (vraie action).
         foreach ($this->attendu as $objet => $validee) {

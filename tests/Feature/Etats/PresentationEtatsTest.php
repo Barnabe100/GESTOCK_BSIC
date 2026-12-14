@@ -89,8 +89,8 @@ class PresentationEtatsTest extends TestCase
             ['etats.stock_final.excel', 'A', ['30-06-2026', '30-06-2026']],
             ['etats.demandes.par_agence.excel', 'A', ['05-03-2026', '05-03-2026']],
             ['etats.demandes.par_departement.excel', 'A', ['05-03-2026', '05-03-2026']],
-            ['etats.demandes.validees.excel', 'B', ['05-03-2026']],
-            ['etats.demandes.par_service.excel', 'B', ['05-03-2026']],
+            ['etats.demandes.validees.excel', 'C', ['05-03-2026']],
+            ['etats.demandes.par_service.excel', 'C', ['05-03-2026']],
         ];
         foreach ($cas as [$route, $colonne, $attendues]) {
             $f = $this->feuille($route, str_contains($route, 'validees') || str_contains($route, 'service') ? [] : self::PERIODE);

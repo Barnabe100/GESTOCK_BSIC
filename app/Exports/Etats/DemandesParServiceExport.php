@@ -4,12 +4,13 @@ namespace App\Exports\Etats;
 
 use App\Models\Demande;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class DemandesParServiceExport implements FromCollection, WithHeadings, WithStyles, WithCustomStartCell
+class DemandesParServiceExport implements FromCollection, WithStrictNullComparison, WithHeadings, WithStyles, WithCustomStartCell
 {
     public function collection()
     {
@@ -21,6 +22,9 @@ class DemandesParServiceExport implements FromCollection, WithHeadings, WithStyl
             ->map(function ($demande) {
 
                 return [
+
+                    // Lot F : même première colonne que le PDF (référence métier).
+                    'numero' => $demande->numero,
 
                     'objet' => $demande->objet,
 
@@ -46,6 +50,7 @@ class DemandesParServiceExport implements FromCollection, WithHeadings, WithStyl
     {
         return [
 
+            'N° demande',
             'Objet',
             'Date',
             'Utilisateur',
@@ -63,18 +68,18 @@ class DemandesParServiceExport implements FromCollection, WithHeadings, WithStyl
 
     /**
      * Titre commun des états, en-têtes en gras, dates converties en vraies
-     * dates Excel (jj-mm-aaaa) ; colonnes et données inchangées.
+     * dates Excel (jj-mm-aaaa) ; colonnes alignées sur le PDF (lot F : N° demande).
      */
     public function styles(Worksheet $sheet)
     {
-        $f = new FeuilleEtat($sheet, 5);
+        $f = new FeuilleEtat($sheet, 6);
         $f->titre('ÉTAT DES DEMANDES PAR SERVICE');
-        $f->styleEntete('A5:E5');
+        $f->styleEntete('A5:F5');
         $derniere = $sheet->getHighestRow();
-        $f->datesColonne('B', 6, $derniere);
+        $f->datesColonne('C', 6, $derniere);
         $f->bordures(5, $derniere);
         $f->filtre(5, $derniere);
-        $f->retourALaLigne(['A', 'C', 'D'], 6, $derniere);
-        $f->largeurs([36, 14, 28, 24, 14]);
+        $f->retourALaLigne(['B', 'D', 'E'], 6, $derniere);
+        $f->largeurs([18, 36, 14, 28, 24, 14]);
     }
 }

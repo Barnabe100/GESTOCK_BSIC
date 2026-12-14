@@ -22,16 +22,18 @@ class CategorieController extends Controller
         return view('categories.create');
     }
 
+    /**
+     * Lot F : aucun code n'est demandé, généré ni écrit (colonne facultative ;
+     * les anciens codes restent en base, inchangés, et ne sont plus affichés).
+     */
     public function store(Request $request)
     {
         $request->validate([
-            'code' => 'required|unique:categories',
             'libelle' => 'required',
             'description' => 'nullable',
         ]);
 
         Categorie::create([
-            'code' => $request->code,
             'libelle' => $request->libelle,
             'description' => $request->description,
         ]);
@@ -52,10 +54,10 @@ class CategorieController extends Controller
         return view('categories.edit', compact('categorie'));
     }
 
+    /** Lot F : la modification ne touche jamais au code (même transmis). */
     public function update(Request $request, $id)
     {
         $request->validate([
-            'code' => 'required',
             'libelle' => 'required',
             'description' => 'nullable',
         ]);
@@ -63,7 +65,6 @@ class CategorieController extends Controller
         $categorie = Categorie::findOrFail($id);
 
         $categorie->update([
-            'code' => $request->code,
             'libelle' => $request->libelle,
             'description' => $request->description,
         ]);

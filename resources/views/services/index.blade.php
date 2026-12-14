@@ -42,7 +42,6 @@
                         <thead style="background-color: #c3c3ee;">
                             <tr>
                                 <th>#</th>
-                                <th>Code</th>
                                 <th>Nom</th>
                                 <th>Département</th>
                                 <th width="180px">Actions</th>
@@ -53,7 +52,6 @@
                             @foreach ($services as $key => $service)
                                 <tr>
                                     <td>{{ $key + 1 }}</td>
-                                    <td>{{ $service->code }}</td>
                                     <td>{{ $service->nom }}</td>
                                     <td>{{ $service->departement->nom ?? '' }}</td>
 

@@ -4,11 +4,12 @@ namespace App\Exports;
 
 use App\Models\TypeArticle;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class TypeArticlesExport implements FromCollection, WithHeadings, WithStyles
+class TypeArticlesExport implements FromCollection, WithStrictNullComparison, WithHeadings, WithStyles
 {
     /**
      * @return \Illuminate\Support\Collection

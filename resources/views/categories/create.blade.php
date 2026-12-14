@@ -39,19 +39,7 @@
 
                     @csrf
 
-                    <!-- Code -->
-                    <div class="mb-3">
-                        <label class="form-label">Code de la catégorie</label>
-                        <span class="text-danger">*</span>
-                        <input type="text" name="code" class="form-control @error('libelle') is-invalid @enderror"
-                            value="{{ old('code') }}" required>
-
-                        @error('code')
-                            <div class="invalid-feedback">
-                                {{ $message }}
-                            </div>
-                        @enderror
-                    </div>
+                    {{-- Lot F : le code n’est plus demandé ni affiché (les anciens codes restent en base, historique). --}}
 
                     <!-- libelle -->
                     <div class="mb-3">

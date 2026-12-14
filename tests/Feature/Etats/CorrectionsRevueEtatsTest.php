@@ -83,8 +83,8 @@ class CorrectionsRevueEtatsTest extends TestCase
 
         foreach ([['etats.stock_final.excel', 6, 'E'], ['etats.stocks_valorises.excel', 6, 'I'], ['etats.entrees_stock.excel', 6, 'D'],
             ['etats.sorties_stock.excel', 6, 'D'], ['etats.stocks.excel', 5, 'E'], ['etats.demandes.par_agence.excel', 5, 'H'],
-            ['etats.demandes.par_departement.excel', 5, 'H'], ['etats.demandes.validees.excel', 5, 'D'],
-            ['etats.demandes.par_service.excel', 5, 'E'], ['etats.articles.stock_par_article.excel', 5, 'F']] as [$route, $entete, $derniere]) {
+            ['etats.demandes.par_departement.excel', 5, 'H'], ['etats.demandes.validees.excel', 5, 'E'],
+            ['etats.demandes.par_service.excel', 5, 'F'], ['etats.articles.stock_par_article.excel', 5, 'F']] as [$route, $entete, $derniere]) {
             $f = $this->feuille($route, str_contains($route, 'validees') || str_contains($route, 'service') || str_contains($route, 'article') ? [] : self::PERIODE);
             foreach ($f->getMergeCells() as $plage) {
                 [$debut] = explode(':', $plage);

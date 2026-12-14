@@ -19,12 +19,7 @@
 
             <div class="row">
 
-                <div class="col-md-6 mb-3">
-                    <label>Code</label>
-                    <div class="form-control bg-light">
-                        {{ $service->code }}
-                    </div>
-                </div>
+                {{-- Lot F : le code n’est plus demandé ni affiché (les anciens codes restent en base, historique). --}}
 
                 <div class="col-md-6 mb-3">
                     <label>Nom</label>

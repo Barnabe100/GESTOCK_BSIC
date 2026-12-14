@@ -5,12 +5,13 @@ namespace App\Exports;
 use App\Models\ArticleCommande;
 use App\Support\FormatDate;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class ArticleCommandesExport implements FromCollection, WithHeadings, WithStyles, WithColumnFormatting
+class ArticleCommandesExport implements FromCollection, WithStrictNullComparison, WithHeadings, WithStyles, WithColumnFormatting
 {
     /**
      * @param  bool  $receptionneesSeulement  Arbitrage A (Consultant) : seules les
@@ -42,9 +43,11 @@ class ArticleCommandesExport implements FromCollection, WithHeadings, WithStyles
 
                     'quantite' => $ligne->quantite,
 
-                    'prix' => $ligne->prix,
+                    // Lot F : la ligne de commande enregistre `prix_unitaire` (l'ancien
+                    // `prix`, inexistant, donnait un prix vide et un total nul).
+                    'prix' => $ligne->prix_unitaire,
 
-                    'total' => $ligne->quantite * $ligne->prix,
+                    'total' => $ligne->quantite * $ligne->prix_unitaire,
 
                     'date_commande' => FormatDate::excel($ligne->commande->date ?? null),
                 ];
@@ -58,7 +61,7 @@ class ArticleCommandesExport implements FromCollection, WithHeadings, WithStyles
             'Fournisseur',
             'Article',
             'Quantité',
-            'Prix',
+            'Prix unitaire',
             'Total',
             'Date commande'
         ];
@@ -75,9 +78,14 @@ class ArticleCommandesExport implements FromCollection, WithHeadings, WithStyles
         ];
     }
 
-    /** A2 : vraies dates Excel (triables et filtrables), affichées jj-mm-aaaa. */
+    /** A2 et lot F : vraies dates Excel (jj-mm-aaaa) ; quantités, prix unitaires et montants aux formats des états. */
     public function columnFormats(): array
     {
-        return ['G' => FormatDate::EXCEL];
+        return [
+            'D' => \App\Exports\Etats\FeuilleEtat::FORMAT_QUANTITE,
+            'E' => \App\Exports\Etats\FeuilleEtat::FORMAT_CMUP,
+            'F' => \App\Exports\Etats\FeuilleEtat::FORMAT_MONTANT,
+            'G' => FormatDate::EXCEL,
+        ];
     }
 }

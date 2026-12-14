@@ -5,11 +5,12 @@ namespace App\Exports;
 use App\Models\Service;
 use App\Models\Departement;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class ServicesExport implements FromCollection, WithHeadings, WithStyles
+class ServicesExport implements FromCollection, WithStrictNullComparison, WithHeadings, WithStyles
 {
     public function collection()
     {
@@ -22,8 +23,7 @@ class ServicesExport implements FromCollection, WithHeadings, WithStyles
 
                 return [
 
-                    'code' => $service->code,
-
+                    // Lot F : plus de colonne « Code » (les anciens codes restent en base).
                     'nom' => $service->nom,
                     'localisation' => $service->localisation,
 
@@ -36,7 +36,6 @@ class ServicesExport implements FromCollection, WithHeadings, WithStyles
     public function headings(): array
     {
         return [
-            'Code',
             'Nom',
             'Localisation',
             'Departement'

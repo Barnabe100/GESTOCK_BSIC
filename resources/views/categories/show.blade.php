@@ -22,13 +22,7 @@
 
                 <div class="row">
 
-                    <!-- CODE -->
-                    <div class="col-md-6 mb-3">
-                        <label class="fw-bold">Code</label>
-                        <div class="form-control bg-light">
-                            {{ $categorie->code }}
-                        </div>
-                    </div>
+                    {{-- Lot F : le code n’est plus demandé ni affiché (les anciens codes restent en base, historique). --}}
 
                     <!-- LIBELLE -->
                     <div class="col-md-6 mb-3">

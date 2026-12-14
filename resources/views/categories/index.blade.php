@@ -46,7 +46,6 @@
                         <thead style="background-color: #c3c3ee;">
                             <tr>
                                 <th>#</th>
-                                <th>Code</th>
                                 <th>Libellé</th>
                                 <th>Description</th>
                                 <th width="180px">Actions</th>
@@ -57,7 +56,6 @@
                             @foreach ($categories as $key => $categorie)
                                 <tr>
                                     <td>{{ $key + 1 }}</td>
-                                    <td>{{ $categorie->code }}</td>
                                     <td>{{ $categorie->libelle }}</td>
                                     <td>{{ $categorie->description }}</td>
 

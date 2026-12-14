@@ -19,11 +19,7 @@
 
                     <div class="row">
 
-                        <div class="col-md-6 mb-3">
-                            <label>Code</label>
-                            <input type="text" name="code" class="form-control"
-                                value="{{ old('code', $service->code) }}">
-                        </div>
+                        {{-- Lot F : le code n’est plus demandé ni affiché (les anciens codes restent en base, historique). --}}
 
                         <div class="col-md-6 mb-3">
                             <label>Nom</label>

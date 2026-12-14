@@ -35,18 +35,7 @@
                     <!-- LIGNE 1 -->
                     <div class="row">
 
-                        <!-- CODE -->
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Code</label>
-                            <input type="text" name="code" class="form-control @error('code') is-invalid @enderror"
-                                value="{{ old('code', $categorie->code) }}" required>
-
-                            @error('code')
-                                <div class="invalid-feedback">
-                                    {{ $message }}
-                                </div>
-                            @enderror
-                        </div>
+                        {{-- Lot F : le code n’est plus demandé ni affiché (les anciens codes restent en base, historique). --}}
 
                         <!-- LIBELLE -->
                         <div class="col-md-6 mb-3">

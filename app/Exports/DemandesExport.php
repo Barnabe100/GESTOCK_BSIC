@@ -5,12 +5,13 @@ namespace App\Exports;
 use App\Models\Demande;
 use App\Support\FormatDate;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class DemandesExport implements FromCollection, WithHeadings, WithStyles, WithColumnFormatting
+class DemandesExport implements FromCollection, WithStrictNullComparison, WithHeadings, WithStyles, WithColumnFormatting
 {
     public function collection()
     {

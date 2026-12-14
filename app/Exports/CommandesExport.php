@@ -5,12 +5,13 @@ namespace App\Exports;
 use App\Models\Commande;
 use App\Support\FormatDate;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class CommandesExport implements FromCollection, WithHeadings, WithStyles, WithColumnFormatting
+class CommandesExport implements FromCollection, WithStrictNullComparison, WithHeadings, WithStyles, WithColumnFormatting
 {
     /**
      * @param  bool  $receptionneesSeulement  Arbitrage A (Consultant) : seules les
@@ -81,9 +82,9 @@ class CommandesExport implements FromCollection, WithHeadings, WithStyles, WithC
         ];
     }
 
-    /** A2 : vraies dates Excel (triables et filtrables), affichées jj-mm-aaaa. */
+    /** A2 et lot F : vraies dates Excel (jj-mm-aaaa) ; montant au format des états. */
     public function columnFormats(): array
     {
-        return ['C' => FormatDate::EXCEL];
+        return ['C' => FormatDate::EXCEL, 'E' => \App\Exports\Etats\FeuilleEtat::FORMAT_MONTANT];
     }
 }

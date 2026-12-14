@@ -5,11 +5,12 @@ namespace App\Exports;
 use App\Models\Departement;
 use App\Models\Agence;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class DepartementsExport implements FromCollection, WithHeadings, WithStyles
+class DepartementsExport implements FromCollection, WithStrictNullComparison, WithHeadings, WithStyles
 {
     public function collection()
     {

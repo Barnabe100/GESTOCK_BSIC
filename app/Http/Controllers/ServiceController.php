@@ -25,16 +25,18 @@ class ServiceController extends Controller
         return view('services.create', compact('departements'));
     }
 
+    /**
+     * Lot F : aucun code n'est demandé, généré ni écrit (colonne facultative ;
+     * les anciens codes restent en base, inchangés, et ne sont plus affichés).
+     */
     public function store(Request $request)
     {
         $request->validate([
-            'code' => 'required|unique:services',
             'nom' => 'required',
             'departement_id' => 'required|exists:departements,id',
         ]);
 
         Service::create([
-            'code' => $request->code,
             'nom' => $request->nom,
             'localisation' => $request->localisation,
             'departement_id' => $request->departement_id,
@@ -58,10 +60,10 @@ class ServiceController extends Controller
         return view('services.edit', compact('service', 'departements'));
     }
 
+    /** Lot F : la modification ne touche jamais au code (même transmis). */
     public function update(Request $request, $id)
     {
         $request->validate([
-            'code' => 'required',
             'nom' => 'required',
             'departement_id' => 'required|exists:departements,id',
         ]);
@@ -69,7 +71,6 @@ class ServiceController extends Controller
         $service = Service::findOrFail($id);
 
         $service->update([
-            'code' => $request->code,
             'nom' => $request->nom,
             'localisation' => $request->localisation,
             'departement_id' => $request->departement_id,
