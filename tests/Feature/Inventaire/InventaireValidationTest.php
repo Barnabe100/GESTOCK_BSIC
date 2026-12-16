@@ -258,8 +258,9 @@ class InventaireValidationTest extends TestCase
     {
         $a = $this->article('Agrafes', 10);
         $i = $this->inventaireSoumis([[$a, 8]]);
-        // Paramétrage (ancienne règle C-01) : stock disponible écrasé hors mouvement.
-        $this->actingAs($this->gestionnaire)->put(route('articles.update', $a->id), ['prix_unitaire' => 100, 'stock_initial' => 10, 'stock_disponible' => 50, 'stock_securite' => 1]);
+        // Écriture hors mouvement simulée directement en base : depuis H2b, le
+        // paramétrage refuse d'écraser le stock disponible (voir ParametrageStockH2bTest).
+        Article::whereKey($a->id)->update(['stock_disponible' => 50]);
         $this->valider($i)->assertSessionHas('error');
         $this->assertStringContainsString('Le stock disponible a été modifié hors mouvement', session('details_refus')[0]);
         $this->assertSame(0, MouvementStock::count());

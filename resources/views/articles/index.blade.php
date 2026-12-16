@@ -72,7 +72,7 @@
                                     <td>{{ $article->categorie->libelle ?? '' }}</td>
                                     <td>{{ $article->typeArticle->libelle ?? '' }}</td>
                                     <td class="text-center" data-order="{{ $nonParametre ? 0 : 1 }}"><span class="badge {{ $nonParametre ? 'bg-danger' : 'bg-success' }}" title="{{ $nonParametre ? 'Non paramétré' : 'Paramétré' }}"><i class="fas {{ $nonParametre ? 'fa-times-circle' : 'fa-check-circle' }}"></i></span></td>
-                                    <td class="text-nowrap"><a href="#" class="btn btn-primary btn-sm btn-stock" data-bs-toggle="modal" data-bs-target="#stockModal" data-url="{{ route('articles.update', $article->id) }}" data-id="{{ $article->id }}" data-code="{{ $article->code }}" data-libelle="{{ $article->libelle }}" data-categorie="{{ optional($article->categorie)->libelle }}" data-type="{{ optional($article->typeArticle)->libelle }}" data-prix="{{ $article->prix_unitaire }}" data-stockinitial="{{ $article->stock_initial }}" data-stock="{{ $article->stock_disponible }}" data-securite="{{ $article->stock_securite }}" title="Poursuivre ..."><i class="fas fa-cog"></i></a>
+                                    <td class="text-nowrap"><a href="#" class="btn btn-primary btn-sm btn-stock" data-bs-toggle="modal" data-bs-target="#stockModal" data-url="{{ route('articles.update', $article->id) }}" data-id="{{ $article->id }}" data-code="{{ $article->code }}" data-libelle="{{ $article->libelle }}" data-categorie="{{ optional($article->categorie)->libelle }}" data-type="{{ optional($article->typeArticle)->libelle }}" data-prix="{{ $article->prix_unitaire }}" data-stockinitial="{{ $article->stock_initial }}" data-stock="{{ $article->stock_disponible }}" data-securite="{{ $article->stock_securite }}" data-mouvements="{{ (int) $article->mouvements_count }}" title="Poursuivre ..."><i class="fas fa-cog"></i></a>
                                         <a href="{{ route('articles.show', $article->id) }}" title="Détail" class="btn btn-info btn-sm"><i class="fas fa-eye"></i></a>
                                         <a href="{{ route('articles.edit', $article->id) }}" title="Editer" class="btn btn-warning btn-sm"><i class="fas fa-edit"></i></a>
                                         <button type="button" class="btn btn-secondary btn-sm btn-rebut" data-bs-toggle="modal" data-bs-target="#rebutModal" data-url="{{ route('articles.rebut', $article->id) }}" data-libelle="{{ $article->code }} — {{ $article->libelle }}" data-stock="{{ $article->stock_disponible }}" title="Mise au rebut"><i class="fas fa-archive"></i></button>
@@ -283,6 +283,9 @@
                                              négative existante reste affichée et se régularise par la voie tracée. --}}
                                         <input type="number" id="stockInitial" name="stock_initial" min="0" step="1"
                                             class="form-control">
+                                        {{-- H2b : verrouillé dès le premier mouvement ou en cas d'écart ;
+                                             le serveur refuse de toute façon la modification. --}}
+                                        <small id="stockInitialVerrou" class="form-text text-muted d-none"></small>
 
                                     </div>
 
@@ -298,8 +301,11 @@
 
                                         </label>
 
-                                        <input type="number" id="stockDisponible" name="stock_disponible"
-                                            class="form-control bg-light">
+                                        {{-- H2b (C-01) : lecture seule et non transmis ; il n'évolue que par
+                                             les mouvements et l'inventaire (refus explicite côté serveur). --}}
+                                        <input type="number" id="stockDisponible"
+                                            class="form-control bg-light" readonly disabled>
+                                        <small class="form-text text-muted">Non modifiable : il évolue uniquement par les mouvements de stock et l’inventaire.</small>
 
                                     </div>
 
@@ -400,6 +406,18 @@
                 $('#stockInitial').attr('min', Math.min(0, parseInt(stockInitial, 10) || 0));
                 $('#stockDisponible').val(stockDisponible);
                 $('#stockSecurite').val(stockSecurite);
+
+                // H2b : stock initial modifiable seulement sans mouvement et sans écart.
+                let nbMouvements = parseInt($(this).data('mouvements'), 10) || 0;
+                let ecart = (parseInt(stockDisponible, 10) || 0) !== (parseInt(stockInitial, 10) || 0);
+                let verrou = '';
+                if (nbMouvements > 0) {
+                    verrou = 'Non modifiable : l’article a déjà des mouvements. Une correction passe par un inventaire.';
+                } else if (ecart) {
+                    verrou = 'Non modifiable : le stock disponible diffère du stock initial. Corrigez l’écart par un inventaire.';
+                }
+                $('#stockInitial').prop('readonly', verrou !== '');
+                $('#stockInitialVerrou').text(verrou).toggleClass('d-none', verrou === '');
 
                 // Bouton Ajouter / Modifier
                 if (prix == null || prix == '' || prix == 0) {

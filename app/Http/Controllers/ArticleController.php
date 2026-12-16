@@ -25,6 +25,8 @@ class ArticleController extends Controller
             'categorie',
             'typeArticle'
         )
+            // H2b : signale dans la fenêtre « Stock » un stock initial verrouillé.
+            ->withCount('mouvements')
             ->where('archiver', 0)
             ->latest()
             ->get();
@@ -45,7 +47,6 @@ class ArticleController extends Controller
         $request->validate([
             'libelle' => 'required',
             'prix_unitaire' => 'nullable|numeric',
-            'stock_disponible' => 'nullable|integer',
             'stock_securite' => 'nullable|integer',
             'categorie_id' => 'required|exists:categories,id',
             // E5 : type existant et non archivé (il donne le préfixe du code).
@@ -59,6 +60,13 @@ class ArticleController extends Controller
             $request->input('code_suffixe'),
             $request->input('code')
         );
+
+        // H2b (C-01) : à la création, le stock disponible vaut 0, comme le stock
+        // initial ; il n'évolue ensuite que par les mouvements. Une valeur
+        // transmise (requête directe) est refusée explicitement, sauf 0.
+        if ($request->filled('stock_disponible') && (string) $request->input('stock_disponible') !== '0') {
+            $erreurs['stock_disponible'] = self::MESSAGE_STOCK_DISPONIBLE_CREATION;
+        }
         if ($erreurs) {
             throw ValidationException::withMessages($erreurs);
         }
@@ -68,7 +76,7 @@ class ArticleController extends Controller
             'libelle' => $request->libelle,
             'prix_unitaire' => $request->prix_unitaire,
             'stock_initial' => 0,
-            'stock_disponible' => $request->stock_disponible ?? 0,
+            'stock_disponible' => 0,
             'stock_securite' => $request->stock_securite ?? 0,
             'categorie_id' => $request->categorie_id,
             'type_article_id' => $request->type_article_id,
@@ -137,46 +145,16 @@ class ArticleController extends Controller
 
         // Mise à jour depuis le popup Stock
         if ($request->has('stock_initial')) {
-
-            // R-03 : le prix saisi ici est le prix ACTUEL de la fiche ; il ne
-            // modifie jamais un coût de stock initial déjà figé.
-            $ancienStockInitial = (int) ($article->stock_initial ?? 0);
-
-            // Stock initial négatif interdit ; une valeur négative existante ne se
-            // modifie que par la régularisation tracée (motif, auteur, journal).
-            $request->validate([
-                'stock_initial' => ['nullable', 'integer', function ($attribut, $valeur, $echec) use ($ancienStockInitial) {
-                    if ($valeur === null || $valeur === '' || (int) $valeur === $ancienStockInitial) {
-                        return;
-                    }
-                    if ((int) $valeur < 0) {
-                        $echec('Le stock initial ne peut pas être négatif.');
-                    } elseif ($ancienStockInitial < 0) {
-                        $echec('Stock initial négatif existant : sa correction passe par la régularisation tracée (fiche article).');
-                    }
-                }],
-            ], ['stock_initial.integer' => 'Le stock initial doit être un nombre entier.']);
-
-            $article->update([
-
-                'prix_unitaire'    => $request->prix_unitaire,
-
-                'stock_initial'    => $request->stock_initial,
-
-                'stock_disponible' => $request->stock_disponible,
-
-                'stock_securite'   => $request->stock_securite,
-
-            ]);
-
-            \App\Stock\CoutStockInitial::figerAuParametrage($article, $ancienStockInitial);
-
-            return redirect()
-                ->route('articles.index')
-                ->with('success', 'Stock paramétré avec succès.');
+            return $this->parametrerStock($request, (int) $article->id);
         }
 
         // Modification classique de l'article
+
+        // H2b : le stock disponible n'est jamais modifiable, y compris par un
+        // champ injecté dans ce formulaire (valeur identique : sans effet).
+        if (self::stockDisponibleModifie($request, (int) $article->stock_disponible)) {
+            throw ValidationException::withMessages(['stock_disponible' => self::MESSAGE_STOCK_DISPONIBLE_NON_MODIFIABLE]);
+        }
 
         $typeInchange = (int) $request->type_article_id === (int) $article->type_article_id;
 
@@ -227,6 +205,109 @@ class ArticleController extends Controller
         return redirect()
             ->route('articles.index')
             ->with('success', 'Article modifié avec succès.');
+    }
+
+    public const MESSAGE_STOCK_DISPONIBLE_CREATION = 'Le stock disponible ne peut pas être saisi à la création : il vaut 0 et n’évolue que par les mouvements de stock (réception, livraison, mise au rebut, inventaire).';
+
+    public const MESSAGE_STOCK_DISPONIBLE_NON_MODIFIABLE = 'Le stock disponible n’est pas modifiable dans le paramétrage : il n’évolue que par les mouvements de stock (réception, livraison, mise au rebut, inventaire). Pour corriger un écart, réalisez un inventaire.';
+
+    public const MESSAGE_STOCK_INITIAL_MOUVEMENTS = 'Le stock initial ne peut plus être modifié : l’article a déjà des mouvements de stock. Une correction passe par un inventaire (ajustement tracé).';
+
+    /**
+     * H2b : vrai si la requête transmet un stock disponible autre que la
+     * valeur enregistrée (y compris une valeur non entière). Champ absent ou
+     * vide, ou valeur identique : faux (sans effet).
+     */
+    private static function stockDisponibleModifie(Request $request, int $enregistre): bool
+    {
+        if (! $request->filled('stock_disponible')) {
+            return false;
+        }
+
+        return filter_var(trim((string) $request->input('stock_disponible')), FILTER_VALIDATE_INT) !== $enregistre;
+    }
+
+    /**
+     * H2b (C-01) : fenêtre « Stock » du paramétrage.
+     *
+     * - stock_disponible : jamais écrit depuis la requête ; une valeur
+     *   différente de la valeur enregistrée est refusée explicitement (P-D6),
+     *   une valeur identique est sans effet ;
+     * - stock_initial : modifiable seulement si l'article n'a aucun mouvement
+     *   ET si son stock disponible est égal à son stock initial actuel (P-D7) ;
+     *   le stock disponible suit alors la nouvelle valeur dans la même écriture
+     *   (ouverture cohérente, pas un réalignement d'écart). Sinon : refus, et
+     *   correction par inventaire. Aucun réalignement automatique ;
+     * - prix unitaire et stock de sécurité : modifiables comme avant ; un champ
+     *   vide de stock initial ou de stock de sécurité conserve la valeur actuelle ;
+     * - transaction et verrou de l'article (plus de mise à jour perdue face à
+     *   une livraison ou une réception simultanée) ; aucun mouvement créé.
+     */
+    private function parametrerStock(Request $request, int $id)
+    {
+        $request->validate([
+            'stock_initial' => ['nullable', 'integer'],
+            'stock_disponible' => ['nullable', 'integer'],
+            'prix_unitaire' => ['nullable', 'numeric'],
+            'stock_securite' => ['nullable', 'integer'],
+        ], [
+            'stock_initial.integer' => 'Le stock initial doit être un nombre entier.',
+            'stock_disponible.integer' => 'Le stock disponible doit être un nombre entier.',
+            'prix_unitaire.numeric' => 'Le prix unitaire doit être un nombre.',
+            'stock_securite.integer' => 'Le stock de sécurité doit être un nombre entier.',
+        ]);
+
+        return DB::transaction(function () use ($request, $id) {
+            $article = Article::whereKey($id)->lockForUpdate()->firstOrFail();
+            $ancienStockInitial = (int) $article->stock_initial;
+            $disponible = (int) $article->stock_disponible;
+
+            // Règle 1 : stock disponible non modifiable (valeur identique : sans effet).
+            if (self::stockDisponibleModifie($request, $disponible)) {
+                throw ValidationException::withMessages(['stock_disponible' => self::MESSAGE_STOCK_DISPONIBLE_NON_MODIFIABLE]);
+            }
+
+            // Règle 2 : stock initial.
+            $nouveauStockInitial = $request->filled('stock_initial') ? (int) $request->input('stock_initial') : $ancienStockInitial;
+            $changeStockInitial = $nouveauStockInitial !== $ancienStockInitial;
+            if ($changeStockInitial) {
+                if ($nouveauStockInitial < 0) {
+                    throw ValidationException::withMessages(['stock_initial' => 'Le stock initial ne peut pas être négatif.']);
+                }
+                if ($ancienStockInitial < 0) {
+                    throw ValidationException::withMessages(['stock_initial' => 'Stock initial négatif existant : sa correction passe par la régularisation tracée (fiche article).']);
+                }
+                if (MouvementStock::where('article_id', $article->id)->exists()) {
+                    throw ValidationException::withMessages(['stock_initial' => self::MESSAGE_STOCK_INITIAL_MOUVEMENTS]);
+                }
+                if ($disponible !== $ancienStockInitial) {
+                    throw ValidationException::withMessages(['stock_initial' => sprintf(
+                        'Le stock disponible (%d) diffère déjà du stock initial (%d) : modification refusée, sans réalignement automatique. Corrigez l’écart par un inventaire (réalignement tracé).',
+                        $disponible, $ancienStockInitial
+                    )]);
+                }
+            }
+
+            // R-03 : le prix saisi ici est le prix ACTUEL de la fiche ; il ne
+            // modifie jamais un coût de stock initial déjà figé.
+            $valeurs = [
+                // Champ absent (requête directe) : prix conservé ; champ vidé : prix effacé (comportement existant).
+                'prix_unitaire' => $request->has('prix_unitaire') ? $request->input('prix_unitaire') : $article->prix_unitaire,
+                'stock_securite' => $request->filled('stock_securite') ? (int) $request->input('stock_securite') : (int) $article->stock_securite,
+            ];
+            if ($changeStockInitial) {
+                // Article sans mouvement et cohérent : ouverture déplacée, projection identique.
+                $valeurs['stock_initial'] = $nouveauStockInitial;
+                $valeurs['stock_disponible'] = $nouveauStockInitial;
+            }
+            $article->update($valeurs);
+
+            \App\Stock\CoutStockInitial::figerAuParametrage($article, $ancienStockInitial);
+
+            return redirect()
+                ->route('articles.index')
+                ->with('success', 'Stock paramétré avec succès.');
+        }, 3);
     }
 
     public function destroy($id)

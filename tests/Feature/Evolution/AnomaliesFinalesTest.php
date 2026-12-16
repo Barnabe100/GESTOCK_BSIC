@@ -85,8 +85,9 @@ class AnomaliesFinalesTest extends TestCase
         // Évolutions ultérieures : stock à zéro ; prix effacé par la vraie fenêtre « Stock » ; archivage.
         $epuise->update(['stock_disponible' => 0]);
         $date = $sansPrix->parametre_le;
+        // H2b : l'écran renvoie le stock initial enregistré (0) et ne transmet plus le stock disponible.
         $this->actingAs($this->gestionnaire)->put(route('articles.update', $sansPrix->id), [
-            'prix_unitaire' => null, 'stock_initial' => 4, 'stock_disponible' => 4, 'stock_securite' => 1,
+            'prix_unitaire' => null, 'stock_initial' => 0, 'stock_securite' => 1,
         ])->assertRedirect(route('articles.index'));
         $sansPrix->refresh();
         $this->assertNull($sansPrix->prix_unitaire);

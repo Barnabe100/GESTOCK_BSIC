@@ -141,18 +141,23 @@ class CoutStockInitialTest extends TestCase
         $this->assertSame([35, 800.0, 28000.0], [$final['quantite'], $final['cmp'], $final['valeur']]);
     }
 
-    public function test_stock_initial_declare_apres_des_mouvements_fige_au_prix_declare(): void
+    /**
+     * H2b (C-01) : un stock initial ne peut plus être déclaré après des
+     * mouvements (ancienne voie de « paramétrage tardif » de R-03, qui figeait
+     * le coût au prix déclaré). Refus explicite ; correction par inventaire.
+     */
+    public function test_stock_initial_declare_apres_des_mouvements_est_refuse(): void
     {
         $a = $this->article('Agrafe', null, 0);
         $this->entree($a, 10, 50, '2026-01-10');
         $this->assertNull($a->fresh()->cout_stock_initial_fige_le, 'Aucun stock initial : rien à figer.');
 
-        $this->parametrer($a->fresh(), 40, 20)->assertRedirect();
+        $this->parametrer($a->fresh(), 40, 20)->assertSessionHasErrors('stock_initial');
         $a->refresh();
-        $this->assertSame(CoutStockInitial::FIGE, CoutStockInitial::statut($a));
-        $this->assertEquals(40, $a->cout_stock_initial);
-        // (20 × 40 + 10 × 50) / 30 = 43,33.
-        $this->assertSame(43.33, Valorisation::cmupPresente(Valorisation::pour([$a])->cmupA($a->id, '2026-01-31')));
+        $this->assertSame([0, 0], [(int) $a->stock_initial, (int) $a->stock_disponible], 'État inchangé (projection non suivie par l’outil de test).');
+        $this->assertNull($a->prix_unitaire, 'Requête refusée : rien n’est écrit.');
+        $this->assertNull($a->cout_stock_initial_fige_le);
+        $this->assertSame(50.0, Valorisation::cmupPresente(Valorisation::pour([$a])->cmupA($a->id, '2026-01-31')));
     }
 
     public function test_fiche_article_affiche_le_cout_et_le_formulaire_selon_la_permission(): void
