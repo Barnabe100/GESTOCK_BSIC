@@ -138,9 +138,10 @@ class PresentationEtatsTest extends TestCase
         $this->assertStringNotContainsString('VALEUR', $texte);
 
         $f = $this->feuille('etats.stocks.excel', self::PERIODE);
-        $this->assertSame(['INTITULÉ', 'STOCK EN DÉBUT DE PÉRIODE', 'ENTRÉE DE LA PÉRIODE', 'SORTIE DE LA PÉRIODE', 'STOCK EN FIN DE PÉRIODE'],
-            array_map(fn ($c) => $f->getCell($c.'5')->getValue(), ['A', 'B', 'C', 'D', 'E']));
-        $this->assertSame('E', $f->getHighestColumn());
+        // C-B : deux colonnes d'ajustements d'inventaire avant le stock de fin.
+        $this->assertSame(['INTITULÉ', 'STOCK EN DÉBUT DE PÉRIODE', 'ENTRÉE DE LA PÉRIODE', 'SORTIE DE LA PÉRIODE', 'AJUSTEMENTS + (SURPLUS)', 'AJUSTEMENTS − (MANQUES)', 'STOCK EN FIN DE PÉRIODE'],
+            array_map(fn ($c) => $f->getCell($c.'5')->getValue(), ['A', 'B', 'C', 'D', 'E', 'F', 'G']));
+        $this->assertSame('G', $f->getHighestColumn());
     }
 
     public function test_totaux_valorises_identiques_en_pdf_et_excel_et_equilibres(): void
@@ -152,9 +153,10 @@ class PresentationEtatsTest extends TestCase
         $this->assertEquals(61500, $somme('stock_fin_valeur'));
 
         $texte = $this->textePdf('etats.stocks_valorises.pdf', self::PERIODE);
-        $this->assertMatchesRegularExpression('/TOTAL GÉNÉRAL\s+50 000\s+30 000\s+18 500\s+61 500/u', $texte);
+        // C-B : colonnes d'ajustements (nulles ici) entre les sorties et le stock de fin ; autres totaux inchangés.
+        $this->assertMatchesRegularExpression('/TOTAL GÉNÉRAL\s+50 000\s+30 000\s+18 500\s+0\s+0\s+61 500/u', $texte);
         $excel = collect($this->lignesFeuille($this->feuille('etats.stocks_valorises.excel', self::PERIODE)))->first(fn ($l) => $l[0] === 'TOTAL GÉNÉRAL');
-        $this->assertEquals([50000, 30000, 18500, 61500], [$excel[2], $excel[4], $excel[6], $excel[8]]);
+        $this->assertEquals([50000, 30000, 18500, 0, 0, 61500], [$excel[2], $excel[4], $excel[6], $excel[8], $excel[10], $excel[12]]);
     }
 
     public function test_nombreuses_categories_aux_libelles_longs_sans_chevauchement_du_titre(): void

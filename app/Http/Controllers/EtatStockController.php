@@ -38,7 +38,7 @@ class EtatStockController extends Controller
                 new EtatStockExport($data, $c['date_debut'], $c['date_fin']),
                 'etat_stock_' . Carbon::now()->format('Ymd_His') . '.xlsx'
             ),
-            fn ($data) => collect($data)->every(fn ($l) => (float) $l['stock_debut'] == 0 && (float) $l['entrees'] == 0 && (float) $l['sorties'] == 0 && (float) $l['stock_fin'] == 0)
+            fn ($data) => self::quantiteVide($data)
         );
     }
 
@@ -53,7 +53,7 @@ class EtatStockController extends Controller
                 'dateDebut' => $c['date_debut'],
                 'dateFin' => $c['date_fin'],
             ], 'etat_stock'),
-            fn ($data) => collect($data)->every(fn ($l) => (float) $l['stock_debut'] == 0 && (float) $l['entrees'] == 0 && (float) $l['sorties'] == 0 && (float) $l['stock_fin'] == 0)
+            fn ($data) => self::quantiteVide($data)
         );
     }
 
@@ -76,9 +76,17 @@ class EtatStockController extends Controller
         return ['lignes' => $lignes, 'lacunes' => $etats->lacunes($lignes)];
     }
 
+    /** État vide : aucune quantité, ajustements d'inventaire compris (C-B). */
+    private static function quantiteVide(array $data): bool
+    {
+        return collect($data)->every(fn ($l) => (float) $l['stock_debut'] == 0 && (float) $l['entrees'] == 0 && (float) $l['sorties'] == 0
+            && (float) $l['ajust_plus'] == 0 && (float) $l['ajust_moins'] == 0 && (float) $l['stock_fin'] == 0);
+    }
+
     private static function valoriseVide(array $etat): bool
     {
-        return collect($etat['lignes'])->every(fn ($l) => (float) $l['stock_debut_qte'] == 0 && (float) $l['entree_qte'] == 0 && (float) $l['sortie_qte'] == 0 && (float) $l['stock_fin_qte'] == 0);
+        return collect($etat['lignes'])->every(fn ($l) => (float) $l['stock_debut_qte'] == 0 && (float) $l['entree_qte'] == 0 && (float) $l['sortie_qte'] == 0
+            && (float) $l['ajust_plus_qte'] == 0 && (float) $l['ajust_moins_qte'] == 0 && (float) $l['stock_fin_qte'] == 0);
     }
 
     public function exportExcelValorise(Request $request)

@@ -30,8 +30,16 @@ use Illuminate\Support\Collection;
  *
  * Aucune valeur n'est fabriquée : le CMUP vaut null (« non déterminable »)
  * quand une quantité en stock n'a pas de coût connu, avec sa cause, jusqu'à
- * ce que le stock revienne à zéro. Les mouvements d'ajustement, dont le sens
- * n'est défini nulle part, sont ignorés (comme dans les quantités des états).
+ * ce que le stock revienne à zéro. Les anciens mouvements d'ajustement, dont
+ * le sens n'est défini nulle part, sont ignorés (comme dans les quantités des
+ * états).
+ *
+ * Module Inventaire : ajustement d'inventaire signé (`sens`).
+ * - Surplus (+) : le stock augmente au CMUP courant, qui ne change pas ; si
+ *   le CMUP n'est pas déterminable, il le reste (aucun coût inventé) ; sur un
+ *   stock sans aucun coût connu, il devient non déterminable
+ *   (`ajustement_sans_cout`).
+ * - Manque (−) : traité comme une sortie (CMUP inchangé).
  */
 final class Valorisation
 {
@@ -51,6 +59,10 @@ final class Valorisation
     public const STOCK_INITIAL_NEGATIF = 'stock_initial_negatif';
 
     public const ARTICLE_CREE_APRES = 'article_cree_apres';
+
+    public const AJUSTEMENT_SANS_COUT = 'ajustement_sans_cout';
+
+    public const AJUSTEMENT_INVENTAIRE = 'ajustement_inventaire';
 
     /** @var array<int, array> chronologies et ouverture par article */
     private array $articles = [];
@@ -93,7 +105,7 @@ final class Valorisation
             ->when($jusquau, fn ($q) => $q->where('date_mouvement', '<=', Carbon::parse($jusquau)->toDateString()))
             ->orderBy('date_mouvement')
             ->orderBy('id')
-            ->get(['id', 'article_id', 'type', 'quantite', 'prix_unitaire', 'date_mouvement', 'created_at'])
+            ->get(['id', 'article_id', 'type', 'sens', 'quantite', 'prix_unitaire', 'date_mouvement', 'created_at', 'reference_source', 'inventaire_ligne_id'])
             ->groupBy('article_id');
     }
 
@@ -163,12 +175,25 @@ final class Valorisation
                         ? round($stock * $cmup, 0) - $valeurAvant
                         : round($q * $prix, 0);
                 }
-            } elseif (in_array($m->type, ['SORTIE', 'REBUT'], true)) {
+            } elseif (in_array($m->type, ['SORTIE', 'REBUT'], true) || ($m->type === 'AJUSTEMENT' && $m->sens === '-')) {
                 $stock -= $q;
                 if ($stock < 0 && $principal) {
                     $this->evenements[$article->id][] = ['nature' => self::STOCK_NEGATIF, 'date' => $date];
                 }
                 $valeur = $cmup === null ? null : $valeurAvant - round($stock * $cmup, 0);
+                if ($m->type === 'AJUSTEMENT' && $principal) {
+                    $this->evenements[$article->id][] = ['nature' => self::AJUSTEMENT_INVENTAIRE, 'date' => $date];
+                }
+            } elseif ($m->type === 'AJUSTEMENT' && $m->sens === '+') {
+                // Surplus d'inventaire : au CMUP courant, inchangé ; jamais de coût inventé.
+                if ($cmup === null && $cause === null) {
+                    $cause = self::AJUSTEMENT_SANS_COUT;
+                }
+                $stock += $q;
+                $valeur = $cmup === null ? null : round($stock * $cmup, 0) - $valeurAvant;
+                if ($principal) {
+                    $this->evenements[$article->id][] = ['nature' => self::AJUSTEMENT_INVENTAIRE, 'date' => $date];
+                }
             } elseif ($principal) {
                 $this->evenements[$article->id][] = ['nature' => self::AJUSTEMENT_IGNORE, 'date' => $date];
             }
@@ -293,7 +318,7 @@ final class Valorisation
         foreach ($affiches as $id => $libelle) {
             foreach ($this->evenements[$id] ?? [] as $e) {
                 $dansLaPeriode = ($fin === null || $e['date'] <= $fin)
-                    && ($e['nature'] !== self::STOCK_NEGATIF || $debut === null || $e['date'] >= $debut);
+                    && (! in_array($e['nature'], [self::STOCK_NEGATIF, self::AJUSTEMENT_INVENTAIRE], true) || $debut === null || $e['date'] >= $debut);
                 if ($dansLaPeriode) {
                     $lacunes[$e['nature']][$id] = $libelle;
                 }
@@ -334,6 +359,8 @@ final class Valorisation
             self::ARTICLE_CREE_APRES => 'Article créé après la date de l’opération : son stock initial n’est pas compté à cette date (CMUP non déterminable)',
             self::STOCK_NEGATIF => 'Stock devenu négatif',
             self::AJUSTEMENT_IGNORE => 'Mouvement d’ajustement non pris en compte',
+            self::AJUSTEMENT_SANS_COUT => 'Surplus d’inventaire sans coût connu (CMUP non déterminable)',
+            self::AJUSTEMENT_INVENTAIRE => 'Ajustements d’inventaire présentés à part, dans les colonnes « Ajustements + (surplus) » et « Ajustements − (manques) » (détail : état des ajustements d’inventaire)',
         ];
         $messages = [];
         foreach ($libelles as $nature => $libelle) {

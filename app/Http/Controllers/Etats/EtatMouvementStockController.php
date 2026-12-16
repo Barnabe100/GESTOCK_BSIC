@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Etats;
 
 use App\Etats\EtatsStock;
+use App\Exports\Etats\EtatAjustementsInventaireExport;
 use App\Exports\Etats\EtatEntreeStockExport;
 use App\Exports\Etats\EtatSortieStockExport;
 use App\Exports\Etats\EtatStockFinalExport;
@@ -53,6 +54,42 @@ class EtatMouvementStockController extends Controller
                 'dateDebut' => $c['date_debut'],
                 'dateFin' => $c['date_fin'],
             ], 'etat_entrees_stock')
+        );
+    }
+
+    /**
+     * C-B : ajustements d'inventaire de la période (surplus et manques), au
+     * CMUP appliqué par la valorisation ; totaux séparés.
+     */
+    private function getEtatAjustements($dateDebut, $dateFin)
+    {
+        return (new EtatsStock($dateDebut, $dateFin))->ajustements();
+    }
+
+    public function exportExcelAjustements(Request $request)
+    {
+        $c = $this->criteresEtat($request, 'ajustements');
+
+        return $this->produireEtat($request, 'ajustements',
+            fn () => $this->getEtatAjustements($c['date_debut'], $c['date_fin']),
+            fn ($data) => Excel::download(
+                new EtatAjustementsInventaireExport($data, $c['date_debut'], $c['date_fin']),
+                'etat_ajustements_inventaire_' . Carbon::now()->format('Ymd_His') . '.xlsx'
+            )
+        );
+    }
+
+    public function exportPdfAjustements(Request $request)
+    {
+        $c = $this->criteresEtat($request, 'ajustements');
+
+        return $this->produireEtat($request, 'ajustements',
+            fn () => $this->getEtatAjustements($c['date_debut'], $c['date_fin']),
+            fn ($data) => $this->pdfEtat('etats.stocks.ajustements_inventaire', [
+                'data' => $data,
+                'dateDebut' => $c['date_debut'],
+                'dateFin' => $c['date_fin'],
+            ], 'etat_ajustements_inventaire')
         );
     }
 

@@ -84,7 +84,7 @@
                         @forelse ($d['derniers_mouvements'] as $m)
                             <tr>
                                 <td data-label="Date" class="text-nowrap">@dateJour($m['date'])</td>
-                                <td data-label="Type"><span class="badge {{ ['ENTREE' => 'bg-success', 'SORTIE' => 'bg-danger'][$m['type']] ?? 'bg-secondary' }}">{{ ['ENTREE' => 'Entrée', 'SORTIE' => 'Sortie', 'REBUT' => 'Rebut'][$m['type']] ?? $m['type'] }}</span></td>
+                                <td data-label="Type"><span class="badge {{ ['ENTREE' => 'bg-success', 'SORTIE' => 'bg-danger'][$m['type']] ?? 'bg-secondary' }}">{{ ['ENTREE' => 'Entrée', 'SORTIE' => 'Sortie', 'REBUT' => 'Rebut', 'AJUSTEMENT' => 'Ajustement'][$m['type']] ?? $m['type'] }}</span></td>
                                 <td data-label="Article"><span class="tronque" style="max-width:9rem" title="{{ $m['article'] }}">{{ $m['article'] }}</span></td>
                                 <td data-label="Quantité">{{ $m['quantite'] }}</td>
                                 <td data-label="Origine"><span class="tronque" style="max-width:10rem" title="{{ $m['origine'] }}">{{ $m['origine'] }}</span></td>

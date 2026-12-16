@@ -18,6 +18,7 @@ final class MessagesEtats
         'entrees' => ['#etatEntreesStockModal', '#date_debut_entree', '#date_fin_entree', null],
         'sorties' => ['#etatSortiesStockModal', '#date_debut_sortie', '#date_fin_sortie', ['article_id', '#article_sortie']],
         'stock_final' => ['#etatStockFinalModal', '#date_debut_stock_final', '#date_fin_stock_final', null],
+        'ajustements' => ['#etatAjustementsInventaireModal', '#date_debut_ajustement', '#date_fin_ajustement', null],
         'demandes_agence' => ['#etatDemandesAgenceModal', '#formDemandesAgence [name=date_debut]', '#formDemandesAgence [name=date_fin]', ['agence_id', '#demande_agence']],
         'demandes_departement' => ['#etatDemandesDepartementModal', '#formDemandesDepartement [name=date_debut]', '#formDemandesDepartement [name=date_fin]', ['departement_id', '#demande_departement']],
     ];

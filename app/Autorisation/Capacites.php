@@ -47,6 +47,7 @@ final class Capacites
         'voir-tableau-de-bord-global',
         'voir-tableau-de-bord-consultation',
         'voir-montant-commandes',
+        'consulter-inventaires-valides',
     ];
 
     public const DEFINITIONS = [
@@ -138,6 +139,15 @@ final class Capacites
         'voir-montant-commandes' => ['permissions' => [], 'roles' => ['SuperAdmin', 'Gestionnaire', 'ValidateurCommande']],
         // Archivage d'une demande : @role('SuperAdmin')
         'archiver-demandes' => ['permissions' => [], 'roles' => ['SuperAdmin']],
+
+        // Module Inventaire. Noms de capacités distincts des permissions
+        // (gerer-inventaires, valider-inventaires) : Spatie accorderait sinon
+        // l'ability à tout détenteur de la permission, sans le rôle. Rôle ET
+        // permission exigés ; aucun accès implicite du SuperAdmin.
+        'controler-inventaires' => ['permissions' => ['gerer-inventaires'], 'roles' => ['ControleurStock'], 'exige' => 'role_et_permission'],
+        'decider-inventaires' => ['permissions' => ['valider-inventaires'], 'roles' => ['ValidateurInventaire'], 'exige' => 'role_et_permission'],
+        // Consultation des inventaires validés, en lecture seule.
+        'consulter-inventaires-valides' => ['permissions' => [], 'roles' => ['Gestionnaire', 'Consultant']],
     ];
 
     public static function noms(): array

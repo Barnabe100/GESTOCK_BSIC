@@ -144,6 +144,15 @@
             </a>
         @endcan
 
+        {{-- Module Inventaire : ControleurStock, ValidateurInventaire ; Gestionnaire et Consultant (validés) --}}
+        @can('viewAny', \App\Models\Inventaire::class)
+            <a class="list-group-item list-group-item-action p-3 bg-info-subtle" href="{{ route('inventaires.index') }}">
+
+                Inventaires
+
+            </a>
+        @endcan
+
         {{-- A3 : Gestionnaire, ou Consultant (consulter-mouvements) --}}
         @if (auth()->check() && (auth()->user()->hasRole('Gestionnaire') || auth()->user()->can('consulter-mouvements')))
             <a class="list-group-item list-group-item-action p-3 bg-info-subtle" href="{{ route('mouvements.index') }}">

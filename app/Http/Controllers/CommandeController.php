@@ -13,6 +13,7 @@ use Maatwebsite\Excel\Facades\Excel;
 use App\Models\MouvementStock;
 use App\Models\ArticleCommande;
 use App\Models\ReceptionCommande;
+use App\Inventaires\PlancherComptage;
 use App\Commandes\JournalCommandes;
 use App\Demandes\JournalDemandes;
 
@@ -430,6 +431,15 @@ class CommandeController extends Controller
             }
 
             $dateReception = $request->date_livraison;
+
+            // Module Inventaire : articles verrouillés par identifiant croissant
+            // (même ordre que la livraison et la validation d'inventaire), puis
+            // refus d'une date antérieure au comptage d'inventaire d'un article.
+            $articlesRecus = Article::whereIn('id', array_map(fn ($r) => $r[0]->article_id, $aRecevoir))
+                ->orderBy('id')->lockForUpdate()->get(['id', 'libelle']);
+            if ($refus = app(PlancherComptage::class)->refus($articlesRecus->pluck('id'), $dateReception, $articlesRecus->pluck('libelle', 'id')->all())) {
+                return back()->with('error', $refus);
+            }
 
             ReceptionCommande::create([
                 'commande_id' => $commande->id,

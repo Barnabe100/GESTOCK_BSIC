@@ -72,6 +72,13 @@ php artisan permission:cache-reset
 
 Le seeder est idempotent. Il crée les nouvelles permissions, par exemple `corriger-cout-stock-initial`, réservée au SuperAdmin. Sans lui, les corrections exceptionnelles restent indisponibles. Sans la remise à zéro du cache, les permissions peuvent rester en mémoire jusqu'à 24 h.
 
+**Module Inventaire.** Les rôles `ControleurStock` et `ValidateurInventaire` sont créés par la migration `2026_12_17_000003`, puis confirmés par le seeder. Leurs permissions sont `gerer-inventaires` et `valider-inventaires`.
+- Aucun utilisateur ne les reçoit automatiquement, pas même le SuperAdmin.
+- Un Admin ou un SuperAdmin les attribue explicitement dans la fiche utilisateur.
+- Il faut au moins un contrôleur et un validateur **distincts** : personne ne valide un inventaire auquel il a participé.
+
+Voir `docs/INVENTAIRE_GUIDE_FONCTIONNEL_ET_TECHNIQUE.md`.
+
 ## 6. Nettoyer les caches
 
 ```bash

@@ -14,7 +14,11 @@ use Illuminate\Support\Collection;
  * Les quantités suivent les règles existantes, inchangées :
  * - stock initial compté s'il existait à la date de fin de période
  *   (GenereEtats::stockInitialPertinent) ;
- * - ENTREE ajoute, SORTIE et REBUT retirent ; les autres types sont ignorés ;
+ * - ENTREE ajoute, SORTIE et REBUT retirent ; un ajustement d'inventaire signé
+ *   ajoute (surplus) ou retire (manque). C-B : les ajustements sont présentés
+ *   À PART (colonnes « Ajustements + / − » et état dédié), jamais dans les
+ *   entrées ni les sorties ordinaires : début + entrées + surplus − sorties −
+ *   manques = fin. Les anciens ajustements sans sens restent ignorés ;
  * - mouvements sans date ignorés (ils ne figurent dans aucune période).
  *
  * Les montants utilisent le CMUP daté de App\Etats\Valorisation. Les lignes
@@ -60,8 +64,21 @@ final class EtatsStock
         return match ($m->type) {
             'ENTREE' => 1,
             'SORTIE', 'REBUT' => -1,
+            // Module Inventaire : ajustement signé ; ancien ajustement sans sens ignoré.
+            'AJUSTEMENT' => ['+' => 1, '-' => -1][$m->sens] ?? 0,
             default => 0,
         };
+    }
+
+    /** Ajustement d'inventaire : surplus (entrée) ou manque (sortie). */
+    private static function estSurplus(MouvementStock $m): bool
+    {
+        return $m->type === 'AJUSTEMENT' && $m->sens === '+';
+    }
+
+    private static function estManque(MouvementStock $m): bool
+    {
+        return $m->type === 'AJUSTEMENT' && $m->sens === '-';
     }
 
     private function base(Article $article): array
@@ -73,12 +90,14 @@ final class EtatsStock
         ];
     }
 
-    /** Quantités de début, entrées, sorties et fin de période. */
+    /** Quantités de début, entrées, sorties, ajustements (+ / −) et fin de période. */
     private function quantites(Article $article): array
     {
         $debut = $this->stockInitial($article);
         $entrees = 0;
         $sorties = 0;
+        $surplus = 0;
+        $manques = 0;
         foreach ($this->mouvementsDe($article) as $m) {
             $date = Carbon::parse($m->date_mouvement)->toDateString();
             if ($date < $this->dateDebut) {
@@ -87,10 +106,14 @@ final class EtatsStock
                 $entrees += (int) $m->quantite;
             } elseif (in_array($m->type, ['SORTIE', 'REBUT'], true)) {
                 $sorties += (int) $m->quantite;
+            } elseif (self::estSurplus($m)) {
+                $surplus += (int) $m->quantite;
+            } elseif (self::estManque($m)) {
+                $manques += (int) $m->quantite;
             }
         }
 
-        return [$debut, $entrees, $sorties, $debut + $entrees - $sorties];
+        return [$debut, $entrees, $sorties, $surplus, $manques, $debut + $entrees + $surplus - $sorties - $manques];
     }
 
     /** État des stocks en quantité (toutes les lignes, y compris à zéro : règle existante). */
@@ -98,11 +121,13 @@ final class EtatsStock
     {
         $lignes = [];
         foreach ($this->articles as $article) {
-            [$debut, $entrees, $sorties, $fin] = $this->quantites($article);
+            [$debut, $entrees, $sorties, $surplus, $manques, $fin] = $this->quantites($article);
             $lignes[] = $this->base($article) + [
                 'stock_debut' => $debut,
                 'entrees' => $entrees,
                 'sorties' => $sorties,
+                'ajust_plus' => $surplus,
+                'ajust_moins' => $manques,
                 'stock_fin' => $fin,
             ];
         }
@@ -120,7 +145,7 @@ final class EtatsStock
         $veille = Carbon::parse($this->dateDebut)->subDay()->toDateString();
         $lignes = [];
         foreach ($this->articles as $article) {
-            [$debut, $entrees, $sorties, $fin] = $this->quantites($article);
+            [$debut, $entrees, $sorties, $surplus, $manques, $fin] = $this->quantites($article);
             $initialCompte = $this->stockInitial($article) > 0;
 
             $etatDebut = $this->valorisation->etatA($article->id, $veille, $initialCompte);
@@ -129,6 +154,8 @@ final class EtatsStock
 
             $valeurEntrees = 0.0;
             $valeurSorties = 0.0;
+            $valeurSurplus = 0.0;
+            $valeurManques = 0.0;
             foreach ($this->mouvementsDe($article) as $m) {
                 if (Carbon::parse($m->date_mouvement)->toDateString() < $this->dateDebut) {
                     continue;
@@ -139,6 +166,12 @@ final class EtatsStock
                     $v === null && $causes[] = Valorisation::ENTREE_SANS_PRIX;
                 } elseif (in_array($m->type, ['SORTIE', 'REBUT'], true)) {
                     $valeurSorties = ($valeurSorties === null || $v === null) ? null : $valeurSorties + $v;
+                    $v === null && $causes[] = $this->valorisation->causeAvant($m->id);
+                } elseif (self::estSurplus($m)) {
+                    $valeurSurplus = ($valeurSurplus === null || $v === null) ? null : $valeurSurplus + $v;
+                    $v === null && $causes[] = $this->valorisation->causeAvant($m->id) ?? Valorisation::AJUSTEMENT_SANS_COUT;
+                } elseif (self::estManque($m)) {
+                    $valeurManques = ($valeurManques === null || $v === null) ? null : $valeurManques + $v;
                     $v === null && $causes[] = $this->valorisation->causeAvant($m->id);
                 }
             }
@@ -157,6 +190,10 @@ final class EtatsStock
                 'entree_valeur' => $valeurEntrees,
                 'sortie_qte' => $sorties,
                 'sortie_valeur' => $valeurSorties,
+                'ajust_plus_qte' => $surplus,
+                'ajust_plus_valeur' => $valeurSurplus,
+                'ajust_moins_qte' => $manques,
+                'ajust_moins_valeur' => $valeurManques,
                 'stock_fin_qte' => $fin,
                 'stock_fin_valeur' => $valeurFin,
                 'causes' => self::causes($causes),
@@ -182,6 +219,7 @@ final class EtatsStock
         $lignes = [];
         foreach ($this->articles as $article) {
             foreach ($this->mouvementsDe($article) as $m) {
+                // C-B : réceptions seulement ; les surplus d'inventaire ont leur état dédié.
                 if ($m->type !== 'ENTREE' || Carbon::parse($m->date_mouvement)->toDateString() < $this->dateDebut) {
                     continue;
                 }
@@ -209,6 +247,7 @@ final class EtatsStock
                 continue;
             }
             foreach ($this->mouvementsDe($article) as $m) {
+                // C-B : livraisons et rebuts seulement ; les manques d'inventaire ont leur état dédié.
                 if (! in_array($m->type, ['SORTIE', 'REBUT'], true) || Carbon::parse($m->date_mouvement)->toDateString() < $this->dateDebut) {
                     continue;
                 }
@@ -222,6 +261,55 @@ final class EtatsStock
                     'causes' => $valeur === null ? self::causes([$this->valorisation->causeAvant($m->id)]) : [],
                 ];
             }
+        }
+
+        return Classement::trierLignes($lignes, 'categorie', 'article', ['date', 'mouvement_id']);
+    }
+
+    /**
+     * C-B : état des ajustements d'inventaire de la période (mouvements
+     * AJUSTEMENT signés). Par ligne : date, référence de l'inventaire, sens,
+     * quantité, CMUP appliqué (celui de la valorisation, jamais inventé),
+     * valeur et motif de l'écart. Les colonnes « surplus » et « manque » sont
+     * séparées pour que leurs totaux le soient. Les anciens ajustements sans
+     * sens ne figurent pas ici (ignorés et signalés dans les autres états).
+     */
+    public function ajustements(): array
+    {
+        $ajustements = [];
+        foreach ($this->articles as $article) {
+            foreach ($this->mouvementsDe($article) as $m) {
+                if ((self::estSurplus($m) || self::estManque($m)) && Carbon::parse($m->date_mouvement)->toDateString() >= $this->dateDebut) {
+                    $ajustements[] = [$article, $m];
+                }
+            }
+        }
+
+        $motifs = \App\Models\InventaireLigne::whereIn('id', array_filter(array_map(fn ($a) => $a[1]->inventaire_ligne_id, $ajustements)))
+            ->pluck('motif_ecart', 'id');
+
+        $lignes = [];
+        foreach ($ajustements as [$article, $m]) {
+            $surplus = self::estSurplus($m);
+            $valeur = $this->valorisation->valeurMouvement($m->id);
+            $q = (int) $m->quantite;
+            $lignes[] = $this->base($article) + [
+                'mouvement_id' => (int) $m->id,
+                'date' => Carbon::parse($m->date_mouvement)->toDateString(),
+                'reference' => $m->reference_source,
+                'sens' => $surplus ? '+' : '-',
+                'quantite' => $q,
+                'qte_surplus' => $surplus ? $q : 0,
+                'qte_manque' => $surplus ? 0 : $q,
+                'cmp' => Valorisation::cmupPresente($this->valorisation->cmupAvant($m->id)),
+                'valeur' => $valeur,
+                'valeur_surplus' => $surplus ? $valeur : 0.0,
+                'valeur_manque' => $surplus ? 0.0 : $valeur,
+                'motif' => $m->inventaire_ligne_id ? ($motifs[$m->inventaire_ligne_id] ?? null) : null,
+                'causes' => $valeur === null
+                    ? self::causes([$this->valorisation->causeAvant($m->id) ?? ($surplus ? Valorisation::AJUSTEMENT_SANS_COUT : null)])
+                    : [],
+            ];
         }
 
         return Classement::trierLignes($lignes, 'categorie', 'article', ['date', 'mouvement_id']);

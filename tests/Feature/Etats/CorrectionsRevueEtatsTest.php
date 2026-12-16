@@ -81,8 +81,10 @@ class CorrectionsRevueEtatsTest extends TestCase
         $this->entree($t, 10, 1000, '2026-01-10');
         $this->demandeLivree($this->demandeur('Siège'), '2026-03-05', [[$t, 2, 2]]);
 
-        foreach ([['etats.stock_final.excel', 6, 'E'], ['etats.stocks_valorises.excel', 6, 'I'], ['etats.entrees_stock.excel', 6, 'D'],
-            ['etats.sorties_stock.excel', 6, 'D'], ['etats.stocks.excel', 5, 'E'], ['etats.demandes.par_agence.excel', 5, 'H'],
+        // C-B (décision du 16-12-2026) : colonnes « Ajustements + / − » ajoutées aux états en
+        // quantité (E → G) et valorisé (I → M) ; nouvel état des ajustements d'inventaire (J).
+        foreach ([['etats.stock_final.excel', 6, 'E'], ['etats.stocks_valorises.excel', 6, 'M'], ['etats.entrees_stock.excel', 6, 'D'],
+            ['etats.sorties_stock.excel', 6, 'D'], ['etats.stocks.excel', 5, 'G'], ['etats.demandes.par_agence.excel', 5, 'H'],
             ['etats.demandes.par_departement.excel', 5, 'H'], ['etats.demandes.validees.excel', 5, 'E'],
             ['etats.demandes.par_service.excel', 5, 'F'], ['etats.articles.stock_par_article.excel', 5, 'F']] as [$route, $entete, $derniere]) {
             $f = $this->feuille($route, str_contains($route, 'validees') || str_contains($route, 'service') || str_contains($route, 'article') ? [] : self::PERIODE);

@@ -30,7 +30,10 @@ class A2A3EtatsMouvementsTest extends TestCase
      * ci-dessous (même résultat que pour le Gestionnaire, jamais un refus)
      * reste valable quel que soit le contenu du jeu de données.
      */
-    private const ROUTES_N06 = ['etats.demandes.validees.excel', 'etats.demandes.validees.pdf'];
+    private const ROUTES_N06 = ['etats.demandes.validees.excel', 'etats.demandes.validees.pdf',
+        // C-B (16-12-2026) : état des ajustements d'inventaire, sans ajustement dans ce jeu de
+        // données : même résultat que pour le Gestionnaire (absence de données), jamais un refus.
+        'etats.ajustements_inventaire.excel', 'etats.ajustements_inventaire.pdf'];
 
     private Agence $agence;
 
@@ -87,7 +90,7 @@ class A2A3EtatsMouvementsTest extends TestCase
     public function test_consultant_consulte_les_22_rapports_d_etats(): void
     {
         $routes = $this->routesEtats();
-        $this->assertCount(22, $routes);
+        $this->assertCount(24, $routes); // C-B : + état des ajustements d'inventaire (PDF et Excel)
         $consultant = $this->compte(['Consultant']);
         $gestionnaire = $this->compte(['Gestionnaire']);
 

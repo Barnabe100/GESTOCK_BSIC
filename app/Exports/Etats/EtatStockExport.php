@@ -9,7 +9,7 @@ use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-/** État des stocks en quantité (Excel), regroupé par catégorie comme le PDF. */
+/** État des stocks en quantité (Excel), regroupé par catégorie comme le PDF ; ajustements d'inventaire en colonnes distinctes (C-B). */
 class EtatStockExport implements FromArray, WithStyles, WithTitle
 {
     public function __construct(
@@ -31,9 +31,9 @@ class EtatStockExport implements FromArray, WithStyles, WithTitle
 
     public function styles(Worksheet $sheet)
     {
-        $f = new FeuilleEtat($sheet, 5);
+        $f = new FeuilleEtat($sheet, 7);
         $f->titre('ÉTAT DES STOCKS EN QUANTITÉ', FormatEtat::periode($this->dateDebut, $this->dateFin));
-        $f->entetes(5, ['INTITULÉ', 'STOCK EN DÉBUT DE PÉRIODE', 'ENTRÉE DE LA PÉRIODE', 'SORTIE DE LA PÉRIODE', 'STOCK EN FIN DE PÉRIODE']);
+        $f->entetes(5, ['INTITULÉ', 'STOCK EN DÉBUT DE PÉRIODE', 'ENTRÉE DE LA PÉRIODE', 'SORTIE DE LA PÉRIODE', 'AJUSTEMENTS + (SURPLUS)', 'AJUSTEMENTS − (MANQUES)', 'STOCK EN FIN DE PÉRIODE']);
 
         if (count($this->data) === 0) {
             $f->aucuneDonnee(6);
@@ -44,7 +44,9 @@ class EtatStockExport implements FromArray, WithStyles, WithTitle
                 $f->quantite('B'.$l, $d['stock_debut']);
                 $f->quantite('C'.$l, $d['entrees']);
                 $f->quantite('D'.$l, $d['sorties']);
-                $f->quantite('E'.$l, $d['stock_fin']);
+                $f->quantite('E'.$l, $d['ajust_plus']);
+                $f->quantite('F'.$l, $d['ajust_moins']);
+                $f->quantite('G'.$l, $d['stock_fin']);
             });
         }
 
@@ -53,6 +55,6 @@ class EtatStockExport implements FromArray, WithStyles, WithTitle
             $f->filtre(5, $derniere);
             $f->retourALaLigne(['A'], 6, $derniere);
         }
-        $f->largeurs([40, 18, 18, 18, 18]);
+        $f->largeurs([36, 15, 15, 15, 15, 15, 15]);
     }
 }

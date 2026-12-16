@@ -65,6 +65,8 @@
 
     @include('etats.modals.stock-final')
 
+    @include('etats.modals.ajustements-inventaire')
+
     @include('etats.modals.demandes-par-agence')
     @include('etats.modals.demandes-par-departement')
 

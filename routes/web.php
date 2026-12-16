@@ -545,6 +545,15 @@ Route::middleware([
         )
         ->middleware('can:voir-etats');
 
+    // C-B : état des ajustements d'inventaire (mêmes droits que les autres états de stock).
+    Route::post('/etats/ajustements-inventaire/excel', [EtatMouvementStockController::class, 'exportExcelAjustements'])
+        ->name('etats.ajustements_inventaire.excel')
+        ->middleware('can:voir-etats');
+
+    Route::get('/etats/ajustements-inventaire/pdf', [EtatMouvementStockController::class, 'exportPdfAjustements'])
+        ->name('etats.ajustements_inventaire.pdf')
+        ->middleware('can:voir-etats');
+
     Route::post('/etats/stock-final/excel', [EtatMouvementStockController::class, 'exportExcelStockFinal'])
         ->name(
             'etats.stock_final.excel'
@@ -556,6 +565,33 @@ Route::middleware([
             'etats.stock_final.pdf'
         )
         ->middleware('can:voir-etats');
+
+    // Module Inventaire : accès au module (ControleurStock, ValidateurInventaire,
+    // Gestionnaire et Consultant pour les inventaires validés) ; chaque action
+    // est en outre autorisée par InventairePolicy dans le contrôleur.
+    Route::prefix('inventaires')->name('inventaires.')
+        ->middleware('can:viewAny,'.\App\Models\Inventaire::class)
+        ->controller(\App\Http\Controllers\InventaireController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/creer', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{inventaire}', 'show')->name('show');
+            Route::get('/{inventaire}/modifier', 'edit')->name('edit');
+            Route::put('/{inventaire}', 'update')->name('update');
+            Route::get('/{inventaire}/articles', 'selection')->name('selection');
+            Route::post('/{inventaire}/articles', 'ajouterArticles')->name('articles.ajouter');
+            Route::delete('/{inventaire}/lignes/{ligne}', 'retirerLigne')->whereNumber('ligne')->name('lignes.retirer');
+            Route::put('/{inventaire}/demarrer', 'demarrer')->name('demarrer');
+            Route::get('/{inventaire}/comptage', 'comptage')->name('comptage');
+            Route::post('/{inventaire}/comptage', 'enregistrerComptage')->name('comptage.enregistrer');
+            Route::put('/{inventaire}/soumettre', 'soumettre')->name('soumettre');
+            Route::put('/{inventaire}/reprendre', 'reprendre')->name('reprendre');
+            Route::put('/{inventaire}/abandonner', 'abandonner')->name('abandonner');
+            Route::get('/{inventaire}/validation', 'validation')->name('validation');
+            Route::put('/{inventaire}/valider', 'valider')->name('valider');
+            Route::put('/{inventaire}/rejeter', 'rejeter')->name('rejeter');
+        });
 });
 
 

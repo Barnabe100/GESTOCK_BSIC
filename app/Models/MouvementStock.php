@@ -22,8 +22,15 @@ class MouvementStock extends Model
         'source_type',
         'source_id',
         'reference_source',
+        // Module Inventaire : sens d'un ajustement et ligne d'inventaire d'origine.
+        'sens',
+        'inventaire_ligne_id',
 
     ];
+
+    /** Sens d'un ajustement d'inventaire. */
+    public const SENS_SURPLUS = '+';
+    public const SENS_MANQUE = '-';
 
     /**
      * Correctif final D2 : contrôles d'intégrité de l'origine (relation
@@ -43,6 +50,11 @@ class MouvementStock extends Model
         });
 
         static::saving(function (MouvementStock $m) {
+            // Module Inventaire : un sens n'existe que pour un ajustement.
+            if ($m->sens !== null && ($m->type !== 'AJUSTEMENT' || ! in_array($m->sens, [self::SENS_SURPLUS, self::SENS_MANQUE], true))) {
+                throw new \LogicException('Sens de mouvement invalide : réservé aux ajustements (+ ou -).');
+            }
+
             if ($m->source_type === null) {
                 if ($m->source_id !== null || $m->reference_source !== null) {
                     throw new \LogicException('Origine de mouvement incomplète : type d’origine manquant.');
@@ -80,6 +92,21 @@ class MouvementStock extends Model
         $classe = OrigineMouvement::SOURCES[$this->source_type] ?? null;
 
         return $classe && $this->source_id ? $classe::find($this->source_id) : null;
+    }
+
+    /** Variation signée du stock produite par ce mouvement (0 pour un ancien ajustement sans sens). */
+    public static function variation(string $type, ?string $sens, int $quantite): int
+    {
+        return match ($type) {
+            'ENTREE' => $quantite,
+            'SORTIE', 'REBUT' => -$quantite,
+            'AJUSTEMENT' => match ($sens) {
+                self::SENS_SURPLUS => $quantite,
+                self::SENS_MANQUE => -$quantite,
+                default => 0,
+            },
+            default => 0,
+        };
     }
 
     public function article()

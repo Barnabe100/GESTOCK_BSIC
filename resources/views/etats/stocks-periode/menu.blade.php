@@ -76,6 +76,22 @@
                 <hr class="dropdown-divider">
             </li>
 
+            <!-- AJUSTEMENTS D'INVENTAIRE (C-B) -->
+
+            <li>
+
+                <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#etatAjustementsInventaireModal">
+
+                    Etat des ajustements d'inventaire
+
+                </a>
+
+            </li>
+
+            <li>
+                <hr class="dropdown-divider">
+            </li>
+
             <!-- STOCK FINAL -->
 
             <li>

@@ -37,6 +37,8 @@ class VisionneusePdfTest extends TestCase
         'etats.entrees_stock.pdf' => true,
         'etats.sorties_stock.pdf' => true,
         'etats.stock_final.pdf' => true,
+        // C-B (16-12-2026) : état des ajustements d'inventaire, même visionneuse et mêmes droits.
+        'etats.ajustements_inventaire.pdf' => true,
         'etats.demandes.par_agence.pdf' => true,
         'etats.demandes.par_departement.pdf' => true,
         'etats.demandes.par_service.pdf' => false,
@@ -63,6 +65,8 @@ class VisionneusePdfTest extends TestCase
         $demande = Demande::factory()->create(['user_id' => $this->gestionnaire->id, 'statut' => 'Livrée - Demande clôturée', 'date' => '2026-06-01']);
         ArticleDemande::factory()->create(['demande_id' => $demande->id, 'article_id' => $article->id, 'quantite' => 2, 'quantite_accordee' => 2]);
         MouvementStock::create(['article_id' => $article->id, 'type' => 'SORTIE', 'quantite' => 2, 'motif' => 'Livraison', 'date_mouvement' => '2026-06-02']);
+        // C-B : un ajustement d'inventaire signé, pour que l'état des ajustements ait des données.
+        MouvementStock::create(['article_id' => $article->id, 'type' => 'AJUSTEMENT', 'sens' => '+', 'quantite' => 1, 'motif' => 'Ajustement d’inventaire', 'date_mouvement' => '2026-06-10']);
     }
 
     private function compte(array $roles, array $attr = []): User
@@ -199,7 +203,7 @@ class VisionneusePdfTest extends TestCase
     public function test_aucune_route_pdf_publique_ou_sans_controle_de_droit(): void
     {
         $routesPdf = collect(app('router')->getRoutes())->filter(fn ($r) => str_contains($r->uri(), 'pdf'));
-        $this->assertCount(10, $routesPdf);
+        $this->assertCount(11, $routesPdf); // C-B : + état des ajustements d'inventaire
         foreach ($routesPdf as $r) {
             $middlewares = $r->gatherMiddleware();
             $this->assertContains('auth', $middlewares, $r->uri());
@@ -229,7 +233,7 @@ class VisionneusePdfTest extends TestCase
         $this->assertSame(1, substr_count($page, 'id="visionneusePdf"'));
         $this->assertStringContainsString('assets/pdfjs/pdf.min.js', $page);
         $this->assertStringContainsString('assets/pdfjs/pdf.worker.min.js', $page);
-        $this->assertSame(5, substr_count($page, 'data-visionneuse-pdf'."\n"), 'Cinq formulaires d\'états de stock');
+        $this->assertSame(6, substr_count($page, 'data-visionneuse-pdf'."\n"), 'Six formulaires d\'états de stock (C-B : + ajustements d\'inventaire)');
         $this->assertSame(2, substr_count($page, 'GestokPdf.ouvrir(url'), 'Deux états de demandes');
         foreach (['data-vp="precedente"', 'data-vp="suivante"', 'data-vp="page"', 'data-vp="total"', 'data-vp="zoom-plus"', 'data-vp="zoom-moins"',
             'value="largeur"', 'value="page"', 'data-vp="imprimer"', 'data-vp="telecharger"', 'data-vp="plein-ecran"', 'data-bs-dismiss="modal"'] as $commande) {

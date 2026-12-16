@@ -8,6 +8,9 @@ use Spatie\Permission\Models\Permission;
 
 class RolesAndPermissionsSeeder extends Seeder
 {
+    /** Module Inventaire : permissions réservées aux rôles dédiés. */
+    public const PERMISSIONS_INVENTAIRE = ['gerer-inventaires', 'valider-inventaires'];
+
     public function run()
     {
         /*
@@ -71,6 +74,10 @@ class RolesAndPermissionsSeeder extends Seeder
             'consulter-commandes-receptionnees',
             'consulter-etats',
             'consulter-mouvements',
+
+            // INVENTAIRE : rôles dédiés, attribués explicitement (jamais au
+            // SuperAdmin par défaut ; capacités « rôle ET permission »)
+            ...self::PERMISSIONS_INVENTAIRE,
         ];
 
         foreach ($permissions as $permission) {
@@ -118,6 +125,13 @@ class RolesAndPermissionsSeeder extends Seeder
         $consultant = Role::firstOrCreate([
             'name' => 'Consultant'
         ]);
+        // Module Inventaire (rôles cumulables, attribution explicite)
+        $controleurStock = Role::firstOrCreate([
+            'name' => 'ControleurStock'
+        ]);
+        $validateurInventaire = Role::firstOrCreate([
+            'name' => 'ValidateurInventaire'
+        ]);
 
 
 
@@ -128,8 +142,10 @@ class RolesAndPermissionsSeeder extends Seeder
         */
 
         // 🔥 SUPER ADMIN
+        // Module Inventaire : les permissions d'inventaire ne sont pas
+        // accordées automatiquement au SuperAdmin (attribution explicite).
         $superAdmin->givePermissionTo(
-            Permission::all()
+            Permission::whereNotIn('name', self::PERMISSIONS_INVENTAIRE)->get()
         );
 
 
@@ -184,5 +200,9 @@ class RolesAndPermissionsSeeder extends Seeder
             'consulter-etats',
             'consulter-mouvements',
         ]);
+
+        // INVENTAIRE
+        $controleurStock->givePermissionTo(['gerer-inventaires']);
+        $validateurInventaire->givePermissionTo(['valider-inventaires']);
     }
 }

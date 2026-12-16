@@ -4,6 +4,7 @@ namespace App\Stock;
 
 use App\Models\Commande;
 use App\Models\Demande;
+use App\Models\Inventaire;
 
 /**
  * Correctif final D2 : origine générique des mouvements de stock.
@@ -26,8 +27,10 @@ final class OrigineMouvement
     public const COMMANDE = 'COMMANDE';
     public const MISE_AU_REBUT = 'MISE_AU_REBUT';
 
-    // Origines prévues, pas encore produites par l'application.
+    // Module Inventaire : ajustement d'inventaire validé (source = inventaire).
     public const INVENTAIRE = 'INVENTAIRE';
+
+    // Origines prévues, pas encore produites par l'application.
     public const AJUSTEMENT = 'AJUSTEMENT';
     public const APPROVISIONNEMENT = 'APPROVISIONNEMENT';
     public const TRANSFERT = 'TRANSFERT';
@@ -37,7 +40,7 @@ final class OrigineMouvement
         self::DEMANDE => Demande::class,
         self::COMMANDE => Commande::class,
         self::MISE_AU_REBUT => null,
-        self::INVENTAIRE => null,
+        self::INVENTAIRE => Inventaire::class,
         self::AJUSTEMENT => null,
         self::APPROVISIONNEMENT => null,
         self::TRANSFERT => null,

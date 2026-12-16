@@ -20,6 +20,7 @@ class AuthServiceProvider extends ServiceProvider
     protected $policies = [
         Demande::class => DemandePolicy::class,
         User::class => UserPolicy::class,
+        \App\Models\Inventaire::class => \App\Policies\InventairePolicy::class,
     ];
 
     /**

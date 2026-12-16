@@ -13,6 +13,9 @@ use App\Exports\ArticlesExport;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Models\MouvementStock;
 use App\Models\TypeArticle;
+use App\Inventaires\PlancherComptage;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\DB;
 
 class ArticleController extends Controller
 {
@@ -238,6 +241,12 @@ class ArticleController extends Controller
             ->with('success', 'Article archivé avec succès');
     }
 
+    /**
+     * Mise au rebut (E-01, module Inventaire) : transaction, verrou de
+     * l'article, décrément conditionnel (jamais de stock négatif) et
+     * mouvement écrits ensemble ; date refusée si elle précède le comptage
+     * d'inventaire de l'article. Contrôles, messages et mouvement inchangés.
+     */
     public function miseRebut(
         Request $request,
         $id
@@ -258,78 +267,39 @@ class ArticleController extends Controller
 
         ]);
 
+        return DB::transaction(function () use ($request, $id) {
+            $article = Article::whereKey($id)->lockForUpdate()->firstOrFail();
+            $quantite = (int) $request->quantite;
 
-        $article =
+            if ($article->stock_disponible < $quantite) {
+                return back()->with('error', 'Stock insuffisant');
+            }
 
-            Article::findOrFail(
-                $id
-            );
+            if ($refus = app(PlancherComptage::class)->refus([$article->id], $request->date_rebut, [$article->id => $article->libelle])) {
+                return back()->with('error', $refus);
+            }
 
+            $decremente = Article::whereKey($article->id)
+                ->where('stock_disponible', '>=', $quantite)
+                ->decrement('stock_disponible', $quantite);
 
-        if (
-            $article
-            ->stock_disponible
-            <
-            $request->quantite
-        ) {
-            return back()->with(
+            if ($decremente !== 1) {
+                throw new HttpResponseException(back()->with('error', 'Stock insuffisant'));
+            }
 
-                'error',
+            MouvementStock::create([
+                'article_id' => $article->id,
+                'user_id' => auth()->id(),
+                'type' => 'REBUT',
+                // Correctif final D2 : origine générique (pas d'entité source).
+                'source_type' => \App\Stock\OrigineMouvement::MISE_AU_REBUT,
+                'quantite' => $quantite,
+                'motif' => $request->motif,
+                'date_mouvement' => $request->date_rebut,
+            ]);
 
-                'Stock insuffisant'
-
-            );
-        }
-
-
-        $article->decrement(
-
-            'stock_disponible',
-
-            $request->quantite
-
-        );
-
-
-        MouvementStock::create([
-
-            'article_id' =>
-
-            $article->id,
-
-            'user_id' =>
-
-            auth()->id(),
-
-            'type' =>
-
-            'REBUT',
-
-            // Correctif final D2 : origine générique (pas d'entité source).
-            'source_type' => \App\Stock\OrigineMouvement::MISE_AU_REBUT,
-
-            'quantite' =>
-
-            $request->quantite,
-
-            'motif' =>
-
-            $request->motif,
-
-            'date_mouvement' =>
-
-            $request->date_rebut
-
-        ]);
-
-
-        return back()->with(
-
-            'success',
-
-            'Article mis au rebut'
-
-        );
+            return back()->with('success', 'Article mis au rebut');
+        }, 3);
     }
 
 

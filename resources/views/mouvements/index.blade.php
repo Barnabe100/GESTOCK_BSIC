@@ -84,6 +84,14 @@
                                             <span class="badge bg-dark">
                                                 Rebut
                                             </span>
+                                        @elseif($mouvement->sens === '+')
+                                            <span class="badge bg-info text-dark">
+                                                Ajustement +
+                                            </span>
+                                        @elseif($mouvement->sens === '-')
+                                            <span class="badge bg-warning text-dark">
+                                                Ajustement −
+                                            </span>
                                         @else
                                             <span class="badge bg-warning">
                                                 Ajustement

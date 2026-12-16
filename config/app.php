@@ -70,7 +70,10 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // I-07 (décision du 16-12-2026) : fuseau opérationnel du site. Burkina Faso :
+    // UTC+00:00 toute l'année, sans heure d'été ; aucun décalage des dates
+    // et horodatages déjà enregistrés (même décalage que UTC).
+    'timezone' => 'Africa/Ouagadougou',
 
     /*
     |--------------------------------------------------------------------------
