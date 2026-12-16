@@ -88,7 +88,10 @@ class Perimetre
         $ids = HistoriqueInventaire::where('inventaire_id', $i->id)
             ->whereIn('action', JournalInventaires::ACTIONS_PARTICIPATION)->whereNotNull('effectue_par')
             ->distinct()->pluck('effectue_par')
-            ->merge($i->lignes()->getQuery()->whereNotNull('compte_par')->distinct()->pluck('compte_par'))
+            // La relation lignes() trie par libellé d'article (affichage) ; ce tri est
+            // retiré ici : MySQL refuse un DISTINCT trié sur une colonne non
+            // sélectionnée (erreur 3065). Tri compatible : la colonne sélectionnée.
+            ->merge($i->lignes()->reorder()->whereNotNull('compte_par')->distinct()->orderBy('compte_par')->pluck('compte_par'))
             ->push($i->cree_par)->filter()->unique();
 
         return User::whereIn('id', $ids)->orderBy('name')->get()
