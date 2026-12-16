@@ -1,0 +1,17 @@
+indicateur;valeur
+Articles examinés;13
+Articles sans mouvement;3
+Articles en écart (disponible ≠ registre);3
+  dont disponible > registre;2
+  dont disponible < registre;1
+Somme des écarts en valeur absolue;12
+Stocks disponibles négatifs;1
+Registres négatifs;1
+Stocks initiaux négatifs;1
+Registres devenus négatifs à un moment;3
+Mouvements sans date (articles);1 (1)
+Mouvements futurs (articles);1 (1)
+Ajustements + (quantité);1 (4)
+Ajustements − (quantité);1 (3)
+Anciens ajustements sans sens;1
+Articles présentant au moins une anomalie;8

@@ -1,0 +1,12 @@
+1) Écriture tentée avec le compte diagnostic :
+--------------
+UPDATE articles SET stock_disponible = 0 WHERE code='S06'
+--------------
+
+ERROR 1142 (42000) at line 1: UPDATE command denied to user 'diagnostic'@'localhost' for table 'articles'
+2) Diagnostic avec le compte preparation (droits d'écriture) et --exiger-lecture-seule :
+Le compte SQL dispose de droits d’écriture : utilisez de préférence un compte en lecture seule sur une copie (décision P-D1).
+Exécution refusée (--exiger-lecture-seule).
+code de sortie : 1
+3) Valeur de S06 après ces essais :
+stock_disponible = 15

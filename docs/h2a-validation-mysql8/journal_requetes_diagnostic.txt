@@ -1,0 +1,12 @@
+Connect diagnostic@localhost on gestok_h2a_validation using TCP/IP
+Query use `gestok_h2a_validation`
+Execute set names 'utf8mb4' collate 'utf8mb4_unicode_ci'
+Execute set session sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'
+Execute SELECT CURRENT_USER() AS compte
+Execute SHOW GRANTS FOR CURRENT_USER()
+Execute SET TRANSACTION READ ONLY
+Query START TRANSACTION
+Execute select `articles`.`id`, `articles`.`code`, `articles`.`libelle`, `articles`.`archiver`, `articles`.`stock_initial`, `articles`.`stock_disponible`, `categories`.`libelle` as `categorie` from `articles` left join `categories` on `categories`.`id` = `articles`.`categorie_id` order by `articles`.`id` asc
+Execute select `id`, `article_id`, `type`, `sens`, `quantite`, `date_mouvement`, `created_at`, `source_type`, `reference_source` from `mouvement_stocks` order by `article_id` asc, date_mouvement IS NULL, `date_mouvement` asc, `id` asc
+Query ROLLBACK
+Quit

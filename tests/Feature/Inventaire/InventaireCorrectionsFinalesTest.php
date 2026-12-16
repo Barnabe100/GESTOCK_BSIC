@@ -114,8 +114,9 @@ class InventaireCorrectionsFinalesTest extends TestCase
         $this->assertNull($l->motif_ecart);
 
         $efface = HistoriqueInventaire::where('inventaire_id', $i->id)->where('action', 'motif_efface')->sole();
-        $this->assertSame(['motif' => 'Casse de deux unités', 'ecart' => -2], $efface->valeur_avant);
-        $this->assertSame(['motif' => null, 'ecart' => 3], $efface->valeur_apres);
+        // Comparaison indépendante de l'ordre des clés : MySQL réordonne les clés des colonnes JSON.
+        $this->assertEquals(['motif' => 'Casse de deux unités', 'ecart' => -2], $efface->valeur_avant);
+        $this->assertEquals(['motif' => null, 'ecart' => 3], $efface->valeur_apres);
         $this->assertSame($collegue->id, (int) $efface->effectue_par);
         $this->assertNotNull($efface->created_at);
 

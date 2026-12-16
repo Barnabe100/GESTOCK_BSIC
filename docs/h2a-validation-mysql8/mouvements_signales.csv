@@ -1,0 +1,3 @@
+﻿mouvement_id;article_id;type;sens;quantite;date_mouvement;created_at;source_type;reference_source;anomalie
+9;10;ENTREE;;3;;"2026-12-16 13:09:57";;;MOUVEMENT_SANS_DATE
+10;11;ENTREE;;6;2026-12-31;"2026-12-16 13:09:57";;;MOUVEMENT_FUTUR

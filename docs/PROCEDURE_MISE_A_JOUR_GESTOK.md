@@ -101,6 +101,12 @@ php artisan gestok:stock:couts-initiaux --csv=couts_initiaux.csv
 php artisan gestok:stock:stocks-initiaux-negatifs --csv=stocks_initiaux_negatifs.csv
 ```
 
+```bash
+php artisan gestok:stock:diagnostic-coherence --csv=diagnostic_coherence.csv --mouvements-csv=mouvements_signales.csv
+```
+
+- **Cohérence du stock (H2a)** : écarts entre le stock disponible et le registre, stocks négatifs, mouvements sans date ou futurs, ajustements. La commande est strictement en lecture seule. Mode d'emploi sur une copie de production, avec un compte en lecture seule : `docs/RAPPORT_H2A_DIAGNOSTIC_COHERENCE.md`.
+
 - **Coûts initiaux à régulariser** : articles dont le coût historique du stock initial n'est pas déterminable. Régularisation tracée par un SuperAdmin, à l'écran (fiche article) ou par commande (`--article --cout --motif --par --confirmer`).
 - **Stocks initiaux négatifs** : leur saisie est désormais interdite. Les valeurs existantes ne sont ni supprimées ni modifiées automatiquement. Elles sont valorisées « non déterminable » et signalées dans les états. Régularisation tracée par un SuperAdmin, à l'écran (fiche article) ou par commande (`--article --stock --motif --par --confirmer`). Sans `--confirmer`, la commande ne fait que simuler.
 

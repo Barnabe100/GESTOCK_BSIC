@@ -1,0 +1,14 @@
+code;scenario;stock_initial;stock_disponible;stock_registre;ecart;stock_registre_etats;nb_mouvements;mouvements_sans_date;variation_sans_date;mouvements_futurs;variation_futurs;ajustements_plus;quantite_ajustements_plus;ajustements_moins;quantite_ajustements_moins;ajustements_sans_sens;registre_minimum;date_premier_registre_negatif;anomalies
+S01;Article sans mouvement;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;;
+S02;Stock initial sans mouvement;8;8;8;0;8;0;0;0;0;0;0;0;0;0;0;8;;
+S03;Réception et livraison normales;0;13;13;0;13;2;0;0;0;0;0;0;0;0;0;0;;
+S04;Ajustement positif;10;14;14;0;14;1;0;0;0;0;1;4;0;0;0;10;;
+S05;Ajustement négatif;10;7;7;0;7;1;0;0;0;0;0;0;1;3;0;7;;
+S06;Disponible différent du registre;5;15;10;5;10;1;0;0;0;0;0;0;0;0;0;5;;ECART
+S07;Disponible négatif;0;-3;0;-3;0;0;0;0;0;0;0;0;0;0;0;0;;ECART|PROJECTION_NEGATIVE
+S08;Stock initial négatif;-6;4;4;0;4;1;0;0;0;0;0;0;0;0;0;-6;ouverture;STOCK_INITIAL_NEGATIF|REGISTRE_NEGATIF_DANS_LE_TEMPS
+S09;Registre négatif à un moment puis rétabli;2;7;7;0;7;2;0;0;0;0;0;0;0;0;0;-3;J-7;REGISTRE_NEGATIF_DANS_LE_TEMPS
+S10;Mouvement sans date;5;8;8;0;5;1;1;3;0;0;0;0;0;0;0;5;;MOUVEMENT_SANS_DATE
+S11;Mouvement futur;5;11;11;0;5;1;0;0;1;6;0;0;0;0;0;5;;MOUVEMENT_FUTUR
+S12;Ancien ajustement sans sens;5;5;5;0;5;1;0;0;0;0;0;0;0;0;1;5;;AJUSTEMENT_SANS_SENS
+S13;Registre négatif actuel;0;0;-4;4;-4;2;0;0;0;0;0;0;0;0;0;-4;J-2;ECART|REGISTRE_NEGATIF|REGISTRE_NEGATIF_DANS_LE_TEMPS

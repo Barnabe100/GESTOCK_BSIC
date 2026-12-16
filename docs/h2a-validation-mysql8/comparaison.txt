@@ -1,0 +1,34 @@
+S01 Article sans mouvement                        conforme (18 colonnes)
+S02 Stock initial sans mouvement                  conforme (18 colonnes)
+S03 Réception et livraison normales              conforme (18 colonnes)
+S04 Ajustement positif                            conforme (18 colonnes)
+S05 Ajustement négatif                           conforme (18 colonnes)
+S06 Disponible différent du registre             conforme (18 colonnes)
+S07 Disponible négatif                           conforme (18 colonnes)
+S08 Stock initial négatif                        conforme (18 colonnes)
+S09 Registre négatif à un moment puis rétabli  conforme (18 colonnes)
+S10 Mouvement sans date                           conforme (18 colonnes)
+S11 Mouvement futur                               conforme (18 colonnes)
+S12 Ancien ajustement sans sens                   conforme (18 colonnes)
+S13 Registre négatif actuel                      conforme (18 colonnes)
+13 article(s) dans le CSV ; 13 attendu(s).
+Synthèse  Articles examinés                            attendu 13     conforme
+Synthèse  Articles sans mouvement                       attendu 3      conforme
+Synthèse  Articles en écart (disponible ≠ registre)  attendu 3      conforme
+Synthèse  dont disponible > registre                    attendu 2      conforme
+Synthèse  dont disponible < registre                    attendu 1      conforme
+Synthèse  Somme des écarts en valeur absolue           attendu 12     conforme
+Synthèse  Stocks disponibles négatifs                  attendu 1      conforme
+Synthèse  Registres négatifs                           attendu 1      conforme
+Synthèse  Stocks initiaux négatifs                     attendu 1      conforme
+Synthèse  Registres devenus négatifs à un moment      attendu 3      conforme
+Synthèse  Mouvements sans date (articles)               attendu 1 (1)  conforme
+Synthèse  Mouvements futurs (articles)                  attendu 1 (1)  conforme
+Synthèse  Ajustements + (quantité)                     attendu 1 (4)  conforme
+Synthèse  Ajustements − (quantité)                   attendu 1 (3)  conforme
+Synthèse  Anciens ajustements sans sens                 attendu 1      conforme
+Synthèse  Articles présentant au moins une anomalie    attendu 8      conforme
+Mouvements signalés : MOUVEMENT_FUTUR:6:2026-12-31, MOUVEMENT_SANS_DATE:3:sans date — conforme
+diagnostic_coherence.csv : BOM UTF-8, encodage UTF-8 valide, séparateur « ; » — conforme
+mouvements_signales.csv : BOM UTF-8, encodage UTF-8 valide, séparateur « ; » — conforme
+BILAN : 253 vérifications, 0 écart(s).

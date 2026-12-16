@@ -1,0 +1,14 @@
+﻿article_id;code;libelle;categorie;archive;stock_initial;stock_disponible;stock_registre;ecart;stock_registre_etats;nb_mouvements;mouvements_sans_date;variation_sans_date;mouvements_futurs;variation_futurs;ajustements_plus;quantite_ajustements_plus;ajustements_moins;quantite_ajustements_moins;ajustements_sans_sens;registre_minimum;date_premier_registre_negatif;dernier_mouvement;anomalies
+6;S06;"Disponible différent du registre";"Validation H2a";non;5;15;10;5;10;1;0;0;0;0;0;0;0;0;0;5;;2026-12-10;ECART
+13;S13;"Registre négatif actuel";"Validation H2a";non;0;0;-4;4;-4;2;0;0;0;0;0;0;0;0;0;-4;2026-12-14;2026-12-14;ECART|REGISTRE_NEGATIF|REGISTRE_NEGATIF_DANS_LE_TEMPS
+7;S07;"Disponible négatif";"Validation H2a";non;0;-3;0;-3;0;0;0;0;0;0;0;0;0;0;0;0;;;ECART|PROJECTION_NEGATIVE
+1;S01;"Article sans mouvement";"Validation H2a";non;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;0;;;
+2;S02;"Stock initial sans mouvement";"Validation H2a";non;8;8;8;0;8;0;0;0;0;0;0;0;0;0;0;8;;;
+3;S03;"Réception et livraison normales";"Validation H2a";non;0;13;13;0;13;2;0;0;0;0;0;0;0;0;0;0;;2026-12-11;
+4;S04;"Ajustement positif";"Validation H2a";non;10;14;14;0;14;1;0;0;0;0;1;4;0;0;0;10;;2026-12-14;
+5;S05;"Ajustement négatif";"Validation H2a";non;10;7;7;0;7;1;0;0;0;0;0;0;1;3;0;7;;2026-12-14;
+8;S08;"Stock initial négatif";"Validation H2a";non;-6;4;4;0;4;1;0;0;0;0;0;0;0;0;0;-6;ouverture;2026-12-08;STOCK_INITIAL_NEGATIF|REGISTRE_NEGATIF_DANS_LE_TEMPS
+9;S09;"Registre négatif à un moment puis rétabli";"Validation H2a";non;2;7;7;0;7;2;0;0;0;0;0;0;0;0;0;-3;2026-12-09;2026-12-13;REGISTRE_NEGATIF_DANS_LE_TEMPS
+10;S10;"Mouvement sans date";"Validation H2a";non;5;8;8;0;5;1;1;3;0;0;0;0;0;0;0;5;;;MOUVEMENT_SANS_DATE
+11;S11;"Mouvement futur";"Validation H2a";non;5;11;11;0;5;1;0;0;1;6;0;0;0;0;0;5;;2026-12-31;MOUVEMENT_FUTUR
+12;S12;"Ancien ajustement sans sens";"Validation H2a";non;5;5;5;0;5;1;0;0;0;0;0;0;0;0;1;5;;2026-12-15;AJUSTEMENT_SANS_SENS
