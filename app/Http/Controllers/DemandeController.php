@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Demandes\JournalDemandes;
-use App\Stock\OrigineMouvement;
 
 use App\Models\Demande;
 use App\Models\Article;
@@ -17,7 +16,9 @@ use App\Services\GestionInterims;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Exceptions\HttpResponseException;
-use App\Models\MouvementStock;
+use App\Stock\RegistreStock;
+use App\Stock\Registre\OrigineOperation;
+use App\Stock\Registre\StockInsuffisant;
 use Carbon\Carbon;
 use HasRoles;
 
@@ -25,6 +26,9 @@ class DemandeController extends Controller
 {
     /** A1 : guide le demandeur après la création (l'ajout des articles est une étape distincte). */
     public const MESSAGE_APRES_CREATION = 'Votre demande a été créée. Pour ajouter des articles, veuillez accéder au détail de la demande.';
+
+    /** H2c-4 : livraison refusée si un article de la demande est introuvable (aucune écriture). */
+    public const MESSAGE_ARTICLE_INTROUVABLE = 'Un article de cette demande est introuvable (article n° %d) : la livraison est annulée et aucune sortie de stock n’a été enregistrée.';
 
     use Concerns\ResoutIdentifiantsPublics;
 
@@ -867,7 +871,8 @@ class DemandeController extends Controller
             // code). Correctif final D2 : l'origine est reconnue par la source
             // enregistrée (DEMANDE + identifiant interne), et, pour les sorties
             // antérieures, par l'ancien motif exact « Livraison demande N° {id} ».
-            $motif = OrigineMouvement::motifLivraisonDemande($demande);
+            // (Le motif des sorties est construit par OrigineOperation::demande,
+            // avec OrigineMouvement::motifLivraisonDemande, H2c-4.)
 
             if (
                 $demande->mouvementsDeStock()
@@ -919,65 +924,48 @@ class DemandeController extends Controller
                     ($besoins[$ligne->article_id] ?? 0) + $quantiteLivree;
             }
 
-            // Articles relus sous verrou, par identifiant croissant
-            $articles = Article::whereIn('id', array_keys($besoins))
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
+            // H2c-4 : articles verrouillés par RegistreStock, par identifiant
+            // croissant (nouvelle instance à chaque tentative : aucun verrou ni
+            // état conservé d'une tentative à l'autre).
+            $registre = new RegistreStock();
+            $articles = $registre->verrouiller(array_keys($besoins));
 
-            // Contrôle de TOUS les besoins avant la moindre écriture
+            // H2c-4 (anomalie H2c-0) : un article introuvable (supprimé hors de
+            // l'application) interrompt la livraison AVANT toute écriture :
+            // aucune sortie, aucun statut, aucun journal. Plus aucune ligne
+            // ignorée en silence.
             foreach ($aLivrer as [$ligne, $quantiteLivree]) {
-                $article = $articles->get($ligne->article_id);
-
-                if (
-                    $article
-                    &&
-                    $article->stock_disponible < $besoins[$ligne->article_id]
-                ) {
-                    return back()->with(
-                        'error',
-                        'Stock insuffisant pour ' . $article->libelle
-                    );
+                if (! $articles->has($ligne->article_id)) {
+                    return back()->with('error', sprintf(self::MESSAGE_ARTICLE_INTROUVABLE, (int) $ligne->article_id));
                 }
             }
 
+            // Contrôle de TOUS les besoins avant la moindre écriture (stock
+            // disponible relu sous verrou, premier article insuffisant signalé).
+            try {
+                $registre->controlerDisponibilite($besoins);
+            } catch (StockInsuffisant $e) {
+                return back()->with(
+                    'error',
+                    'Stock insuffisant pour ' . $e->libelle
+                );
+            }
+
             // Écritures : une sortie par ligne, au format historique
+            // (décrément conditionnel et mouvement SORTIE d'origine DEMANDE,
+            // écrits ensemble par le registre).
             foreach ($aLivrer as [$ligne, $quantiteLivree]) {
-                $article = $articles->get($ligne->article_id);
-
-                if (!$article) {
-                    continue;
-                }
-
-                // Décrément conditionnel (défense) : jamais de stock négatif
-                $decremente = Article::whereKey($article->id)
-                    ->where('stock_disponible', '>=', $quantiteLivree)
-                    ->decrement('stock_disponible', $quantiteLivree);
-
-                if ($decremente !== 1) {
+                try {
+                    $registre->sortir((int) $ligne->article_id, $quantiteLivree, OrigineOperation::demande($demande, auth()->id()));
+                } catch (StockInsuffisant $e) {
                     // Annule toute la transaction, puis affiche le message existant
                     throw new HttpResponseException(
                         back()->with(
                             'error',
-                            'Stock insuffisant pour ' . $article->libelle
+                            'Stock insuffisant pour ' . $e->libelle
                         )
                     );
                 }
-
-                // Historique mouvement
-                MouvementStock::create([
-                    'article_id' => $article->id,
-                    'user_id' => auth()->id(),
-                    'type' => 'SORTIE',
-                    'quantite' => $quantiteLivree,
-                    'motif' => $motif,
-                    // D2 : origine générique, indépendante du texte du motif.
-                    'source_type' => OrigineMouvement::DEMANDE,
-                    'source_id' => $demande->id,
-                    'reference_source' => $demande->numero,
-                    'date_mouvement' => now()
-                ]);
             }
 
 

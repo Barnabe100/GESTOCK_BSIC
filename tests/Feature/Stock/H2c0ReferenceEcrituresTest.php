@@ -274,15 +274,12 @@ class H2c0ReferenceEcrituresTest extends TestCase
      * désactivées) : la livraison doit être REFUSÉE explicitement, sans aucune
      * écriture partielle ni changement de statut.
      *
-     * Comportement ACTUEL (constaté en H2c-0, voir le rapport) : la ligne est
-     * ignorée en silence et la demande est déclarée livrée. Ce test décrit le
-     * comportement CIBLE retenu pour H2c-4 ; il est ignoré tant que H2c-4 n'est
-     * pas réalisé, pour ne pas introduire de test rouge dans la suite.
+     * Constaté en H2c-0 : la ligne était ignorée en silence et la demande
+     * déclarée livrée. Comportement cible retenu pour H2c-4, ACTIVÉ en H2c-4
+     * (voir aussi tests/Feature/Stock/H2c4LivraisonTest.php).
      */
     public function test_cible_h2c4_livraison_refusee_si_un_article_a_disparu(): void
     {
-        $this->markTestSkipped('Comportement cible de H2c-4 (refus atomique et explicite) : à activer avec H2c-4.');
-
         $x = $this->article('Présent', 10);
         $y = $this->article('Disparu', 10);
         $d = $this->demandePrete([[$x, 2], [$y, 3]]);
