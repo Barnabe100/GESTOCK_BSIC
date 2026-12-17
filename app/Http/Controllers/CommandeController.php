@@ -10,12 +10,14 @@ use Illuminate\Http\Request;
 use App\Models\Article;
 use App\Exports\CommandesExport;
 use Maatwebsite\Excel\Facades\Excel;
-use App\Models\MouvementStock;
 use App\Models\ArticleCommande;
 use App\Models\ReceptionCommande;
 use App\Inventaires\PlancherComptage;
 use App\Commandes\JournalCommandes;
 use App\Demandes\JournalDemandes;
+use App\Stock\RegistreStock;
+use App\Stock\Registre\OrigineOperation;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 class CommandeController extends Controller
 {
@@ -435,8 +437,10 @@ class CommandeController extends Controller
             // Module Inventaire : articles verrouillés par identifiant croissant
             // (même ordre que la livraison et la validation d'inventaire), puis
             // refus d'une date antérieure au comptage d'inventaire d'un article.
-            $articlesRecus = Article::whereIn('id', array_map(fn ($r) => $r[0]->article_id, $aRecevoir))
-                ->orderBy('id')->lockForUpdate()->get(['id', 'libelle']);
+            // H2c-3 : verrous pris par RegistreStock (nouvelle instance à chaque
+            // tentative : aucun verrou ni état conservé d'une tentative à l'autre).
+            $registre = new RegistreStock();
+            $articlesRecus = $registre->verrouiller(array_map(fn ($r) => $r[0]->article_id, $aRecevoir));
             if ($refus = app(PlancherComptage::class)->refus($articlesRecus->pluck('id'), $dateReception, $articlesRecus->pluck('libelle', 'id')->all())) {
                 return back()->with('error', $refus);
             }
@@ -451,7 +455,9 @@ class CommandeController extends Controller
 
             // 2. Écritures (règles de stock existantes inchangées).
             foreach ($aRecevoir as [$ligne, $quantiteRecue]) {
-                $article = Article::whereKey($ligne->article_id)->lockForUpdate()->firstOrFail();
+                // Article absent : 404, comme l'ancien firstOrFail() (toute la transaction est annulée).
+                $article = $articlesRecus->get($ligne->article_id)
+                    ?? throw (new ModelNotFoundException())->setModel(Article::class, [$ligne->article_id]);
 
                 $ligne->update([
                     'quantite_livree' => $ligne->quantite_livree + $quantiteRecue,
@@ -464,21 +470,15 @@ class CommandeController extends Controller
                 // la première réception. La quantité reçue est prise en compte
                 // une seule fois, par le mouvement ENTREE ci-dessous.
 
-                $article->increment('stock_disponible', $quantiteRecue);
-
-                MouvementStock::create([
-                    'article_id' => $article->id,
-                    'user_id' => auth()->id(),
-                    'type' => 'ENTREE',
-                    'quantite' => $quantiteRecue,
-                    'prix_unitaire' => $ligne->prix_unitaire,
-                    'motif' => 'Réception commande N° '.$commande->numero_bon_commande,
-                    // Correctif final D2 : origine générique du mouvement.
-                    'source_type' => \App\Stock\OrigineMouvement::COMMANDE,
-                    'source_id' => $commande->id,
-                    'reference_source' => $commande->numero_bon_commande,
-                    'date_mouvement' => $dateReception,
-                ]);
+                // H2c-3 : stock disponible +q et mouvement ENTREE (prix de la
+                // ligne, origine COMMANDE, motif « Réception commande N° … »,
+                // date de réception, auteur) écrits ensemble par le registre.
+                $registre->entrer($article->id, $quantiteRecue, OrigineOperation::commande(
+                    $commande,
+                    $ligne->prix_unitaire === null ? null : (float) $ligne->prix_unitaire,
+                    $dateReception,
+                    auth()->id()
+                ));
             }
 
             // Commande totalement reçue ?
@@ -490,7 +490,7 @@ class CommandeController extends Controller
             }
 
             return back()->with('success', 'Réception enregistrée');
-        });
+        }, 3); // H2c-3 (DC-2) : 3 tentatives en cas d'interblocage, comme les autres opérations de stock.
     }
 
     /**
