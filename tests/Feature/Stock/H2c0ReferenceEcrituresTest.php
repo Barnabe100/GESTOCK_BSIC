@@ -247,10 +247,11 @@ class H2c0ReferenceEcrituresTest extends TestCase
     {
         $a = $this->article('Agrafeuse', 0, 4000);
         DB::table('articles')->where('id', $a->id)->update(['stock_initial' => -5, 'stock_disponible' => 4]);
-        Article::saving(function (Article $x) {
-            if ($x->isDirty('stock_initial')) {
-                throw new RuntimeException('Interruption simulée');
-            }
+        // H2c-6 : le stock initial est écrit par RegistreStock (requête
+        // conditionnelle, sans événement du modèle) ; la panne est simulée à
+        // l'écriture du journal, qui suit l'écriture du stock dans la même transaction.
+        JournalRegularisation::creating(function () {
+            throw new RuntimeException('Interruption simulée');
         });
 
         $this->withoutExceptionHandling();

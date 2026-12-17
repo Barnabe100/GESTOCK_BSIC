@@ -5,6 +5,8 @@ namespace App\Stock;
 use App\Models\Article;
 use App\Models\RegularisationStockInitial as Journal;
 use App\Models\User;
+use App\Stock\Registre\RefusStockInitial;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +26,12 @@ use Illuminate\Validation\ValidationException;
  */
 final class RegularisationStockInitial
 {
+    /**
+     * Levée de la garde Article::saving pendant une régularisation. Depuis
+     * H2c-6, l'écriture passe par RegistreStock (requête conditionnelle, hors
+     * événements du modèle) : le drapeau n'est plus positionné ; il reste lu
+     * par Article::saving (gardes de modèle : H2d).
+     */
     private static bool $enCours = false;
 
     public static function enCours(): bool
@@ -50,15 +58,26 @@ final class RegularisationStockInitial
             throw ValidationException::withMessages(['stock_initial' => 'Le stock initial ne peut pas être négatif.']);
         }
 
+        // H2c-6 : verrou et écriture du stock initial par RegistreStock (le
+        // stock disponible n'est pas modifié, P-D5), journal dans la même
+        // transaction ; 3 tentatives en cas d'interblocage, nouvelle instance
+        // du registre à chaque tentative.
         return DB::transaction(function () use ($article, $nouveauStockInitial, $motif, $par, $origine) {
-            $a = Article::whereKey($article->id)->lockForUpdate()->firstOrFail();
-            if ((int) $a->stock_initial >= 0) {
+            $registre = new RegistreStock();
+            $a = $registre->verrouiller([(int) $article->id])->get((int) $article->id)
+                ?? throw (new ModelNotFoundException())->setModel(Article::class, [$article->id]);
+            try {
+                $ancien = $registre->regulariserStockInitialNegatif($a->id, $nouveauStockInitial);
+            } catch (RefusStockInitial $e) {
+                if ($e->raison !== RefusStockInitial::PAS_NEGATIF) {
+                    throw $e;
+                }
                 throw ValidationException::withMessages(['stock_initial' => 'Le stock initial de cet article n’est pas négatif : aucune régularisation à faire.']);
             }
             $journal = Journal::create([
                 'article_id' => $a->id,
                 'article' => $a->libelle,
-                'ancien_stock_initial' => (int) $a->stock_initial,
+                'ancien_stock_initial' => $ancien,
                 'nouveau_stock_initial' => $nouveauStockInitial,
                 'motif' => $motif,
                 'origine' => $origine,
@@ -66,15 +85,9 @@ final class RegularisationStockInitial
                 'auteur' => trim(($par->prenom ?? '').' '.($par->name ?? '')) ?: (string) $par->email,
             ]);
 
-            self::$enCours = true;
-            try {
-                $a->forceFill(['stock_initial' => $nouveauStockInitial])->save();
-            } finally {
-                self::$enCours = false;
-            }
-            $article->setRawAttributes($a->getAttributes(), true);
+            $article->setRawAttributes($a->fresh()->getAttributes(), true);
 
             return $journal;
-        });
+        }, 3);
     }
 }

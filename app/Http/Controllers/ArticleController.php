@@ -11,7 +11,6 @@ use App\Models\Categorie;
 use Illuminate\Http\Request;
 use App\Exports\ArticlesExport;
 use Maatwebsite\Excel\Facades\Excel;
-use App\Models\MouvementStock;
 use App\Models\TypeArticle;
 use App\Inventaires\PlancherComptage;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -20,6 +19,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use App\Stock\RegistreStock;
 use App\Stock\Registre\OrigineOperation;
 use App\Stock\Registre\StockInsuffisant;
+use App\Stock\Registre\RefusStockInitial;
 
 class ArticleController extends Controller
 {
@@ -75,16 +75,17 @@ class ArticleController extends Controller
             throw ValidationException::withMessages($erreurs);
         }
 
-        Article::create([
+        // H2c-6 : création par RegistreStock, toujours à stock initial et stock
+        // disponible nuls (H2b), dans une transaction (3 tentatives ; nouvelle
+        // instance du registre à chaque tentative).
+        DB::transaction(fn () => (new RegistreStock())->creerArticle([
             'code' => $code,
             'libelle' => $request->libelle,
             'prix_unitaire' => $request->prix_unitaire,
-            'stock_initial' => 0,
-            'stock_disponible' => 0,
             'stock_securite' => $request->stock_securite ?? 0,
             'categorie_id' => $request->categorie_id,
             'type_article_id' => $request->type_article_id,
-        ]);
+        ]), 3);
 
         return redirect()
             ->route('articles.index')
@@ -262,7 +263,11 @@ class ArticleController extends Controller
         ]);
 
         return DB::transaction(function () use ($request, $id) {
-            $article = Article::whereKey($id)->lockForUpdate()->firstOrFail();
+            // H2c-6 : verrou et écriture du stock initial par RegistreStock
+            // (nouvelle instance à chaque tentative).
+            $registre = new RegistreStock();
+            $article = $registre->verrouiller([$id])->get($id)
+                ?? throw (new ModelNotFoundException())->setModel(Article::class, [$id]);
             $ancienStockInitial = (int) $article->stock_initial;
             $disponible = (int) $article->stock_disponible;
 
@@ -271,40 +276,27 @@ class ArticleController extends Controller
                 throw ValidationException::withMessages(['stock_disponible' => self::MESSAGE_STOCK_DISPONIBLE_NON_MODIFIABLE]);
             }
 
-            // Règle 2 : stock initial.
+            // Règle 2 : stock initial. Les contrôles H2b (négatif, négatif
+            // existant, mouvements — relus sous verrou —, divergence) et
+            // l'écriture conjointe du stock initial et du stock disponible sont
+            // faits par le registre ; ses refus reçoivent les messages d'origine.
             $nouveauStockInitial = $request->filled('stock_initial') ? (int) $request->input('stock_initial') : $ancienStockInitial;
-            $changeStockInitial = $nouveauStockInitial !== $ancienStockInitial;
-            if ($changeStockInitial) {
-                if ($nouveauStockInitial < 0) {
-                    throw ValidationException::withMessages(['stock_initial' => 'Le stock initial ne peut pas être négatif.']);
-                }
-                if ($ancienStockInitial < 0) {
-                    throw ValidationException::withMessages(['stock_initial' => 'Stock initial négatif existant : sa correction passe par la régularisation tracée (fiche article).']);
-                }
-                if (MouvementStock::where('article_id', $article->id)->exists()) {
-                    throw ValidationException::withMessages(['stock_initial' => self::MESSAGE_STOCK_INITIAL_MOUVEMENTS]);
-                }
-                if ($disponible !== $ancienStockInitial) {
-                    throw ValidationException::withMessages(['stock_initial' => sprintf(
-                        'Le stock disponible (%d) diffère déjà du stock initial (%d) : modification refusée, sans réalignement automatique. Corrigez l’écart par un inventaire (réalignement tracé).',
-                        $disponible, $ancienStockInitial
-                    )]);
+            if ($nouveauStockInitial !== $ancienStockInitial) {
+                try {
+                    $registre->definirStockInitial($article->id, $nouveauStockInitial);
+                } catch (RefusStockInitial $e) {
+                    throw ValidationException::withMessages(['stock_initial' => self::messageRefusStockInitial($e)]);
                 }
             }
 
             // R-03 : le prix saisi ici est le prix ACTUEL de la fiche ; il ne
             // modifie jamais un coût de stock initial déjà figé.
-            $valeurs = [
+            $article->update([
                 // Champ absent (requête directe) : prix conservé ; champ vidé : prix effacé (comportement existant).
                 'prix_unitaire' => $request->has('prix_unitaire') ? $request->input('prix_unitaire') : $article->prix_unitaire,
                 'stock_securite' => $request->filled('stock_securite') ? (int) $request->input('stock_securite') : (int) $article->stock_securite,
-            ];
-            if ($changeStockInitial) {
-                // Article sans mouvement et cohérent : ouverture déplacée, projection identique.
-                $valeurs['stock_initial'] = $nouveauStockInitial;
-                $valeurs['stock_disponible'] = $nouveauStockInitial;
-            }
-            $article->update($valeurs);
+            ]);
+            $article->refresh();
 
             \App\Stock\CoutStockInitial::figerAuParametrage($article, $ancienStockInitial);
 
@@ -312,6 +304,21 @@ class ArticleController extends Controller
                 ->route('articles.index')
                 ->with('success', 'Stock paramétré avec succès.');
         }, 3);
+    }
+
+    /** H2c-6 : messages d'origine (H2b) des refus du stock initial levés par le registre. */
+    private static function messageRefusStockInitial(RefusStockInitial $e): string
+    {
+        return match ($e->raison) {
+            RefusStockInitial::NEGATIF => 'Le stock initial ne peut pas être négatif.',
+            RefusStockInitial::NEGATIF_EXISTANT => 'Stock initial négatif existant : sa correction passe par la régularisation tracée (fiche article).',
+            RefusStockInitial::MOUVEMENTS => self::MESSAGE_STOCK_INITIAL_MOUVEMENTS,
+            RefusStockInitial::DIVERGENCE => sprintf(
+                'Le stock disponible (%d) diffère déjà du stock initial (%d) : modification refusée, sans réalignement automatique. Corrigez l’écart par un inventaire (réalignement tracé).',
+                $e->stockDisponible, $e->stockInitial
+            ),
+            default => throw $e,
+        };
     }
 
     public function destroy($id)
