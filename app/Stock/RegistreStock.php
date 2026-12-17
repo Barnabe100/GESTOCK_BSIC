@@ -142,6 +142,27 @@ final class RegistreStock
     }
 
     /**
+     * H2c-5 : variation signée et nombre des mouvements de l'article
+     * enregistrés APRÈS un mouvement de référence (null : tous), relus sous
+     * verrou par une lecture verrouillante (LOCK IN SHARE MODE), donc à jour
+     * même si l'image de lecture de la transaction est antérieure.
+     *
+     * @return array{variation: int, nombre: int}
+     */
+    public function variationDepuis(int $articleId, ?int $mouvementId): array
+    {
+        $this->exigerVerrou($articleId);
+        $agregat = MouvementStock::query()->where('article_id', $articleId)
+            ->when($mouvementId !== null, fn ($q) => $q->where('id', '>', $mouvementId))
+            ->selectRaw('COALESCE(SUM('.LectureStock::VARIATION_SQL.'), 0) AS variation, COUNT(*) AS nombre')
+            ->sharedLock()
+            ->toBase()
+            ->first();
+
+        return ['variation' => (int) $agregat->variation, 'nombre' => (int) $agregat->nombre];
+    }
+
+    /**
      * Contrôle de TOUS les besoins avant la moindre écriture (règle actuelle
      * de la livraison), sur le stock disponible relu sous verrou. Le premier
      * article insuffisant, dans l'ordre donné, est signalé.

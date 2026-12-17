@@ -6,9 +6,10 @@ use App\Models\Article;
 use App\Models\HistoriqueInventaire;
 use App\Models\Inventaire;
 use App\Models\InventaireLigne;
-use App\Models\MouvementStock;
 use App\Models\User;
-use App\Stock\OrigineMouvement;
+use App\Stock\Registre\ConflitDeStock;
+use App\Stock\Registre\OrigineOperation;
+use App\Stock\RegistreStock;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
@@ -537,10 +538,16 @@ class GestionInventaires
 
             $lignes = InventaireLigne::where('inventaire_id', $i->id)->orderBy('id')->lockForUpdate()->get();
             $comptees = $lignes->filter->estComptee();
-            $articles = Article::whereIn('id', $comptees->pluck('article_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+            // H2c-5 : articles verrouillés par RegistreStock (identifiant
+            // croissant ; nouvelle instance à chaque tentative), puis contrôles
+            // sur le registre RELU SOUS VERROU (lectures à jour) : plus de faux
+            // refus quand une livraison a été validée pendant l'attente du verrou.
+            $registre = new RegistreStock();
+            $articles = $registre->verrouiller($comptees->pluck('article_id'));
 
             // Contrôles de TOUTES les lignes avant la moindre écriture.
-            $controles = $this->analyse->controler($comptees, $articles);
+            $controles = $this->analyse->controler($comptees, $articles, $registre);
             $bloquants = array_merge(
                 $this->analyse->messagesMotifsManquants($comptees),
                 AnalyseInventaire::messagesBloquants($comptees, $controles)
@@ -553,41 +560,35 @@ class GestionInventaires
             $regularisations = 0;
             $jour = now()->toDateString();
 
+            $origine = OrigineOperation::inventaire($i, $par->id, $jour);
+
             foreach ($comptees->sortBy('article_id') as $ligne) {
                 $c = $controles[$ligne->id];
                 $ecart = (int) $ligne->ecart;
                 $mouvementId = null;
-
-                if ($ecart !== 0) {
-                    $mouvement = MouvementStock::create([
-                        'article_id' => $ligne->article_id,
-                        'user_id' => $par->id,
-                        'type' => 'AJUSTEMENT',
-                        'sens' => $ecart > 0 ? MouvementStock::SENS_SURPLUS : MouvementStock::SENS_MANQUE,
-                        'quantite' => abs($ecart),
-                        'motif' => sprintf('Ajustement d’inventaire %s (%s)', $i->reference, $ecart > 0 ? 'surplus' : 'manque'),
-                        'source_type' => OrigineMouvement::INVENTAIRE,
-                        'source_id' => $i->id,
-                        'reference_source' => $i->reference,
-                        'inventaire_ligne_id' => $ligne->id,
-                        'date_mouvement' => $jour,
-                    ]);
-                    $mouvementId = $mouvement->id;
-                    $mouvements++;
-                }
+                $effective = $c['regularisation_effective'];
 
                 // Projection : même variation que le registre (l'écart historique
-                // éventuel est conservé), sauf régularisation demandée.
+                // éventuel est conservé), sauf régularisation demandée (elle n'a
+                // d'effet que si la projection diffère du registre).
                 $cible = $c['projection_apres'];
-                if ($cible !== $c['projection']) {
-                    $maj = Article::whereKey($ligne->article_id)->where('stock_disponible', $c['projection'])
-                        ->update(['stock_disponible' => $cible]);
-                    if ($maj !== 1) {
-                        throw new RefusInventaire('Le stock disponible de « '.$ligne->article_libelle.' » a changé pendant la validation : recommencez.');
+
+                // H2c-5 : mouvement AJUSTEMENT signé et projection déplacée de
+                // l'écart (comparaison-écriture), puis réalignement éventuel sur
+                // le registre, écrits par le registre. Une projection modifiée
+                // entre-temps est refusée avec le message d'origine.
+                try {
+                    if ($ecart !== 0) {
+                        $mouvementId = $registre->ajusterParInventaire($ligne, $ecart, $c['projection'], $origine)->id;
+                        $mouvements++;
                     }
+                    if ($effective) {
+                        $registre->realignerProjectionParInventaire($ligne, $c['projection'] + $ecart);
+                    }
+                } catch (ConflitDeStock) {
+                    throw new RefusInventaire('Le stock disponible de « '.$ligne->article_libelle.' » a changé pendant la validation : recommencez.');
                 }
 
-                $effective = $c['regularisation_effective'];
                 $ligne->update(array_filter([
                     'mouvement_id' => $mouvementId,
                     'ajustement' => $ecart !== 0 ? $ecart : null,

@@ -5,6 +5,7 @@ namespace App\Inventaires;
 use App\Models\Article;
 use App\Models\Inventaire;
 use App\Models\InventaireLigne;
+use App\Stock\RegistreStock;
 use Illuminate\Support\Collection;
 
 /**
@@ -57,21 +58,33 @@ class AnalyseInventaire
     /**
      * Contrôles avant ajustement des lignes comptées.
      *
+     * H2c-5 : pendant la validation, $registre (articles déjà verrouillés)
+     * fournit registre, projection et mouvements postérieurs au comptage par
+     * des lectures À JOUR sous verrou ; sans $registre (écrans), lectures
+     * ordinaires inchangées (LectureStock).
+     *
      * @param  Collection<int, InventaireLigne>  $lignes
      * @param  Collection<int, Article>|null  $articles  articles (verrouillés pour la validation), par identifiant
      * @return array<int, array> ligne_id => contrôle
      */
-    public function controler(Collection $lignes, ?Collection $articles = null): array
+    public function controler(Collection $lignes, ?Collection $articles = null, ?RegistreStock $registre = null): array
     {
         $comptees = $lignes->filter->estComptee();
         $articles ??= Article::whereIn('id', $comptees->pluck('article_id'))->get()->keyBy('id');
 
         $resultats = [];
         foreach ($comptees as $ligne) {
-            $article = $articles->get($ligne->article_id);
-            $etat = $this->stock->etat($article);
-            $variation = $this->stock->variationApres($ligne->article_id, $ligne->dernier_mouvement_id);
-            $nbApres = $this->stock->mouvementsApres($ligne->article_id, $ligne->dernier_mouvement_id);
+            if ($registre !== null) {
+                $relu = $registre->etat((int) $ligne->article_id);
+                $etat = ['registre' => $relu->registre, 'projection' => $relu->projection];
+                $depuis = $registre->variationDepuis((int) $ligne->article_id, $ligne->dernier_mouvement_id);
+                [$variation, $nbApres] = [$depuis['variation'], $depuis['nombre']];
+            } else {
+                $article = $articles->get($ligne->article_id);
+                $etat = $this->stock->etat($article);
+                $variation = $this->stock->variationApres($ligne->article_id, $ligne->dernier_mouvement_id);
+                $nbApres = $this->stock->mouvementsApres($ligne->article_id, $ligne->dernier_mouvement_id);
+            }
             $ecart = (int) $ligne->ecart;
 
             $registreApres = $etat['registre'] + $ecart;

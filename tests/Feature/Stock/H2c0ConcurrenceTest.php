@@ -154,11 +154,9 @@ class H2c0ConcurrenceTest extends TestCase
         $this->assertSame([5, 5], [$this->registre($a), (int) $a->fresh()->stock_disponible]);
     }
 
-    /** Comportement CIBLE (H2c-5) : la validation simultanée réussit sans relance. */
+    /** Comportement CIBLE (H2c-5), ACTIVÉ en H2c-5 : la validation simultanée réussit sans relance. */
     public function test_cible_h2c5_validation_d_inventaire_simultanee_reussit_sans_relance(): void
     {
-        $this->markTestSkipped('Comportement cible de H2c-5 (registre relu après verrouillage) : à activer avec H2c-5.');
-
         $a = $this->article('Agrafes', 10, 100);
         $i = $this->inventaireSoumis([[$a, 8]]);
         $d = $this->demandePrete([[$a, 3]]);
