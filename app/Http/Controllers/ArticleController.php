@@ -16,6 +16,10 @@ use App\Models\TypeArticle;
 use App\Inventaires\PlancherComptage;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use App\Stock\RegistreStock;
+use App\Stock\Registre\OrigineOperation;
+use App\Stock\Registre\StockInsuffisant;
 
 class ArticleController extends Controller
 {
@@ -349,10 +353,18 @@ class ArticleController extends Controller
         ]);
 
         return DB::transaction(function () use ($request, $id) {
-            $article = Article::whereKey($id)->lockForUpdate()->firstOrFail();
+            // H2c-2 : écritures par RegistreStock (nouvelle instance à chaque
+            // tentative : aucun verrou ni état conservé d'une tentative à l'autre).
+            $registre = new RegistreStock();
+            $article = $registre->verrouiller([(int) $id])->get((int) $id)
+                ?? throw (new ModelNotFoundException())->setModel(Article::class, [$id]);
             $quantite = (int) $request->quantite;
 
-            if ($article->stock_disponible < $quantite) {
+            // Contrôles d'origine, dans le même ordre : stock disponible (relu
+            // sous verrou), puis plancher du comptage.
+            try {
+                $registre->controlerDisponibilite([$article->id => $quantite]);
+            } catch (StockInsuffisant) {
                 return back()->with('error', 'Stock insuffisant');
             }
 
@@ -360,24 +372,14 @@ class ArticleController extends Controller
                 return back()->with('error', $refus);
             }
 
-            $decremente = Article::whereKey($article->id)
-                ->where('stock_disponible', '>=', $quantite)
-                ->decrement('stock_disponible', $quantite);
-
-            if ($decremente !== 1) {
+            // Décrément conditionnel et mouvement REBUT (origine générique, sans
+            // entité source), écrits ensemble par le registre. Un refus annule
+            // toute la transaction, avec le message d'origine.
+            try {
+                $registre->rebuter($article->id, $quantite, OrigineOperation::miseAuRebut($request->motif, $request->date_rebut, auth()->id()));
+            } catch (StockInsuffisant) {
                 throw new HttpResponseException(back()->with('error', 'Stock insuffisant'));
             }
-
-            MouvementStock::create([
-                'article_id' => $article->id,
-                'user_id' => auth()->id(),
-                'type' => 'REBUT',
-                // Correctif final D2 : origine générique (pas d'entité source).
-                'source_type' => \App\Stock\OrigineMouvement::MISE_AU_REBUT,
-                'quantite' => $quantite,
-                'motif' => $request->motif,
-                'date_mouvement' => $request->date_rebut,
-            ]);
 
             return back()->with('success', 'Article mis au rebut');
         }, 3);
