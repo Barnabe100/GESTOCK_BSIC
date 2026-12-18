@@ -12,6 +12,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * E5 : lot D (D1 stock disponible pour le valideur final, D2 et D3 rejet
@@ -45,7 +46,7 @@ class LotDValidationFinaleTest extends TestCase
         $this->superieur = $this->compte(['Demandeur', 'Superieur'], ['superieur' => 1]);
         $this->gestionnaire = $this->compte(['Demandeur', 'Gestionnaire']);
         $this->validateur = $this->compte(['Demandeur', 'ValidateurDemande']);
-        $this->article = Article::factory()->create(['stock_disponible' => self::STOCK, 'libelle' => 'Toner']);
+        $this->article = EtatStockHistorique::fabrique(['stock_disponible' => self::STOCK, 'libelle' => 'Toner']);
     }
 
     private function compte(string|array $roles, array $attr = []): User

@@ -14,6 +14,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * LC6 : E10, tableau de bord selon les droits, contrôlé côté serveur.
@@ -47,7 +48,7 @@ class E10TableauDeBordTest extends TestCase
             $u = User::factory()->create(['agence_id' => $agence->id]);
             $d = Demande::factory()->create(['user_id' => $u->id, 'statut' => 'Livrée - Demande clôturée', 'objet' => 'Demande entité '.$i,
                 'date' => '2026-03-10', 'date_reception' => '2026-03-12 10:00:00']);
-            ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => Article::factory()->create(['libelle' => 'Article entité '.$i, 'stock_disponible' => 50])->id, 'quantite' => 5]);
+            ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => EtatStockHistorique::fabrique(['libelle' => 'Article entité '.$i, 'stock_disponible' => 50])->id, 'quantite' => 5]);
         }
         $f = Fournisseur::factory()->create();
         foreach ([[1, 1000], [0, 2000]] as [$livraison, $montant]) {

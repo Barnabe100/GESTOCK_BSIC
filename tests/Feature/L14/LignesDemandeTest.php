@@ -10,6 +10,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * L1-4, workflow « articles d'une demande » (ajout, modification, suppression).
@@ -72,8 +73,8 @@ class LignesDemandeTest extends TestCase
             $this->acteurs[$acteur]->assignRole($role);
         }
 
-        $this->article = Article::factory()->create(['stock_disponible' => self::STOCK]);
-        $this->autreArticle = Article::factory()->create(['stock_disponible' => self::STOCK]);
+        $this->article = EtatStockHistorique::fabrique(['stock_disponible' => self::STOCK]);
+        $this->autreArticle = EtatStockHistorique::fabrique(['stock_disponible' => self::STOCK]);
     }
 
     private function demande(string $statut = 'En préparation', ?User $proprietaire = null): Demande

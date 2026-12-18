@@ -11,6 +11,7 @@ use App\Models\MouvementStock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /** Module Inventaire : saisie du comptage, instantané théorique, plancher de dates. */
 class InventaireComptageTest extends TestCase
@@ -123,7 +124,7 @@ class InventaireComptageTest extends TestCase
     public function test_motif_d_ecart_et_demande_de_regularisation_journalises(): void
     {
         $a = $this->article('Agrafes', 10);
-        $a->forceFill(['stock_disponible' => 12])->saveQuietly(); // écart disponible / registre à réaligner
+        EtatStockHistorique::poser($a, ['stock_disponible' => 12]); // écart disponible / registre à réaligner
         $i = $this->creer(Inventaire::TYPE_PARTIEL, [$a]);
         $this->demarrer($i);
 
@@ -197,7 +198,7 @@ class InventaireComptageTest extends TestCase
     public function test_ecran_de_comptage(): void
     {
         $a = $this->article('Agrafes', 10);
-        $a->forceFill(['stock_disponible' => 12])->saveQuietly();
+        EtatStockHistorique::poser($a, ['stock_disponible' => 12]);
         $i = $this->creer(Inventaire::TYPE_PARTIEL, [$a]);
         $this->actingAs($this->controleur)->get(route('inventaires.comptage', $i))->assertRedirect(route('inventaires.show', $i));
         $this->demarrer($i);

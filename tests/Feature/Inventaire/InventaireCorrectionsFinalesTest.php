@@ -11,6 +11,7 @@ use App\Models\MouvementStock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /** Corrections finales du module Inventaire : C-A, C-C, C-D et DM-4. */
 class InventaireCorrectionsFinalesTest extends TestCase
@@ -231,11 +232,11 @@ class InventaireCorrectionsFinalesTest extends TestCase
     public function test_c_d_realignement_devenu_sans_effet_trace_et_non_comptabilise(): void
     {
         $a = $this->article('Agrafes', 10);
-        $a->forceFill(['stock_disponible' => 12])->saveQuietly();
+        EtatStockHistorique::poser($a, ['stock_disponible' => 12]);
         $i = $this->enComptage([$a]);
         $this->compter($i, [$a->id => ['quantite' => '10', 'regularisation_presente' => '1', 'regularisation' => '1', 'motif_regularisation' => 'Projection faussée par le paramétrage']]);
         // L'écart disponible / registre disparaît avant la validation (puis recomptage : nouvel instantané cohérent).
-        Article::whereKey($a->id)->update(['stock_disponible' => 10]);
+        EtatStockHistorique::ecrire($a->id, ['stock_disponible' => 10]);
         $this->compter($i, [$a->id => ['quantite' => '10', 'recompter' => '1', 'regularisation_presente' => '1', 'regularisation' => '1']]);
         $this->assertTrue($this->ligne($i, $a)->regularisation_projection);
         $this->soumettre($i)->assertSessionHas('success');
@@ -255,7 +256,7 @@ class InventaireCorrectionsFinalesTest extends TestCase
     public function test_c_d_realignement_avec_ecart_physique_sans_mouvement_supplementaire(): void
     {
         $a = $this->article('Agrafes', 10);
-        $a->forceFill(['stock_disponible' => 4])->saveQuietly(); // disponible < registre
+        EtatStockHistorique::poser($a, ['stock_disponible' => 4]); // disponible < registre
         $i = $this->enComptage([$a]);
         $this->compter($i, [$a->id => ['quantite' => '9', 'motif_ecart' => 'Une unité perdue',
             'regularisation_presente' => '1', 'regularisation' => '1', 'motif_regularisation' => 'Disponible sous-évalué par l’ancien paramétrage']]);

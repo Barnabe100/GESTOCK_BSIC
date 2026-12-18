@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Stock\Protection\GardeEcrituresStock;
+use App\Stock\Protection\RequeteArticle;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -43,16 +45,22 @@ class Article extends Model
 
             // R-03 : une fois figé, le coût du stock initial ne change que par
             // une correction exceptionnelle (autorisée, motivée, journalisée).
+            // H2d (D-5) : la correction est reconnue par l'autorisation à usage
+            // unique de nature « correction » ouverte par CoutStockInitial::corriger
+            // pour CET article (ancien drapeau correctionEnCours supprimé).
             if ($article->getOriginal('cout_stock_initial_fige_le') !== null
                 && $article->isDirty(['cout_stock_initial', 'cout_stock_initial_fige_le'])
-                && ! \App\Stock\CoutStockInitial::correctionEnCours()) {
+                && ! \App\Stock\CoutStockInitial::correctionAutorisee($article)) {
                 throw new \LogicException('Le coût du stock initial est figé : seule une correction exceptionnelle peut le modifier.');
             }
 
             // Décision d'audit : aucune nouvelle saisie d'un stock initial négatif
             // (formulaires, traitements, imports) ; un stock initial négatif
-            // existant ne change que par la régularisation tracée.
-            if ($article->isDirty('stock_initial') && ! \App\Stock\RegularisationStockInitial::enCours()) {
+            // existant ne change que par la régularisation tracée, qui écrit par
+            // RegistreStock (H2c-6), hors de ce modèle. H2d (D-4) : l'ancien
+            // drapeau d'exemption RegularisationStockInitial::enCours, plus
+            // jamais positionné depuis H2c-6, est supprimé.
+            if ($article->isDirty('stock_initial')) {
                 if ((int) $article->stock_initial < 0) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['stock_initial' => 'Le stock initial ne peut pas être négatif.']);
                 }
@@ -60,7 +68,23 @@ class Article extends Model
                     throw \Illuminate\Validation\ValidationException::withMessages(['stock_initial' => 'Stock initial négatif existant : sa correction passe par la régularisation tracée.']);
                 }
             }
+
+            // H2d : après les gardes ci-dessus (messages conservés), aucune
+            // écriture des quantités ni du coût du stock initial par le modèle,
+            // sauf création à stock nul et correction par CoutStockInitial.
+            GardeEcrituresStock::enregistrementArticle($article);
         });
+    }
+
+    /**
+     * H2d : constructeur de requêtes gardé, point de passage de toutes les
+     * écritures Eloquent (événements activés ou non). Les quantités ne
+     * s'écrivent que par RegistreStock, le coût du stock initial que par
+     * CoutStockInitial.
+     */
+    public function newEloquentBuilder($query): RequeteArticle
+    {
+        return new RequeteArticle($query);
     }
 
     /** Valeurs ACTUELLES complètes (prix, stock initial, stock de sécurité). */

@@ -13,6 +13,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Décisions validées : Q3 (deux valideurs supérieurs alternatifs), Q1
@@ -43,7 +44,7 @@ class ValidationEtRolesTest extends TestCase
     private function demande(User $proprietaire, array $attr = []): Demande
     {
         $d = Demande::factory()->create(array_merge(['user_id' => $proprietaire->id, 'statut' => 'En attente supérieur'], $attr));
-        ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => Article::factory()->create(['stock_disponible' => 20])->id,
+        ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => EtatStockHistorique::fabrique(['stock_disponible' => 20])->id,
             'quantite' => 2, 'quantite_accordee' => 2]);
 
         return $d->fresh();

@@ -12,6 +12,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * E2 et E3 : lot B (B1 ordre décroissant côté serveur, B2 écran de
@@ -135,7 +136,7 @@ class LotBClassementPerformancesTest extends TestCase
     public function test_b2_mise_au_rebut_et_suppression_inchangees_cote_serveur(): void
     {
         $gest = $this->compte(['Demandeur', 'Gestionnaire']);
-        $a = Article::factory()->create(['stock_disponible' => 10]);
+        $a = EtatStockHistorique::fabrique(['stock_disponible' => 10]);
         $this->actingAs($gest)->from(route('articles.index'))
             ->put(route('articles.rebut', $a->id), ['quantite' => 3, 'date_rebut' => '2026-03-05', 'motif' => 'Cassé'])
             ->assertSessionHas('success');

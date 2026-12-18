@@ -15,6 +15,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\View;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Outils communs des tests d'états (base gestok_test uniquement, données
@@ -39,7 +40,7 @@ trait OutilsEtats
 
     protected function article(string $libelle, ?float $prix = null, int $stockInitial = 0, string $categorie = 'Fournitures', string $creeLe = '2025-12-01 08:00:00'): Article
     {
-        $a = Article::factory()->create([
+        $a = EtatStockHistorique::fabrique([
             'libelle' => $libelle,
             'prix_unitaire' => $prix,
             'stock_initial' => $stockInitial,
@@ -53,13 +54,13 @@ trait OutilsEtats
 
     protected function entree(Article $a, int $quantite, ?float $prix, string $date): MouvementStock
     {
-        return MouvementStock::create(['article_id' => $a->id, 'type' => 'ENTREE', 'quantite' => $quantite,
+        return EtatStockHistorique::mouvement(['article_id' => $a->id, 'type' => 'ENTREE', 'quantite' => $quantite,
             'prix_unitaire' => $prix, 'motif' => 'Réception', 'date_mouvement' => $date]);
     }
 
     protected function sortie(Article $a, int $quantite, string $date, ?Demande $demande = null): MouvementStock
     {
-        return MouvementStock::create(['article_id' => $a->id, 'type' => 'SORTIE', 'quantite' => $quantite,
+        return EtatStockHistorique::mouvement(['article_id' => $a->id, 'type' => 'SORTIE', 'quantite' => $quantite,
             'motif' => 'Livraison', 'date_mouvement' => $date] + ($demande ? [
                 'source_type' => OrigineMouvement::DEMANDE, 'source_id' => $demande->id, 'reference_source' => $demande->numero,
             ] : []));

@@ -10,6 +10,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\View;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * États de stock : le stock initial n'est compté que s'il existait à la date
@@ -47,7 +48,7 @@ class StockInitialPertinentTest extends TestCase
         $this->avecStockInitial = $this->article('Ramette', 7, '2026-03-01 09:00:00');
         // Sans stock initial, avec une entrée le 10/05/2026, article créé le 01/05/2026.
         $this->avecMouvements = $this->article('Toner', 0, '2026-05-01 09:00:00');
-        MouvementStock::create(['article_id' => $this->avecMouvements->id, 'type' => 'ENTREE', 'quantite' => 4, 'prix_unitaire' => 50,
+        EtatStockHistorique::mouvement(['article_id' => $this->avecMouvements->id, 'type' => 'ENTREE', 'quantite' => 4, 'prix_unitaire' => 50,
             'motif' => 'Réception', 'date_mouvement' => '2026-05-10']);
         // Ni stock initial ni mouvement : ligne entièrement à zéro.
         $this->aZero = $this->article('Gomme', 0, '2026-01-15 09:00:00');
@@ -55,7 +56,7 @@ class StockInitialPertinentTest extends TestCase
 
     private function article(string $libelle, int $stockInitial, string $creeLe): Article
     {
-        $a = Article::factory()->create(['libelle' => $libelle, 'stock_initial' => $stockInitial, 'stock_disponible' => $stockInitial, 'prix_unitaire' => 100]);
+        $a = EtatStockHistorique::fabrique(['libelle' => $libelle, 'stock_initial' => $stockInitial, 'stock_disponible' => $stockInitial, 'prix_unitaire' => 100]);
         $a->forceFill(['created_at' => $creeLe, 'updated_at' => $creeLe])->saveQuietly();
 
         return $a;
@@ -118,7 +119,7 @@ class StockInitialPertinentTest extends TestCase
         }
 
         // Février 2026, avec un mouvement : la ramette (créée le 01/03) figure, mais sans son stock initial.
-        MouvementStock::create(['article_id' => $this->aZero->id, 'type' => 'ENTREE', 'quantite' => 1, 'prix_unitaire' => 10,
+        EtatStockHistorique::mouvement(['article_id' => $this->aZero->id, 'type' => 'ENTREE', 'quantite' => 1, 'prix_unitaire' => 10,
             'motif' => 'Réception', 'date_mouvement' => '2026-02-10']);
         $q = $this->lignes('stock_quantite', '2026-02-01', '2026-02-28');
         $this->assertSame([0, 0], [$q['Ramette']['stock_debut'], $q['Ramette']['stock_fin']]);

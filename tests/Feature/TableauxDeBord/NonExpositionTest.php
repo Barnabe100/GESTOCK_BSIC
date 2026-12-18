@@ -6,6 +6,7 @@ use App\Models\Article;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * E10 étendu : une donnée non autorisée n'est ni calculée ni transmise au
@@ -29,7 +30,7 @@ class NonExpositionTest extends TestCase
         parent::setUp();
         $this->preparerDonnees();
         $this->commande(['validation' => 1, 'validee_le' => '2026-11-10', 'montant' => self::MONTANT_TEMOIN, 'statut' => 'Prête pour validation']);
-        Article::factory()->create(['libelle' => self::ARTICLE_TEMOIN, 'stock_disponible' => 1, 'stock_securite' => 5]);
+        EtatStockHistorique::fabrique(['libelle' => self::ARTICLE_TEMOIN, 'stock_disponible' => 1, 'stock_securite' => 5]);
         $this->demande($this->compte('Demandeur'), 'En attente supérieur');
     }
 

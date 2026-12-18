@@ -11,6 +11,7 @@ use App\Stock\OrigineMouvement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Inventaire\OutilsInventaire;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * H2c-5 : validation des inventaires (GestionInventaires::valider) migrée vers
@@ -38,7 +39,7 @@ class H2c5ValidationInventaireTest extends TestCase
         $this->entree($manque, 10, 160, now()->subDays(3)->toDateString());     // CMUP 130, registre 20
         $nul = $this->article('Nul', 5, 100);
         $realigne = $this->article('Réaligné', 10, 100);
-        \App\Models\Article::whereKey($realigne->id)->update(['stock_disponible' => 14]);   // écart historique +4
+        EtatStockHistorique::ecrire($realigne->id, ['stock_disponible' => 14]);   // écart historique +4
 
         $i = $this->creer(Inventaire::TYPE_PARTIEL, [$surplus, $manque, $nul, $realigne]);
         $this->demarrer($i);

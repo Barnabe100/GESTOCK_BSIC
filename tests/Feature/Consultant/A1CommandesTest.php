@@ -12,6 +12,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * LC3 : A1 (réception par le Gestionnaire seulement) et consultation des
@@ -40,7 +41,7 @@ class A1CommandesTest extends TestCase
     {
         $c = Commande::forceCreate(array_merge(['numero_bon_commande' => 'BC-'.Str::random(6), 'date' => '2026-11-01', 'montant' => 400,
             'fournisseur_id' => Fournisseur::factory()->create()->id, 'statut' => 'Prête pour validation', 'validation' => 0, 'livraison' => 0, 'archiver' => 0], $attr));
-        ArticleCommande::create(['commande_id' => $c->id, 'article_id' => Article::factory()->create(['stock_disponible' => 0])->id,
+        ArticleCommande::create(['commande_id' => $c->id, 'article_id' => EtatStockHistorique::fabrique(['stock_disponible' => 0])->id,
             'quantite' => $quantite, 'prix_unitaire' => 100, 'quantite_livree' => $livree, 'quantite_restante' => $quantite - $livree]);
 
         return $c->fresh();

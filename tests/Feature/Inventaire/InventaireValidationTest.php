@@ -15,6 +15,7 @@ use App\Stock\OrigineMouvement;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /** Module Inventaire : validation, ajustements, atomicité, idempotence, CMUP et états. */
 class InventaireValidationTest extends TestCase
@@ -113,7 +114,7 @@ class InventaireValidationTest extends TestCase
         $ko = $this->article('Bloquant', 10);
         $i = $this->inventaireSoumis([[$ok, 12], [$ko, 4]]);
         // Stock initial modifié après le comptage (hors mouvement) : ligne bloquante.
-        Article::whereKey($ko->id)->update(['stock_initial' => 30, 'stock_disponible' => 30]);
+        EtatStockHistorique::ecrire($ko->id, ['stock_initial' => 30, 'stock_disponible' => 30]);
 
         $this->valider($i)->assertSessionHas('error');
         $details = session('details_refus');
@@ -170,7 +171,7 @@ class InventaireValidationTest extends TestCase
 
         // Contrainte unique : jamais deux mouvements pour une ligne.
         $this->expectException(QueryException::class);
-        MouvementStock::create(['article_id' => $a->id, 'type' => 'AJUSTEMENT', 'sens' => '-', 'quantite' => 3, 'source_type' => OrigineMouvement::INVENTAIRE,
+        EtatStockHistorique::mouvement(['article_id' => $a->id, 'type' => 'AJUSTEMENT', 'sens' => '-', 'quantite' => 3, 'source_type' => OrigineMouvement::INVENTAIRE,
             'source_id' => $i->id, 'reference_source' => $i->reference, 'inventaire_ligne_id' => $this->ligne($i, $a)->id, 'date_mouvement' => now()->toDateString()]);
     }
 
@@ -210,7 +211,7 @@ class InventaireValidationTest extends TestCase
     public function test_divergence_historique_conservee_sans_regularisation(): void
     {
         $a = $this->article('Agrafes', 10);
-        $a->forceFill(['stock_disponible' => 14])->saveQuietly(); // écart historique +4
+        EtatStockHistorique::poser($a, ['stock_disponible' => 14]); // écart historique +4
         $i = $this->inventaireSoumis([[$a, 8]]);                   // théorique 10 → manque 2
         $this->assertSame(4, $this->ligne($i, $a)->ecart_projection);
 
@@ -223,9 +224,9 @@ class InventaireValidationTest extends TestCase
     public function test_regularisation_de_projection_explicite_et_tracee(): void
     {
         $a = $this->article('Agrafes', 10);
-        $a->forceFill(['stock_disponible' => 14])->saveQuietly();
+        EtatStockHistorique::poser($a, ['stock_disponible' => 14]);
         $b = $this->article('Bloc-notes', 5);
-        $b->forceFill(['stock_disponible' => 2])->saveQuietly(); // projection < registre, écart physique nul
+        EtatStockHistorique::poser($b, ['stock_disponible' => 2]); // projection < registre, écart physique nul
         $i = $this->creer(Inventaire::TYPE_PARTIEL, [$a, $b]);
         $this->demarrer($i);
         $motif = 'Reprise : stock disponible faussé par le paramétrage';
@@ -260,7 +261,7 @@ class InventaireValidationTest extends TestCase
         $i = $this->inventaireSoumis([[$a, 8]]);
         // Écriture hors mouvement simulée directement en base : depuis H2b, le
         // paramétrage refuse d'écraser le stock disponible (voir ParametrageStockH2bTest).
-        Article::whereKey($a->id)->update(['stock_disponible' => 50]);
+        EtatStockHistorique::ecrire($a->id, ['stock_disponible' => 50]);
         $this->valider($i)->assertSessionHas('error');
         $this->assertStringContainsString('Le stock disponible a été modifié hors mouvement', session('details_refus')[0]);
         $this->assertSame(0, MouvementStock::count());

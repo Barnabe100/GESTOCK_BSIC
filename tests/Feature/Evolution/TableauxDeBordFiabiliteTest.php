@@ -15,6 +15,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Fiabilité des indicateurs des tableaux de bord, périmètres et
@@ -110,17 +111,17 @@ class TableauxDeBordFiabiliteTest extends TestCase
     {
         $this->commande(['montant' => 1000]);
         $this->commande(['montant' => 500, 'archiver' => 1]);
-        Article::factory()->create(['libelle' => 'Critique', 'stock_disponible' => 1, 'stock_securite' => 5]);
-        Article::factory()->create(['libelle' => 'Critique archivé', 'stock_disponible' => 0, 'stock_securite' => 5, 'archiver' => 1]);
-        Article::factory()->create(['libelle' => 'Correct', 'stock_disponible' => 50, 'stock_securite' => 5]);
+        EtatStockHistorique::fabrique(['libelle' => 'Critique', 'stock_disponible' => 1, 'stock_securite' => 5]);
+        EtatStockHistorique::fabrique(['libelle' => 'Critique archivé', 'stock_disponible' => 0, 'stock_securite' => 5, 'archiver' => 1]);
+        EtatStockHistorique::fabrique(['libelle' => 'Correct', 'stock_disponible' => 50, 'stock_securite' => 5]);
 
         // Deux articles de même libellé ; une demande archivée ; une ligne archivée.
-        [$x, $y] = [Article::factory()->create(['libelle' => 'Stylo', 'stock_disponible' => 50]), Article::factory()->create(['libelle' => 'Stylo', 'stock_disponible' => 50])];
+        [$x, $y] = [EtatStockHistorique::fabrique(['libelle' => 'Stylo', 'stock_disponible' => 50]), EtatStockHistorique::fabrique(['libelle' => 'Stylo', 'stock_disponible' => 50])];
         $d = $this->demande('En attente supérieur');
         ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => $x->id, 'quantite' => 7]);
         ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => $y->id, 'quantite' => 4]);
         ArticleDemande::factory()->create(['demande_id' => $this->demande('En attente supérieur', ['archiver' => 1])->id, 'article_id' => $y->id, 'quantite' => 100]);
-        ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => Article::factory()->create(['libelle' => 'Ligne archivée', 'stock_disponible' => 50])->id, 'quantite' => 90, 'archiver' => 1]);
+        ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => EtatStockHistorique::fabrique(['libelle' => 'Ligne archivée', 'stock_disponible' => 50])->id, 'quantite' => 90, 'archiver' => 1]);
 
         // Année précédente : exclue des graphiques mensuels.
         $this->demande('En attente supérieur', ['date' => now()->subYear()->toDateString()]);
@@ -145,7 +146,7 @@ class TableauxDeBordFiabiliteTest extends TestCase
     public function test_confidentialite_consultant_et_demandeur(): void
     {
         $this->commande(['montant' => 98765432, 'livraison' => 1]);
-        Article::factory()->create(['stock_disponible' => 1, 'stock_securite' => 5, 'libelle' => 'Article critique témoin']);
+        EtatStockHistorique::fabrique(['stock_disponible' => 1, 'stock_securite' => 5, 'libelle' => 'Article critique témoin']);
         $consultant = $this->compte(['Demandeur', 'Consultant']);
 
         // Consultant : ni montant global ni nombre d'utilisateurs, ni calculés ni transmis.

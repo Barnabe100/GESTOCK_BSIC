@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * E1 : lot A (A1 message après création, A2 dates jj-mm-aaaa, A3 décisions
@@ -50,7 +51,7 @@ class LotAErgonomieTest extends TestCase
         $this->superieur = $this->compte(['Demandeur', 'Superieur'], ['superieur' => 1]);
         $this->gestionnaire = $this->compte(['Demandeur', 'Gestionnaire']);
         $this->validateur = $this->compte(['Demandeur', 'ValidateurDemande']);
-        $this->article = Article::factory()->create(['stock_disponible' => 50, 'libelle' => 'Ramette']);
+        $this->article = EtatStockHistorique::fabrique(['stock_disponible' => 50, 'libelle' => 'Ramette']);
     }
 
     protected function tearDown(): void

@@ -11,6 +11,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * L1-4b, workflow « livraison d'une demande » (DemandeController::livrer).
@@ -62,7 +63,7 @@ class LivraisonDemandeTest extends TestCase
 
     private function article(string $code, int $stock): Article
     {
-        return Article::factory()->create(['code' => $code, 'libelle' => "Article $code", 'stock_disponible' => $stock]);
+        return EtatStockHistorique::fabrique(['code' => $code, 'libelle' => "Article $code", 'stock_disponible' => $stock]);
     }
 
     /**
@@ -310,7 +311,7 @@ class LivraisonDemandeTest extends TestCase
         $this->livrer($demande)->assertSessionHas('error', 'Stock insuffisant pour Article Y');
         $this->assertSame([10, 1], [$this->stock($x), $this->stock($y)]);
 
-        $y->update(['stock_disponible' => 10]);
+        EtatStockHistorique::poser($y, ['stock_disponible' => 10]);
         $this->livrer($demande)->assertSessionHas('success', 'Demande livrée');
 
         $this->assertSame([7, 5], [$this->stock($x), $this->stock($y)]);
@@ -373,7 +374,7 @@ class LivraisonDemandeTest extends TestCase
         [$x, $y] = [$this->article('X', 7), $this->article('Y', 1)];
         $demande = $this->demandePrete([[$x, 3, 3], [$y, 5, 5]]);
         // Ancien code : X déjà sorti (10 -> 7), Y refusé, demande non livrée.
-        MouvementStock::create(['article_id' => $x->id, 'user_id' => $this->gestionnaire->id, 'type' => 'SORTIE',
+        EtatStockHistorique::mouvement(['article_id' => $x->id, 'user_id' => $this->gestionnaire->id, 'type' => 'SORTIE',
             'quantite' => 3, 'motif' => 'Livraison demande N° '.$demande->id, 'date_mouvement' => now()]);
         $avant = $this->photo($demande);
 
@@ -385,8 +386,8 @@ class LivraisonDemandeTest extends TestCase
         $x = $this->article('X', 10);
         $demande = $this->demandePrete([[$x, 2, 2]], ['id' => 1]);
         // « N° 12 » commence comme « N° 1 » ; un REBUT peut porter un motif libre.
-        MouvementStock::create(['article_id' => $x->id, 'type' => 'SORTIE', 'quantite' => 1, 'motif' => 'Livraison demande N° 12', 'date_mouvement' => now()]);
-        MouvementStock::create(['article_id' => $x->id, 'type' => 'REBUT', 'quantite' => 1, 'motif' => 'Livraison demande N° 1', 'date_mouvement' => now()]);
+        EtatStockHistorique::mouvement(['article_id' => $x->id, 'type' => 'SORTIE', 'quantite' => 1, 'motif' => 'Livraison demande N° 12', 'date_mouvement' => now()]);
+        EtatStockHistorique::mouvement(['article_id' => $x->id, 'type' => 'REBUT', 'quantite' => 1, 'motif' => 'Livraison demande N° 1', 'date_mouvement' => now()]);
 
         $this->livrer($demande)->assertSessionHas('success', 'Demande livrée');
         $this->assertSame([[$x->id, 2]], $this->sorties($demande));

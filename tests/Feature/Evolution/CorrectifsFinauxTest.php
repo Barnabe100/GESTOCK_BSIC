@@ -20,6 +20,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Mission corrective finale : cinq décisions définitives (D1 à D5).
@@ -64,7 +65,7 @@ class CorrectifsFinauxTest extends TestCase
 
     private function article(int $stock, string $libelle = null): Article
     {
-        return Article::factory()->create(['stock_disponible' => $stock, 'stock_initial' => $stock, 'libelle' => $libelle ?? 'Article '.Str::random(4)]);
+        return EtatStockHistorique::fabrique(['stock_disponible' => $stock, 'stock_initial' => $stock, 'libelle' => $libelle ?? 'Article '.Str::random(4)]);
     }
 
     /** Demande à l'étape voulue, avec ses lignes [article, quantité demandée, quantité accordée]. */
@@ -168,7 +169,7 @@ class CorrectifsFinauxTest extends TestCase
 
         // Ancien format (sortie antérieure au correctif, sans origine) toujours reconnu.
         $ancienne = $this->demande('livraison', [[$a, 1, 1]]);
-        MouvementStock::create(['article_id' => $a->id, 'type' => 'SORTIE', 'quantite' => 1,
+        EtatStockHistorique::mouvement(['article_id' => $a->id, 'type' => 'SORTIE', 'quantite' => 1,
             'motif' => 'Livraison demande N° '.$ancienne->id, 'date_mouvement' => now()]);
         $this->livrer($ancienne)->assertSessionHas('error', 'Demande déjà livrée');
     }
@@ -234,12 +235,14 @@ class CorrectifsFinauxTest extends TestCase
             try {
                 MouvementStock::create($base + $cas);
                 $this->fail('Origine invalide acceptée : '.json_encode($cas));
-            } catch (\LogicException) {
-                $this->addToAssertionCount(1);
+            } catch (\LogicException $e) {
+                // H2d : refus par les contrôles d'intégrité (saving), AVANT la garde d'écriture hors registre.
+                $this->assertNotInstanceOf(\App\Stock\Protection\EcritureStockInterdite::class, $e, json_encode($cas));
             }
         }
-        // Origine non modifiable une fois enregistrée.
+        // Origine non modifiable une fois enregistrée (garde d'origine, avant l'immutabilité H2d).
         $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('L’origine d’un mouvement de stock ne peut pas être modifiée.');
         $entree->update(['reference_source' => 'BC-FAUX']);
     }
 
@@ -273,7 +276,7 @@ class CorrectifsFinauxTest extends TestCase
 
         // Rejet final, puis le stock baisse à 3, puis nouvelle soumission et validation du supérieur.
         $this->actingAs($this->validateur)->from('/x')->put(route('demandes.rejet.finale', $d), ['motif_rejet' => 'Revoir'])->assertSessionHas('success');
-        $a->update(['stock_disponible' => 3]);
+        EtatStockHistorique::poser($a, ['stock_disponible' => 3]);
         $this->actingAs($this->demandeur)->put(route('demandes.soumettre', $d));
         $this->actingAs($this->superieur)->from('/x')->put(route('demandes.valider.superieur', $d));
         $this->assertSame(7, (int) $d->articles()->first()->quantite_accordee, '23 : conservée malgré la baisse du stock.');
@@ -292,7 +295,7 @@ class CorrectifsFinauxTest extends TestCase
         $this->actingAs($this->validateur)->from('/x')->put(route('demandes.validation.finale', $d))->assertSessionHas('success');
         $this->livrer($d)->assertSessionHas('error', 'Stock insuffisant pour Agrafeuse');
         $this->assertSame([3, 0], [(int) $a->fresh()->stock_disponible, MouvementStock::count()]);
-        $a->update(['stock_disponible' => 7]);
+        EtatStockHistorique::poser($a, ['stock_disponible' => 7]);
         $this->livrer($d)->assertSessionHas('success', 'Demande livrée');
         $this->assertSame(0, (int) $a->fresh()->stock_disponible);
     }

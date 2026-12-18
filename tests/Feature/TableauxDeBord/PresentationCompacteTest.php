@@ -14,6 +14,7 @@ use DOMDocument;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Présentation compacte des huit tableaux de bord (décision du 01/12/2026) :
@@ -81,8 +82,8 @@ class PresentationCompacteTest extends TestCase
             $this->evenement($this->demande($moi, 'En attente gestionnaire', ['objet' => "Ma demande $i"]), J::SOUMISSION, '2026-11-2'.$i.' 08:00:00', $moi);
             $this->demande($moi, 'Livrée - Demande clôturée', ['date_reception' => '2026-11-1'.$i.' 10:00:00']);
 
-            $a = Article::factory()->create(['libelle' => "Article critique $i", 'stock_disponible' => 1, 'stock_securite' => 5]);
-            MouvementStock::forceCreate(['article_id' => $a->id, 'type' => 'ENTREE', 'quantite' => 10, 'motif' => 'x', 'date_mouvement' => '2026-11-1'.$i]);
+            $a = EtatStockHistorique::fabrique(['libelle' => "Article critique $i", 'stock_disponible' => 1, 'stock_securite' => 5]);
+            EtatStockHistorique::mouvement(['article_id' => $a->id, 'type' => 'ENTREE', 'quantite' => 10, 'motif' => 'x', 'date_mouvement' => '2026-11-1'.$i]);
             ArticleDemande::factory()->create(['demande_id' => $this->demande($collegue, 'Livrée - Demande clôturée')->id, 'article_id' => $a->id, 'quantite' => $i]);
 
             $this->commande(['soumise_le' => '2026-11-2'.$i.' 10:00:00']);

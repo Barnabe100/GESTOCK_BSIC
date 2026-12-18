@@ -12,6 +12,9 @@ use App\Stock\Registre\OrigineOperation;
 use App\Stock\Registre\RefusStockInitial;
 use App\Stock\Registre\StockInsuffisant;
 use App\Stock\Registre\UsageRegistreInvalide;
+use App\Stock\Protection\AutorisationEcriture;
+use App\Stock\Protection\DetientUneAutorisationEcriture;
+use App\Stock\Protection\GardeEcrituresStock;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
@@ -44,9 +47,16 @@ use Illuminate\Support\Facades\DB;
  *
  * Une instance par opération est recommandée ; une instance réutilisée par
  * erreur entre deux tentatives reste sûre (verrous périmés refusés).
+ *
+ * H2d : les modèles Article et MouvementStock refusent toute écriture des
+ * quantités et toute création de mouvement qui ne porte pas l'autorisation à
+ * usage unique ouverte ici, juste autour de chaque écriture (ecrireArticle,
+ * ecrireMouvement), pour un article et des colonnes précis.
  */
 final class RegistreStock
 {
+    use DetientUneAutorisationEcriture;
+
     /**
      * Époque de transaction par connexion : incrémentée à chaque fin de la
      * transaction la plus externe (validation ou annulation), seul moment où
@@ -188,7 +198,7 @@ final class RegistreStock
     public function entrer(int $articleId, int $quantite, OrigineOperation $origine): MouvementStock
     {
         $this->exigerOperation($articleId, $quantite, $origine, OrigineMouvement::COMMANDE);
-        Article::whereKey($articleId)->increment('stock_disponible', $quantite);
+        $this->ecrireArticle($articleId, ['stock_disponible'], fn () => Article::whereKey($articleId)->increment('stock_disponible', $quantite));
 
         return $this->ecrireMouvement($articleId, 'ENTREE', $quantite, $origine, $origine->motif, prix: $origine->prixUnitaire);
     }
@@ -285,8 +295,9 @@ final class RegistreStock
             throw new RefusStockInitial($refus, $articleId, $etat->stockInitial, $etat->projection);
         }
 
-        $maj = Article::whereKey($articleId)->where('stock_initial', $etat->stockInitial)->where('stock_disponible', $etat->projection)
-            ->update(['stock_initial' => $nouveau, 'stock_disponible' => $nouveau]);
+        $maj = $this->ecrireArticle($articleId, ['stock_initial', 'stock_disponible'], fn () => Article::whereKey($articleId)
+            ->where('stock_initial', $etat->stockInitial)->where('stock_disponible', $etat->projection)
+            ->update(['stock_initial' => $nouveau, 'stock_disponible' => $nouveau]));
         if ($maj !== 1) {
             throw new ConflitDeStock($articleId, $etat->projection, (int) Article::whereKey($articleId)->value('stock_disponible'));
         }
@@ -308,7 +319,8 @@ final class RegistreStock
             throw new RefusStockInitial(RefusStockInitial::PAS_NEGATIF, $articleId, $etat->stockInitial, $etat->projection);
         }
 
-        $maj = Article::whereKey($articleId)->where('stock_initial', $etat->stockInitial)->update(['stock_initial' => $nouveau]);
+        $maj = $this->ecrireArticle($articleId, ['stock_initial'], fn () => Article::whereKey($articleId)
+            ->where('stock_initial', $etat->stockInitial)->update(['stock_initial' => $nouveau]));
         if ($maj !== 1) {
             throw new ConflitDeStock($articleId, $etat->projection, (int) Article::whereKey($articleId)->value('stock_disponible'));
         }
@@ -345,7 +357,8 @@ final class RegistreStock
 
     private function decrementer(int $articleId, int $quantite): void
     {
-        $fait = Article::whereKey($articleId)->where('stock_disponible', '>=', $quantite)->decrement('stock_disponible', $quantite);
+        $fait = $this->ecrireArticle($articleId, ['stock_disponible'], fn () => Article::whereKey($articleId)
+            ->where('stock_disponible', '>=', $quantite)->decrement('stock_disponible', $quantite));
         if ($fait !== 1) {
             $article = Article::whereKey($articleId)->first(['id', 'libelle', 'stock_disponible']);
             throw new StockInsuffisant($articleId, (string) $article?->libelle, (int) $article?->stock_disponible, $quantite);
@@ -354,7 +367,8 @@ final class RegistreStock
 
     private function comparerEtEcrire(int $articleId, int $attendu, int $cible): void
     {
-        $maj = Article::whereKey($articleId)->where('stock_disponible', $attendu)->update(['stock_disponible' => $cible]);
+        $maj = $this->ecrireArticle($articleId, ['stock_disponible'], fn () => Article::whereKey($articleId)
+            ->where('stock_disponible', $attendu)->update(['stock_disponible' => $cible]));
         if ($maj !== 1) {
             throw new ConflitDeStock($articleId, $attendu, (int) Article::whereKey($articleId)->value('stock_disponible'));
         }
@@ -365,7 +379,11 @@ final class RegistreStock
     {
         // Par le modèle : gel du coût au premier mouvement (creating), contrôles
         // d'origine et de sens (saving), déclencheur d'immutabilité de l'origine.
-        return MouvementStock::create(array_filter([
+        // H2d : sous l'autorisation à usage unique de CE mouvement.
+        $autorisation = new AutorisationEcriture($this->connexion->getName(), GardeEcrituresStock::TABLE_MOUVEMENTS,
+            AutorisationEcriture::INSERTION, $articleId, null);
+
+        return self::sousAutorisation($autorisation, fn () => MouvementStock::create(array_filter([
             'article_id' => $articleId,
             'user_id' => $origine->utilisateurId,
             'type' => $type,
@@ -378,7 +396,21 @@ final class RegistreStock
             'reference_source' => $origine->reference,
             'inventaire_ligne_id' => $ligneInventaire,
             'date_mouvement' => $origine->date,
-        ], fn ($v) => $v !== null));
+        ], fn ($v) => $v !== null)));
+    }
+
+    /**
+     * H2d : exécute UNE écriture d'article (quantités nommées) sous
+     * l'autorisation à usage unique ouverte pour cet article, refermée aussitôt.
+     *
+     * @param  list<string>  $colonnes
+     */
+    private function ecrireArticle(int $articleId, array $colonnes, \Closure $ecriture): mixed
+    {
+        $autorisation = new AutorisationEcriture($this->connexion->getName(), GardeEcrituresStock::TABLE_ARTICLES,
+            AutorisationEcriture::MISE_A_JOUR, $articleId, $colonnes);
+
+        return self::sousAutorisation($autorisation, $ecriture);
     }
 
     private function exigerOperation(int $articleId, int $quantite, OrigineOperation $origine, string $typeAttendu): void

@@ -6,6 +6,9 @@ use App\Models\Article;
 use App\Models\CorrectionCoutStockInitial;
 use App\Models\MouvementStock;
 use App\Models\User;
+use App\Stock\Protection\AutorisationEcriture;
+use App\Stock\Protection\DetientUneAutorisationEcriture;
+use App\Stock\Protection\GardeEcrituresStock;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -25,9 +28,15 @@ use Illuminate\Validation\ValidationException;
  *   permission dédiée, motif obligatoire, journal (CorrectionCoutStockInitial).
  * - Un article qui avait déjà des mouvements avant cette règle n'a pas de coût
  *   historique certain : il est « à régulariser », sans valeur inventée.
+ *
+ * H2d : le modèle Article refuse toute écriture de `cout_stock_initial` et
+ * `cout_stock_initial_fige_le` qui ne porte pas l'autorisation à usage unique
+ * ouverte ici (gel au premier mouvement, gel au paramétrage, correction).
  */
 final class CoutStockInitial
 {
+    use DetientUneAutorisationEcriture;
+
     public const PERMISSION = 'corriger-cout-stock-initial';
 
     public const SANS_OBJET = 'sans_objet';
@@ -40,12 +49,29 @@ final class CoutStockInitial
 
     public const MOTIF_MINIMUM = 10;
 
-    /** Correction exceptionnelle en cours (seule voie autorisée après le gel). */
-    private static bool $correctionEnCours = false;
+    /**
+     * H2d (D-5) : nature de l'autorisation d'écriture du coût. Un gel
+     * (premier mouvement, paramétrage tardif) n'écrit que par requête
+     * conditionnelle `whereNull('cout_stock_initial_fige_le')` ; seule une
+     * correction exceptionnelle peut modifier un coût déjà figé.
+     */
+    public const AUTORISATION_GEL = 'gel';
 
-    public static function correctionEnCours(): bool
+    public const AUTORISATION_CORRECTION = 'correction';
+
+    /**
+     * Correction exceptionnelle en cours pour CET article (seule voie de
+     * modification d'un coût figé, et seule écriture du coût par le modèle) :
+     * autorisation de nature « correction » ouverte par corriger(), couvrant
+     * les colonnes de coût modifiées. Remplace l'ancien drapeau statique
+     * global `correctionEnCours` (H2d, D-5).
+     */
+    public static function correctionAutorisee(Article $article): bool
     {
-        return self::$correctionEnCours;
+        $colonnes = array_values(array_intersect(GardeEcrituresStock::COLONNES_COUT, array_keys($article->getDirty())));
+
+        return self::autorisationOuverte($article->getConnection()->getName(), GardeEcrituresStock::TABLE_ARTICLES,
+            AutorisationEcriture::MISE_A_JOUR, (int) $article->getKey(), $colonnes, self::AUTORISATION_CORRECTION);
     }
 
     /** Statut du coût du stock initial d'un article. */
@@ -97,13 +123,13 @@ final class CoutStockInitial
             return;
         }
 
-        Article::whereKey($articleId)
+        self::sousAutorisation(self::autorisationCout($articleId, self::AUTORISATION_GEL), fn () => Article::whereKey($articleId)
             ->whereNull('cout_stock_initial_fige_le')
             ->where('stock_initial', '>', 0)
             ->update([
                 'cout_stock_initial' => DB::raw('prix_unitaire'),
                 'cout_stock_initial_fige_le' => now(),
-            ]);
+            ]));
     }
 
     /**
@@ -119,12 +145,12 @@ final class CoutStockInitial
             return;
         }
 
-        Article::whereKey($article->id)
+        self::sousAutorisation(self::autorisationCout((int) $article->id, self::AUTORISATION_GEL), fn () => Article::whereKey($article->id)
             ->whereNull('cout_stock_initial_fige_le')
             ->update([
                 'cout_stock_initial' => $article->prix_unitaire,
                 'cout_stock_initial_fige_le' => now(),
-            ]);
+            ]));
     }
 
     /**
@@ -159,19 +185,23 @@ final class CoutStockInitial
                 'auteur' => trim(($par->prenom ?? '').' '.($par->name ?? '')) ?: (string) $par->email,
             ]);
 
-            self::$correctionEnCours = true;
-            try {
-                $a->forceFill([
-                    'cout_stock_initial' => $cout,
-                    'cout_stock_initial_fige_le' => $a->cout_stock_initial_fige_le ?? now(),
-                ])->save();
-            } finally {
-                self::$correctionEnCours = false;
-            }
+            // Autorisation de nature « correction », pour cet article et les
+            // colonnes de coût, refermée après l'écriture même en cas d'erreur.
+            self::sousAutorisation(self::autorisationCout((int) $a->id, self::AUTORISATION_CORRECTION), fn () => $a->forceFill([
+                'cout_stock_initial' => $cout,
+                'cout_stock_initial_fige_le' => $a->cout_stock_initial_fige_le ?? now(),
+            ])->save());
             $article->setRawAttributes($a->getAttributes(), true);
 
             return $correction;
         });
+    }
+
+    /** H2d : autorisation à usage unique d'UNE écriture du coût du stock initial de cet article, de nature gel ou correction. */
+    private static function autorisationCout(int $articleId, string $nature): AutorisationEcriture
+    {
+        return new AutorisationEcriture(DB::connection()->getName(), GardeEcrituresStock::TABLE_ARTICLES,
+            AutorisationEcriture::MISE_A_JOUR, $articleId, GardeEcrituresStock::COLONNES_COUT, $nature);
     }
 
     /** Libellé lisible du statut (fiche article, commande de diagnostic). */

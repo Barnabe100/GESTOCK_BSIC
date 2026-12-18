@@ -19,6 +19,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Feature\Inventaire\OutilsInventaire;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * H2c-0 : tests de référence complémentaires, avant la centralisation des
@@ -59,7 +60,7 @@ class H2c0ReferenceEcrituresTest extends TestCase
     {
         $a = $this->article($libelle, $initial, $prix);
         $this->sortie($a, 2, now()->subDays(3)->toDateString());
-        Article::whereKey($a->id)->increment('stock_disponible', $ecart);
+        EtatStockHistorique::deplacerDisponible($a->id, $ecart);
 
         return $a->fresh();
     }

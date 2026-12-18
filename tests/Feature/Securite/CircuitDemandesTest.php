@@ -12,6 +12,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Socle des droits : circuit des demandes (propriété, séparation des tâches,
@@ -64,7 +65,7 @@ class CircuitDemandesTest extends TestCase
     {
         $d = Demande::factory()->create(array_merge(['user_id' => ($proprietaire ?? $this->demandeur)->id,
             'superieur_id' => $this->superieur->id], self::ETATS[$etat]));
-        $a = Article::factory()->create(['stock_disponible' => 50]);
+        $a = EtatStockHistorique::fabrique(['stock_disponible' => 50]);
         ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => $a->id, 'quantite' => 2, 'quantite_accordee' => 2]);
 
         return $d->fresh();

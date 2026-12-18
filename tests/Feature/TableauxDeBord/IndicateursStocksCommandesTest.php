@@ -10,6 +10,7 @@ use App\Models\MouvementStock;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Indicateurs des tableaux de bord Gestionnaire (C1 à C9, C-Q1), Consultant
@@ -29,18 +30,18 @@ class IndicateursStocksCommandesTest extends TestCase
 
     private function mouvement(Article $a, string $type, int $quantite, string $date): void
     {
-        MouvementStock::forceCreate(['article_id' => $a->id, 'user_id' => null, 'type' => $type, 'quantite' => $quantite, 'motif' => 'test', 'date_mouvement' => $date]);
+        EtatStockHistorique::mouvement(['article_id' => $a->id, 'user_id' => null, 'type' => $type, 'quantite' => $quantite, 'motif' => 'test', 'date_mouvement' => $date]);
     }
 
     /** Q3 : critique (paramétré), rupture, correct, jamais paramétré, archivé. */
     private function articlesDeReference(): array
     {
         return [
-            'critique' => Article::factory()->create(['libelle' => 'Critique', 'stock_disponible' => 2, 'stock_securite' => 5]),
-            'rupture' => Article::factory()->create(['libelle' => 'Rupture', 'stock_disponible' => 0, 'stock_securite' => 5]),
-            'correct' => Article::factory()->create(['libelle' => 'Correct', 'stock_disponible' => 50, 'stock_securite' => 5]),
-            'non_parametre' => Article::factory()->create(['libelle' => 'Jamais paramétré', 'prix_unitaire' => null, 'stock_disponible' => 0, 'stock_securite' => 0]),
-            'archive' => Article::factory()->create(['libelle' => 'Archivé', 'stock_disponible' => 0, 'stock_securite' => 5, 'archiver' => 1]),
+            'critique' => EtatStockHistorique::fabrique(['libelle' => 'Critique', 'stock_disponible' => 2, 'stock_securite' => 5]),
+            'rupture' => EtatStockHistorique::fabrique(['libelle' => 'Rupture', 'stock_disponible' => 0, 'stock_securite' => 5]),
+            'correct' => EtatStockHistorique::fabrique(['libelle' => 'Correct', 'stock_disponible' => 50, 'stock_securite' => 5]),
+            'non_parametre' => EtatStockHistorique::fabrique(['libelle' => 'Jamais paramétré', 'prix_unitaire' => null, 'stock_disponible' => 0, 'stock_securite' => 0]),
+            'archive' => EtatStockHistorique::fabrique(['libelle' => 'Archivé', 'stock_disponible' => 0, 'stock_securite' => 5, 'archiver' => 1]),
         ];
     }
 
@@ -97,7 +98,7 @@ class IndicateursStocksCommandesTest extends TestCase
         $collegue = $this->compte('Demandeur');
         $etranger = $this->compte('Demandeur', [], $this->autreAgence);
         $a = $this->articlesDeReference();
-        $autreCategorie = Article::factory()->create(['categorie_id' => Categorie::factory()->create()->id, 'stock_disponible' => 50]);
+        $autreCategorie = EtatStockHistorique::fabrique(['categorie_id' => Categorie::factory()->create()->id, 'stock_disponible' => 50]);
 
         $this->mouvement($a['correct'], 'ENTREE', 100, '2026-11-10');
         $this->mouvement($a['correct'], 'SORTIE', 30, '2026-11-12');

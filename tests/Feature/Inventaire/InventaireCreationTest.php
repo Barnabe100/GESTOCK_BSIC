@@ -9,6 +9,7 @@ use App\Models\MouvementStock;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /** Module Inventaire : constitution des inventaires (général, partiel, exclusivité). */
 class InventaireCreationTest extends TestCase
@@ -30,7 +31,7 @@ class InventaireCreationTest extends TestCase
         $archiveSansStock = $this->article('Archivé sans stock', 0, 100, true);
         // Archivé dont seule la projection porte du stock (écart historique) : inclus.
         $archiveProjection = $this->article('Archivé projection', 0, 100, true);
-        $archiveProjection->forceFill(['stock_disponible' => 2])->saveQuietly();
+        EtatStockHistorique::poser($archiveProjection, ['stock_disponible' => 2]);
 
         $i = $this->creer(Inventaire::TYPE_GENERAL);
 

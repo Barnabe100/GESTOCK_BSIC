@@ -11,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * C1 (quantités accordées, demande vide) et Q8 (étape valider-demandeur).
@@ -38,7 +39,7 @@ class WorkflowsDemandesTest extends TestCase
     {
         $d = Demande::factory()->create(['user_id' => $this->demandeur->id, 'statut' => 'En attente gestionnaire', 'validation_superieur' => 1]);
         for ($i = 0; $i < $lignes; $i++) {
-            ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => Article::factory()->create(['stock_disponible' => 30])->id,
+            ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => EtatStockHistorique::fabrique(['stock_disponible' => 30])->id,
                 'quantite' => 5, 'quantite_accordee' => null]);
         }
 

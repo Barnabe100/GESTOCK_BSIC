@@ -14,6 +14,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * E6.1 et E6.2 : actions des détails (position, présentation homogène,
@@ -48,7 +49,7 @@ class LotEActionsEtMessagesTest extends TestCase
         $this->gestionnaire = $this->compte(['Demandeur', 'Gestionnaire']);
         $this->validateur = $this->compte(['Demandeur', 'ValidateurDemande']);
         $this->validateurCommande = $this->compte(['Demandeur', 'ValidateurCommande']);
-        $this->article = Article::factory()->create(['stock_disponible' => 50, 'libelle' => 'Ramette']);
+        $this->article = EtatStockHistorique::fabrique(['stock_disponible' => 50, 'libelle' => 'Ramette']);
     }
 
     private function compte(string|array $roles, array $attr = []): User

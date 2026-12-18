@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Évolution du module Demandes, lot 3 (D11 à D16) : identifiants publics ULID,
@@ -118,7 +119,7 @@ class Lot3IdentifiantsPublicsTest extends TestCase
     private function demandeDe(User $proprietaire, array $attr = []): Demande
     {
         $d = Demande::factory()->create(array_merge(['user_id' => $proprietaire->id, 'statut' => 'En préparation'], $attr));
-        ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => Article::factory()->create(['stock_disponible' => 50])->id, 'quantite' => 2]);
+        ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => EtatStockHistorique::fabrique(['stock_disponible' => 50])->id, 'quantite' => 2]);
 
         return $d->fresh();
     }

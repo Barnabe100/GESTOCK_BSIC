@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Visionneuse PDF centralisée : route sécurisée commune, refus rendus à la
@@ -59,14 +60,14 @@ class VisionneusePdfTest extends TestCase
         $srv = Service::factory()->create(['departement_id' => $dep->id]);
         $this->gestionnaire = $this->compte(['Gestionnaire'], ['departement_id' => $dep->id, 'service_id' => $srv->id]);
 
-        $article = Article::factory()->create(['stock_initial' => 0, 'prix_unitaire' => 100]);
+        $article = EtatStockHistorique::fabrique(['stock_initial' => 0, 'prix_unitaire' => 100]);
         $article->forceFill(['created_at' => '2026-01-01 08:00:00'])->saveQuietly();
-        MouvementStock::create(['article_id' => $article->id, 'type' => 'ENTREE', 'quantite' => 10, 'prix_unitaire' => 100, 'motif' => 'Réception', 'date_mouvement' => '2026-05-10']);
+        EtatStockHistorique::mouvement(['article_id' => $article->id, 'type' => 'ENTREE', 'quantite' => 10, 'prix_unitaire' => 100, 'motif' => 'Réception', 'date_mouvement' => '2026-05-10']);
         $demande = Demande::factory()->create(['user_id' => $this->gestionnaire->id, 'statut' => 'Livrée - Demande clôturée', 'date' => '2026-06-01']);
         ArticleDemande::factory()->create(['demande_id' => $demande->id, 'article_id' => $article->id, 'quantite' => 2, 'quantite_accordee' => 2]);
-        MouvementStock::create(['article_id' => $article->id, 'type' => 'SORTIE', 'quantite' => 2, 'motif' => 'Livraison', 'date_mouvement' => '2026-06-02']);
+        EtatStockHistorique::mouvement(['article_id' => $article->id, 'type' => 'SORTIE', 'quantite' => 2, 'motif' => 'Livraison', 'date_mouvement' => '2026-06-02']);
         // C-B : un ajustement d'inventaire signé, pour que l'état des ajustements ait des données.
-        MouvementStock::create(['article_id' => $article->id, 'type' => 'AJUSTEMENT', 'sens' => '+', 'quantite' => 1, 'motif' => 'Ajustement d’inventaire', 'date_mouvement' => '2026-06-10']);
+        EtatStockHistorique::mouvement(['article_id' => $article->id, 'type' => 'AJUSTEMENT', 'sens' => '+', 'quantite' => 1, 'motif' => 'Ajustement d’inventaire', 'date_mouvement' => '2026-06-10']);
     }
 
     private function compte(array $roles, array $attr = []): User

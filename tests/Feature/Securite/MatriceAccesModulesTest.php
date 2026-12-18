@@ -9,6 +9,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Socle des droits : matrice d'accès des modules, par appel HTTP direct.
@@ -92,7 +93,7 @@ class MatriceAccesModulesTest extends TestCase
     public function test_actions_sensibles_des_commandes_et_du_stock(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
-        $article = Article::factory()->create(['stock_disponible' => 10]);
+        $article = EtatStockHistorique::fabrique(['stock_disponible' => 10]);
         $nouvelleCommande = fn () => Commande::forceCreate(['numero_bon_commande' => 'BC-'.uniqid(), 'date' => now()->toDateString(), 'montant' => 100,
             'fournisseur_id' => Fournisseur::factory()->create()->id, 'validation' => 0, 'livraison' => 0, 'statut' => 'Prête pour validation', 'archiver' => 0]);
 

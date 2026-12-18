@@ -11,6 +11,7 @@ use App\Stock\OrigineMouvement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /** Module Inventaire : mécanismes existants modifiés (rebut, réception, mouvements). */
 class InventaireNonRegressionTest extends TestCase
@@ -78,6 +79,8 @@ class InventaireNonRegressionTest extends TestCase
     {
         $a = $this->article('Agrafes', 10);
         $this->expectException(\LogicException::class);
+        // H2d : le contrôle de sens (saving) refuse AVANT la garde d'écriture hors registre.
+        $this->expectExceptionMessage('Sens de mouvement invalide');
         MouvementStock::create(['article_id' => $a->id, 'type' => 'ENTREE', 'sens' => '+', 'quantite' => 1, 'prix_unitaire' => 10, 'date_mouvement' => now()->toDateString()]);
     }
 
@@ -85,6 +88,8 @@ class InventaireNonRegressionTest extends TestCase
     {
         $a = $this->article('Agrafes', 10);
         $this->expectException(\LogicException::class);
+        // H2d : le contrôle d'origine (saving) refuse AVANT la garde d'écriture hors registre.
+        $this->expectExceptionMessage('Origine de mouvement invalide');
         MouvementStock::create(['article_id' => $a->id, 'type' => 'AJUSTEMENT', 'sens' => '+', 'quantite' => 1, 'source_type' => OrigineMouvement::INVENTAIRE,
             'source_id' => 999999, 'reference_source' => 'INV-0000-0000', 'date_mouvement' => now()->toDateString()]);
     }
@@ -93,9 +98,9 @@ class InventaireNonRegressionTest extends TestCase
     {
         // Situation H1 : projection et registre divergent sur plusieurs articles.
         $a = $this->article('Toner', 10);
-        $a->forceFill(['stock_disponible' => 999])->saveQuietly();
+        EtatStockHistorique::poser($a, ['stock_disponible' => 999]);
         $b = $this->article('Ramette', 4);
-        $b->forceFill(['stock_disponible' => 0])->saveQuietly();
+        EtatStockHistorique::poser($b, ['stock_disponible' => 0]);
         $c = $this->article('Gomme', 3);
 
         $i = $this->creer(Inventaire::TYPE_GENERAL);

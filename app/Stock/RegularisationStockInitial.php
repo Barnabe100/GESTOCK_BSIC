@@ -26,19 +26,6 @@ use Illuminate\Validation\ValidationException;
  */
 final class RegularisationStockInitial
 {
-    /**
-     * Levée de la garde Article::saving pendant une régularisation. Depuis
-     * H2c-6, l'écriture passe par RegistreStock (requête conditionnelle, hors
-     * événements du modèle) : le drapeau n'est plus positionné ; il reste lu
-     * par Article::saving (gardes de modèle : H2d).
-     */
-    private static bool $enCours = false;
-
-    public static function enCours(): bool
-    {
-        return self::$enCours;
-    }
-
     /** Articles dont le stock initial est négatif (à régulariser). */
     public static function articlesNegatifs(): Builder
     {

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 use RuntimeException;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * États sans données : aucun fichier n'est produit, l'utilisateur revient à
@@ -59,12 +60,12 @@ class EtatsSansDonneesTest extends TestCase
         $this->gestionnaire->assignRole(['Gestionnaire']);
 
         // Données de 2026 seulement : entrée en mai, demande livrée et sortie en juin.
-        $this->article = Article::factory()->create(['stock_initial' => 0, 'stock_disponible' => 8, 'prix_unitaire' => 100]);
-        MouvementStock::create(['article_id' => $this->article->id, 'type' => 'ENTREE', 'quantite' => 10, 'prix_unitaire' => 100, 'motif' => 'Réception', 'date_mouvement' => '2026-05-10']);
+        $this->article = EtatStockHistorique::fabrique(['stock_initial' => 0, 'stock_disponible' => 8, 'prix_unitaire' => 100]);
+        EtatStockHistorique::mouvement(['article_id' => $this->article->id, 'type' => 'ENTREE', 'quantite' => 10, 'prix_unitaire' => 100, 'motif' => 'Réception', 'date_mouvement' => '2026-05-10']);
         $demande = Demande::factory()->create(['user_id' => $this->gestionnaire->id, 'statut' => 'Livrée - Demande clôturée', 'date' => '2026-06-01',
             'validation_superieur' => 1, 'validation_gestionnaire' => 1, 'validation_finale' => 1, 'livraison' => 1]);
         ArticleDemande::factory()->create(['demande_id' => $demande->id, 'article_id' => $this->article->id, 'quantite' => 2, 'quantite_accordee' => 2]);
-        MouvementStock::create(['article_id' => $this->article->id, 'type' => 'SORTIE', 'quantite' => 2, 'motif' => 'Livraison demande', 'date_mouvement' => '2026-06-02']);
+        EtatStockHistorique::mouvement(['article_id' => $this->article->id, 'type' => 'SORTIE', 'quantite' => 2, 'motif' => 'Livraison demande', 'date_mouvement' => '2026-06-02']);
     }
 
     private function generer(string $etat, string $format, array $criteres, ?User $par = null)

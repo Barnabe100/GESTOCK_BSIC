@@ -14,6 +14,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Évolution du module Demandes, lot 2 (décisions D5 à D10) : motif obligatoire,
@@ -46,7 +47,7 @@ class Lot2HistoriqueRejetsTest extends TestCase
         $this->superieur = $this->compte(['Demandeur', 'Superieur'], ['superieur' => 1, 'prenom' => 'Issa', 'name' => 'CHEF']);
         $this->gestionnaire = $this->compte(['Demandeur', 'Gestionnaire'], ['prenom' => 'Gaston', 'name' => 'STOCK']);
         $this->validateur = $this->compte(['Demandeur', 'ValidateurDemande'], ['prenom' => 'Valérie', 'name' => 'FINALE']);
-        $this->article = Article::factory()->create(['stock_disponible' => 100, 'libelle' => 'Ramette']);
+        $this->article = EtatStockHistorique::fabrique(['stock_disponible' => 100, 'libelle' => 'Ramette']);
     }
 
     protected function tearDown(): void

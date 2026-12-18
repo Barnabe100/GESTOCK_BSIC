@@ -12,6 +12,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Évolution du module Demandes, lot 1 (décisions D1 à D4) :
@@ -54,7 +55,7 @@ class Lot1StockEtCatalogueTest extends TestCase
 
     private function article(array $attr = []): Article
     {
-        return Article::factory()->create(array_merge(['stock_disponible' => 10, 'stock_initial' => 10], $attr));
+        return EtatStockHistorique::fabrique(array_merge(['stock_disponible' => 10, 'stock_initial' => 10], $attr));
     }
 
     private function ajouter(Demande $d, Article $a, int $q)
@@ -101,7 +102,7 @@ class Lot1StockEtCatalogueTest extends TestCase
         $a = $this->article(['libelle' => 'Article épuisé']);
         $ligne = ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => $a->id, 'quantite' => 2]);
         $autre = $this->article(['libelle' => 'AAA premier par ordre alphabétique']);
-        $a->update(['stock_disponible' => 0]);
+        EtatStockHistorique::poser($a, ['stock_disponible' => 0]);
 
         // La fenêtre de modification présélectionne toujours l'article de la ligne.
         $html = $this->actingAs($this->demandeur)->get(route('demandes.show', $d))->assertOk()->getContent();
@@ -233,7 +234,7 @@ class Lot1StockEtCatalogueTest extends TestCase
         $this->assertSame(0, MouvementStock::count());
         $this->assertSame([0, 'En attente livraison'], [(int) $d->fresh()->livraison, $d->fresh()->statut]);
 
-        $insuffisant->update(['stock_disponible' => 3]);
+        EtatStockHistorique::poser($insuffisant, ['stock_disponible' => 3]);
         $this->actingAs($this->gestionnaire)->from('/x')->post(route('demandes.livrer', $d))->assertSessionHas('success', 'Demande livrée');
         $this->assertSame([45, 0], [(int) $suffisant->fresh()->stock_disponible, (int) $insuffisant->fresh()->stock_disponible]);
         $this->assertSame(2, MouvementStock::count());

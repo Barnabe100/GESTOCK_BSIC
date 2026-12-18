@@ -13,6 +13,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * LC4 (A2) : consultation de tous les rapports d'états par le Consultant,
@@ -47,12 +48,12 @@ class A2A3EtatsMouvementsTest extends TestCase
         $dep = Departement::factory()->create(['agence_id' => $this->agence->id]);
         $srv = Service::factory()->create(['departement_id' => $dep->id]);
         $demandeur = User::factory()->create(['agence_id' => $this->agence->id, 'departement_id' => $dep->id, 'service_id' => $srv->id]);
-        $this->article = Article::factory()->create(['stock_disponible' => 20]);
+        $this->article = EtatStockHistorique::fabrique(['stock_disponible' => 20]);
         $d = Demande::factory()->create(['user_id' => $demandeur->id, 'statut' => 'Livrée - Demande clôturée', 'date' => '2026-06-01',
             'validation_superieur' => 1, 'validation_gestionnaire' => 1, 'validation_finale' => 1, 'livraison' => 1]);
         ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => $this->article->id, 'quantite' => 2, 'quantite_accordee' => 2]);
-        MouvementStock::create(['article_id' => $this->article->id, 'type' => 'ENTREE', 'quantite' => 10, 'prix_unitaire' => 100, 'motif' => 'Réception commande N° BC-1', 'date_mouvement' => '2026-05-01']);
-        MouvementStock::create(['article_id' => $this->article->id, 'type' => 'SORTIE', 'quantite' => 2, 'motif' => 'Livraison demande N° '.$d->id, 'date_mouvement' => '2026-06-02']);
+        EtatStockHistorique::mouvement(['article_id' => $this->article->id, 'type' => 'ENTREE', 'quantite' => 10, 'prix_unitaire' => 100, 'motif' => 'Réception commande N° BC-1', 'date_mouvement' => '2026-05-01']);
+        EtatStockHistorique::mouvement(['article_id' => $this->article->id, 'type' => 'SORTIE', 'quantite' => 2, 'motif' => 'Livraison demande N° '.$d->id, 'date_mouvement' => '2026-06-02']);
     }
 
     private function compte(array $roles): User

@@ -13,6 +13,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Décision 3.6 (séparation soumission / validation) et sécurisation des
@@ -59,7 +60,7 @@ class CommandesTest extends TestCase
 
     private function article(int $stock = 0): Article
     {
-        return Article::factory()->create(['stock_disponible' => $stock, 'stock_initial' => 0]);
+        return EtatStockHistorique::fabrique(['stock_disponible' => $stock, 'stock_initial' => 0]);
     }
 
     private function receptionner(User $par, Commande $c, array $quantites, ?string $jeton = null, string $date = '2026-11-25')

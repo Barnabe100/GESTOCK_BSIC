@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Mission corrective finale, scénarios nécessitant des transactions VALIDÉES
@@ -42,7 +43,7 @@ class CorrectifsFinauxTransactionsTest extends TestCase
         $posterieures = DB::table('migrations')->where('migration', '>=', self::MIGRATION_D2)->count();
         $this->assertGreaterThanOrEqual(1, $posterieures);
         $u = User::factory()->create();
-        $a = Article::factory()->create(['stock_disponible' => 50]);
+        $a = EtatStockHistorique::fabrique(['stock_disponible' => 50]);
         $d = Demande::factory()->create(['user_id' => $u->id]);
         $c = Commande::forceCreate(['numero_bon_commande' => 'BC-HIST-01', 'date' => '2026-11-01', 'montant' => 1,
             'fournisseur_id' => Fournisseur::factory()->create()->id, 'statut' => 'Livrée', 'validation' => 1, 'livraison' => 1, 'archiver' => 0]);
@@ -84,7 +85,7 @@ class CorrectifsFinauxTransactionsTest extends TestCase
     {
         $gest = User::factory()->create();
         $gest->assignRole(['Demandeur', 'Gestionnaire']);
-        $a = Article::factory()->create(['stock_disponible' => 7, 'libelle' => 'Toner']);
+        $a = EtatStockHistorique::fabrique(['stock_disponible' => 7, 'libelle' => 'Toner']);
         $d = Demande::factory()->create(['user_id' => User::factory()->create()->id, 'statut' => 'En attente gestionnaire', 'validation_superieur' => 1]);
         ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => $a->id, 'quantite' => 10]);
 

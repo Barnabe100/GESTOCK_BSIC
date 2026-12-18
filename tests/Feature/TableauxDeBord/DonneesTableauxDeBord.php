@@ -14,6 +14,7 @@ use App\Models\HistoriqueDemande;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Jeu de données des tests des tableaux de bord (base de test jetable
@@ -79,7 +80,7 @@ trait DonneesTableauxDeBord
 
         if ($ligne !== null) {
             [$quantite, $prix, $restant] = $ligne;
-            ArticleCommande::forceCreate(['commande_id' => $c->id, 'article_id' => Article::factory()->create(['stock_disponible' => 1000])->id, 'quantite' => $quantite,
+            ArticleCommande::forceCreate(['commande_id' => $c->id, 'article_id' => EtatStockHistorique::fabrique(['stock_disponible' => 1000])->id, 'quantite' => $quantite,
                 'prix_unitaire' => $prix, 'quantite_livree' => $quantite - $restant, 'quantite_restante' => $restant, 'archiver' => 0]);
         }
 

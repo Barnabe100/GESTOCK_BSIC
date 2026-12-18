@@ -17,6 +17,7 @@ use Illuminate\Support\Str;
 use ReflectionMethod;
 use RuntimeException;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * P1-04 : double comptage du stock à la première réception d'une commande.
@@ -51,7 +52,7 @@ class DoubleComptageStockTest extends TestCase
 
     private function article(int $initial = 0, int $disponible = 0): Article
     {
-        return Article::factory()->create(['stock_initial' => $initial, 'stock_disponible' => $disponible]);
+        return EtatStockHistorique::fabrique(['stock_initial' => $initial, 'stock_disponible' => $disponible]);
     }
 
     /** @param list<array{0: Article, 1: int}> $lignes */
@@ -190,7 +191,7 @@ class DoubleComptageStockTest extends TestCase
     {
         // Article touché par l'ancienne règle : stock initial = première réception.
         $touche = $this->article(10, 10);
-        MouvementStock::create(['article_id' => $touche->id, 'type' => 'ENTREE', 'quantite' => 10, 'prix_unitaire' => 100,
+        EtatStockHistorique::mouvement(['article_id' => $touche->id, 'type' => 'ENTREE', 'quantite' => 10, 'prix_unitaire' => 100,
             'motif' => 'Réception commande N° BC-ANCIEN', 'date_mouvement' => '2026-06-01']);
         // Article paramétré manuellement : pas de signature.
         $parametre = $this->article(7, 7);

@@ -19,6 +19,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Anomalies finales A à D : éligibilité persistante des articles, endpoint des
@@ -74,16 +75,16 @@ class AnomaliesFinalesTest extends TestCase
     public function test_a_1_a_5_eligibilite_persistante_au_catalogue(): void
     {
         $d = $this->demandeEnPreparation();
-        $positif = Article::factory()->create(['libelle' => 'A1 parametre stock positif', 'stock_disponible' => 10]);
-        $epuise = Article::factory()->create(['libelle' => 'A2 parametre puis stock nul', 'stock_disponible' => 4]);
-        $sansPrix = Article::factory()->create(['libelle' => 'A3 parametre puis prix supprime', 'stock_disponible' => 4]);
+        $positif = EtatStockHistorique::fabrique(['libelle' => 'A1 parametre stock positif', 'stock_disponible' => 10]);
+        $epuise = EtatStockHistorique::fabrique(['libelle' => 'A2 parametre puis stock nul', 'stock_disponible' => 4]);
+        $sansPrix = EtatStockHistorique::fabrique(['libelle' => 'A3 parametre puis prix supprime', 'stock_disponible' => 4]);
         $jamais = Article::factory()->create(['libelle' => 'A4 jamais parametre', 'prix_unitaire' => null]);
         $archive = Article::factory()->create(['libelle' => 'A5 archive']);
         $this->assertNotNull($positif->parametre_le, 'Premier paramétrage mémorisé.');
         $this->assertNull($jamais->parametre_le);
 
         // Évolutions ultérieures : stock à zéro ; prix effacé par la vraie fenêtre « Stock » ; archivage.
-        $epuise->update(['stock_disponible' => 0]);
+        EtatStockHistorique::poser($epuise, ['stock_disponible' => 0]);
         $date = $sansPrix->parametre_le;
         // H2b : l'écran renvoie le stock initial enregistré (0) et ne transmet plus le stock disponible.
         $this->actingAs($this->gestionnaire)->put(route('articles.update', $sansPrix->id), [
@@ -167,7 +168,7 @@ class AnomaliesFinalesTest extends TestCase
     private function nouvelleDemande(): Demande
     {
         $d = $this->demandeEnPreparation();
-        ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => Article::factory()->create(['stock_disponible' => 50])->id, 'quantite' => 2]);
+        ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => EtatStockHistorique::fabrique(['stock_disponible' => 50])->id, 'quantite' => 2]);
 
         return $d->fresh();
     }
@@ -238,7 +239,7 @@ class AnomaliesFinalesTest extends TestCase
 
     private function livree(): Demande
     {
-        $a = Article::factory()->create(['stock_disponible' => 10]);
+        $a = EtatStockHistorique::fabrique(['stock_disponible' => 10]);
         $d = Demande::factory()->create(['user_id' => $this->demandeur->id, 'statut' => 'En attente livraison',
             'validation_superieur' => 1, 'validation_gestionnaire' => 1, 'validation_finale' => 1, 'livraison' => 0]);
         ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => $a->id, 'quantite' => 2, 'quantite_accordee' => 2]);

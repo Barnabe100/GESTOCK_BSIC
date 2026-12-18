@@ -11,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Q8 (décision définitive) : le demandeur n'accepte ni ne refuse les
@@ -36,9 +37,9 @@ class QuantitesAccordeesSansAccordTest extends TestCase
         $gestionnaire = $mk(['Demandeur', 'Gestionnaire']);
         $validateur = $mk(['Demandeur', 'ValidateurDemande']);
 
-        $riz = Article::factory()->create(['libelle' => 'Riz', 'stock_disponible' => 50]);
-        $huile = Article::factory()->create(['libelle' => 'Huile', 'stock_disponible' => 50]);
-        $sucre = Article::factory()->create(['libelle' => 'Sucre', 'stock_disponible' => 50]);
+        $riz = EtatStockHistorique::fabrique(['libelle' => 'Riz', 'stock_disponible' => 50]);
+        $huile = EtatStockHistorique::fabrique(['libelle' => 'Huile', 'stock_disponible' => 50]);
+        $sucre = EtatStockHistorique::fabrique(['libelle' => 'Sucre', 'stock_disponible' => 50]);
         $d = Demande::factory()->create(['user_id' => $demandeur->id, 'superieur_id' => $superieur->id, 'statut' => 'En attente supérieur']);
         foreach ([[$riz, 10], [$huile, 5], [$sucre, 8]] as [$a, $q]) {
             ArticleDemande::factory()->create(['demande_id' => $d->id, 'article_id' => $a->id, 'quantite' => $q, 'quantite_accordee' => null]);

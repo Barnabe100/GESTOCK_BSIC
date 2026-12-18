@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * L1-4, workflow « articles d'une demande » : sérialisation avec la validation
@@ -31,7 +32,7 @@ class LignesDemandeConcurrenceTest extends TestCase
     {
         parent::setUp();
         $this->proprietaire = User::factory()->create();
-        $this->article = Article::factory()->create(['stock_disponible' => 50]);
+        $this->article = EtatStockHistorique::fabrique(['stock_disponible' => 50]);
     }
 
     private function demande(): Demande

@@ -6,6 +6,7 @@ use App\Models\Article;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * H2a : hors transaction (exécution réelle de la commande), la lecture a lieu
@@ -18,7 +19,7 @@ class DiagnosticCoherenceLectureSeuleTest extends TestCase
 
     public function test_transaction_en_lecture_seule_hors_tests_transactionnels(): void
     {
-        $a = Article::factory()->create(['stock_initial' => 3, 'stock_disponible' => 5]);
+        $a = EtatStockHistorique::fabrique(['stock_initial' => 3, 'stock_disponible' => 5]);
         $requetes = [];
         DB::listen(function ($q) use (&$requetes) {
             $requetes[] = $q->sql;

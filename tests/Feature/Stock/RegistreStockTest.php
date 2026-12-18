@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Tests\Feature\Inventaire\OutilsInventaire;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * H2c-1 : registre central des écritures de stock, testé seul (aucun chemin
@@ -165,7 +166,7 @@ class RegistreStockTest extends TestCase
     public function test_sortie_et_rebut_champs_historiques_et_meme_variation_sur_un_article_en_ecart(): void
     {
         $a = $this->article('Classeur', 10);
-        Article::whereKey($a->id)->increment('stock_disponible', 3);     // écart historique +3 (registre 10, projection 13)
+        EtatStockHistorique::deplacerDisponible($a->id, 3);     // écart historique +3 (registre 10, projection 13)
         $d = $this->demande($a, 4);
 
         [$sortie, $rebut] = $this->dansUneTransaction(function (RegistreStock $r) use ($a, $d) {

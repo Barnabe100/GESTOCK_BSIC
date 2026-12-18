@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * L1-4b : livraisons concurrentes et interruption réelle, avec une SECONDE
@@ -45,7 +46,7 @@ class LivraisonConcurrenceTest extends TestCase
 
     private function article(string $code, int $stock): Article
     {
-        return Article::factory()->create(['code' => $code, 'libelle' => "Article $code", 'stock_disponible' => $stock]);
+        return EtatStockHistorique::fabrique(['code' => $code, 'libelle' => "Article $code", 'stock_disponible' => $stock]);
     }
 
     /** @param list<array{0: Article, 1: int}> $lignes [article, quantité accordée] */

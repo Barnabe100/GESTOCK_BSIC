@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\RequeteDansUnAutreProcessus;
 use Tests\TestCase;
+use Tests\Support\EtatStockHistorique;
 
 /**
  * Réception de commande face à des requêtes réellement concurrentes : jamais
@@ -39,7 +40,7 @@ class ReceptionCommandeConcurrenceTest extends TestCase
         // A1 (décision validée) : seul le Gestionnaire réceptionne.
         $this->receptionnaire = User::factory()->create();
         $this->receptionnaire->assignRole('Gestionnaire');
-        $this->article = Article::factory()->create(['stock_disponible' => 0, 'stock_initial' => 0]);
+        $this->article = EtatStockHistorique::fabrique(['stock_disponible' => 0, 'stock_initial' => 0]);
         $this->commande = Commande::forceCreate(['numero_bon_commande' => 'BC-C1', 'date' => '2026-11-20', 'montant' => 1000,
             'fournisseur_id' => Fournisseur::factory()->create()->id, 'statut' => 'Prête pour validation', 'validation' => 1, 'livraison' => 0, 'archiver' => 0]);
         $this->ligne = ArticleCommande::create(['commande_id' => $this->commande->id, 'article_id' => $this->article->id,

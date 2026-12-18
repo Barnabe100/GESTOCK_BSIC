@@ -8,6 +8,7 @@ use App\Models\InventaireLigne;
 use App\Models\MouvementStock;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Tests\Support\EtatStockHistorique;
 
 /** Outils communs des tests du module Inventaire (base de test isolée). */
 trait OutilsInventaire
@@ -39,7 +40,7 @@ trait OutilsInventaire
     /** Article cohérent : stock initial = stock disponible (aucun mouvement). */
     protected function article(string $libelle, int $stock = 10, ?float $prix = 100, bool $archive = false): Article
     {
-        return Article::factory()->create([
+        return EtatStockHistorique::fabrique([
             'libelle' => $libelle,
             'prix_unitaire' => $prix,
             'stock_initial' => $stock,
@@ -51,9 +52,9 @@ trait OutilsInventaire
     /** Entrée de stock écrite comme une réception (registre et projection ensemble). */
     protected function entree(Article $a, int $q, ?float $prix, ?string $date = null): MouvementStock
     {
-        $m = MouvementStock::create(['article_id' => $a->id, 'type' => 'ENTREE', 'quantite' => $q, 'prix_unitaire' => $prix,
+        $m = EtatStockHistorique::mouvement(['article_id' => $a->id, 'type' => 'ENTREE', 'quantite' => $q, 'prix_unitaire' => $prix,
             'motif' => 'Réception', 'date_mouvement' => $date ?? now()->toDateString()]);
-        Article::whereKey($a->id)->increment('stock_disponible', $q);
+        EtatStockHistorique::deplacerDisponible($a->id, $q);
 
         return $m;
     }
@@ -61,9 +62,9 @@ trait OutilsInventaire
     /** Sortie écrite comme une livraison (registre et projection ensemble). */
     protected function sortie(Article $a, int $q, ?string $date = null): MouvementStock
     {
-        $m = MouvementStock::create(['article_id' => $a->id, 'type' => 'SORTIE', 'quantite' => $q,
+        $m = EtatStockHistorique::mouvement(['article_id' => $a->id, 'type' => 'SORTIE', 'quantite' => $q,
             'motif' => 'Livraison', 'date_mouvement' => $date ?? now()->toDateString()]);
-        Article::whereKey($a->id)->decrement('stock_disponible', $q);
+        EtatStockHistorique::deplacerDisponible($a->id, -$q);
 
         return $m;
     }

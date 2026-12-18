@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Stock\OrigineMouvement;
+use App\Stock\Protection\GardeEcrituresStock;
+use App\Stock\Protection\RequeteMouvementStock;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -42,6 +44,11 @@ class MouvementStock extends Model
      */
     protected static function booted(): void
     {
+        // H2d : enregistré AVANT le gel du coût, pour qu'une création refusée
+        // n'ait aucun effet de bord : un mouvement n'est créé que par
+        // RegistreStock (autorisation à usage unique, consommée à l'insertion).
+        static::creating(fn (MouvementStock $m) => GardeEcrituresStock::creationMouvement($m));
+
         // R-03 : le premier mouvement d'un article fige le coût de son stock initial.
         static::creating(function (MouvementStock $m) {
             if ($m->article_id !== null) {
@@ -84,6 +91,18 @@ class MouvementStock extends Model
                 }
             }
         });
+
+        // H2d : journal immuable (après la garde d'origine ci-dessus, dont le
+        // message est conservé). Le constructeur de requêtes refuse aussi les
+        // écritures sans événements (saveQuietly, opérations de masse).
+        static::updating(fn () => GardeEcrituresStock::refuserMouvementImmuable('modification'));
+        static::deleting(fn () => GardeEcrituresStock::refuserMouvementImmuable('suppression'));
+    }
+
+    /** H2d : constructeur de requêtes gardé (création par RegistreStock seul, ni modification ni suppression). */
+    public function newEloquentBuilder($query): RequeteMouvementStock
+    {
+        return new RequeteMouvementStock($query);
     }
 
     /** Entité source (demande, commande), ou null si l'origine n'en désigne pas ou n'est plus accessible. */
