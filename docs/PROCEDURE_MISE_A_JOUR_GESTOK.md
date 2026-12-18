@@ -4,6 +4,8 @@
 
 > **Production :** aucune migration, aucun seeder et aucune régularisation ne doivent être lancés en production sans **autorisation explicite** et sans **sauvegarde préalable vérifiée**. Les commandes de contrôle (étapes 1, 2 et 7) sont en lecture seule.
 
+> **Protections en base (H2e) :** une migration réussie **ne suffit pas**. Les protections du stock (déclencheurs et clés `RESTRICT`) doivent aussi être vérifiées par `php artisan gestok:verifier-protections-base`, qui doit renvoyer le code 0. Une mise à jour dont cette vérification échoue n'est **pas** validée. Voir le § 4 bis. Cette procédure décrit ce qu'il faut faire ; elle ne constitue pas une validation de l'environnement de production, qui reste à réaliser sur place.
+
 L'audit global des états (`docs/AUDIT_GLOBAL_ETATS_GESTOK.md`) a montré que le message « Une erreur technique est survenue pendant la génération de l'état… » apparaît quand l'une de ces étapes est omise. L'extension `intl` absente et des migrations non appliquées en sont les causes principales.
 
 ## 1. Vérifier l'extension PHP `intl` (ligne de commande ET serveur web)
@@ -60,6 +62,97 @@ En production, ajouter `--no-dev --optimize-autoloader`.
 
    Les migrations de GESTOK sont additives ; aucune ne supprime de données.
 
+## 4 bis. Protections en base du stock (H2e) : prérequis, migration et vérification
+
+La migration `2026_12_18_000001_proteger_les_mouvements_de_stock_en_base` installe des protections **obligatoires** :
+- deux déclencheurs sur `mouvement_stocks` : `mouvements_modification_interdite` (`BEFORE UPDATE`) et `mouvements_suppression_interdite` (`BEFORE DELETE`) ; un mouvement de stock n'est plus jamais modifié ni supprimé, même par SQL direct ;
+- trois clés étrangères passées de `CASCADE` à `RESTRICT` : `mouvement_stocks.article_id`, `articles.categorie_id`, `articles.type_article_id` ; un article, une catégorie ou un type encore référencé ne peut plus être supprimé, et aucune cascade n'efface le journal des mouvements ;
+- elle recrée aussi les deux déclencheurs historiques (`mouvements_origine_immuable`, `demandes_interdire_suppression_si_mouvements`) s'ils sont absents ou non conformes.
+
+**Contrairement à la migration historique de 2026-11-30, elle ne tolère aucun échec** : moteur trop ancien, références orphelines, privilège manquant ou protection non conforme après installation interrompent `php artisan migrate` avec un message explicite, et la migration n'est pas enregistrée. GESTOK ne modifie jamais les variables du serveur ni les privilèges.
+
+### Étapes
+
+1. **Identifier le moteur et sa version** (compte de migration) :
+
+   ```sql
+   SELECT VERSION(), @@log_bin, @@log_bin_trust_function_creators;
+   ```
+
+   Minimum : MySQL 5.7.2 ou MariaDB 10.2.3 (plusieurs déclencheurs sur le même événement). Versions testées : MariaDB 10.11 et MySQL 8.0.
+
+2. **Vérifier les privilèges du compte de migration** :
+
+   ```sql
+   SHOW GRANTS FOR CURRENT_USER();
+   ```
+
+   Il faut, sur la base de GESTOK : les droits habituels des migrations (`CREATE`, `ALTER`, `DROP`, `INDEX`, `REFERENCES`, `SELECT`, `INSERT`, `UPDATE`, `DELETE`) et **`TRIGGER`**.
+
+3. **Vérifier la journalisation binaire.** Si `@@log_bin = 1` et `@@log_bin_trust_function_creators = 0` (cas par défaut de MySQL 8), le compte doit aussi disposer de **`SUPER`** (MySQL) ou du privilège équivalent selon la version de MariaDB ; à défaut, l'administrateur de la base positionne `log_bin_trust_function_creators = 1` **le temps de la migration**, puis le rétablit. Sans l'une de ces conditions, la migration H2e échoue (c'est voulu).
+
+   **Compte propriétaire.** Les déclencheurs s'exécutent avec les droits du compte qui les a créés (`DEFINER`). Utiliser un **compte technique de déploiement durable**, jamais un compte personnel : si ce compte est supprimé, les écritures sur les tables protégées échouent.
+
+4. **Sauvegarder** la base (déclencheurs compris) et vérifier le fichier :
+
+   ```bash
+   mysqldump --single-transaction --routines --triggers <base> > sauvegarde_AAAAMMJJ.sql
+   ```
+
+   La sauvegarde contient la clause `DEFINER` : une restauration sur un autre serveur exige que ce compte y existe.
+
+5. **Contrôler les références orphelines** (lecture seule ; base déjà initialisée). Les trois requêtes doivent renvoyer 0 ligne :
+
+   ```sql
+   SELECT m.id FROM mouvement_stocks m LEFT JOIN articles a ON a.id = m.article_id WHERE a.id IS NULL;
+   SELECT x.id FROM articles x LEFT JOIN categories c ON c.id = x.categorie_id WHERE c.id IS NULL;
+   SELECT x.id FROM articles x LEFT JOIN type_articles t ON t.id = x.type_article_id WHERE x.type_article_id IS NOT NULL AND t.id IS NULL;
+   ```
+
+   GESTOK ne les corrige jamais automatiquement : la migration s'arrête et les liste. Elles se traitent par décision de l'exploitant, après analyse. Sur une base neuve, ces contrôles réussissent naturellement.
+
+6. **Exécuter les migrations** (après autorisation) :
+
+   ```bash
+   php artisan migrate --force
+   ```
+
+   (`--force` est exigé quand `APP_ENV=production`.)
+
+7. **Vérifier les protections (obligatoire)** :
+
+   ```bash
+   php artisan gestok:verifier-protections-base
+   ```
+
+   Elle contrôle le moteur et sa version, la présence, la table, le moment, l'événement et le **contenu exact** de chaque déclencheur obligatoire, leur propriétaire, et la règle `RESTRICT` (ou `NO ACTION`) des trois clés. Code 0 uniquement si tout est conforme. `php artisan gestok:verifier-prerequis` intègre le même contrôle.
+
+8. **Vérifier le propriétaire des déclencheurs** : la commande l'affiche pour chaque déclencheur (« propriétaire … ») ; ce doit être le compte technique durable. Contrôle direct :
+
+   ```sql
+   SELECT TRIGGER_NAME, DEFINER FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE();
+   ```
+
+9. **Contrôle fonctionnel**, sur la préproduction de préférence : une réception de commande, une livraison, une mise au rebut et une validation d'inventaire aboutissent ; les états de stock se génèrent.
+
+10. **En cas d'échec** :
+    - la migration H2e n'est pas enregistrée ; lire le message (condition manquante), corriger la condition (privilège, journalisation binaire, données orphelines), puis relancer `php artisan migrate --force` : la migration est rejouable ;
+    - si la vérification échoue après une migration réussie : ne pas remettre l'application en service ; analyser la ligne `[ANOMALIE]` ;
+    - retour arrière de la seule migration H2e, si décidé (il supprime les deux déclencheurs H2e, conserve les déclencheurs historiques et remet les trois clés en `CASCADE`), ou restauration de la sauvegarde. Procédure, dans cet ordre :
+      1. exécuter `php artisan migrate:status` ;
+      2. vérifier que la migration `2026_12_18_000001_proteger_les_mouvements_de_stock_en_base` est bien indiquée comme **Ran** ;
+      3. uniquement si elle est bien enregistrée, exécuter :
+
+         ```bash
+         php artisan migrate:rollback --path=database/migrations/2026_12_18_000001_proteger_les_mouvements_de_stock_en_base.php
+         ```
+
+         L'option `--path` limite le retour arrière à ce seul fichier : toute autre migration est ignorée.
+
+    > **Avertissement :** ne **jamais** exécuter cette procédure de retour arrière si la migration H2e a échoué ou n'a pas été enregistrée dans la table des migrations (`migrate:status` ne l'indique pas comme **Ran**). Dans ce cas, ne lancer **aucun** retour arrière, ni général ni ciblé : un retour arrière général annulerait la dernière migration enregistrée, par exemple `2026_12_17_000003`, qui supprime les rôles ControleurStock et ValidateurInventaire et leurs permissions. Diagnostiquer l'état de la base (`php artisan gestok:verifier-protections-base`, messages de la migration), puis suivre la reprise décrite au premier point : corriger la condition manquante et relancer `php artisan migrate --force`.
+
+**Limites connues** : `TRUNCATE` et les cascades SQL n'exécutent pas les déclencheurs ; `article_commande.article_id` et `article_demande.article_id` restent en `CASCADE`, `mouvement_stocks.user_id` en `SET NULL` (un compte porteur de mouvements n'est jamais supprimé : règle applicative).
+
 ## 5. Mettre à jour les rôles et permissions
 
 ```bash
@@ -92,6 +185,12 @@ Cette commande vide les caches de configuration, de routes, de vues et d'événe
 ```bash
 php artisan gestok:verifier-prerequis
 ```
+
+```bash
+php artisan gestok:verifier-protections-base
+```
+
+Les deux commandes doivent renvoyer le code 0 (protections en base : § 4 bis).
 
 ```bash
 php artisan gestok:stock:couts-initiaux --csv=couts_initiaux.csv

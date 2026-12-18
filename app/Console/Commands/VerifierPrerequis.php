@@ -3,19 +3,22 @@
 namespace App\Console\Commands;
 
 use App\Etats\Classement;
+use App\Support\ProtectionsBase;
 use Illuminate\Console\Command;
 
 /**
  * Contrôle explicite des prérequis de GESTOK (R-01 et audit global) :
  * - extensions PHP dont dépendent les états PDF et Excel ;
- * - migrations en attente (lecture seule : aucune migration n'est lancée).
+ * - migrations en attente (lecture seule : aucune migration n'est lancée) ;
+ * - protections en base obligatoires (H2e) : même contrôle, non facultatif,
+ *   que gestok:verifier-protections-base.
  * Code retour non nul si un prérequis manque (procédure de mise à jour).
  */
 class VerifierPrerequis extends Command
 {
     protected $signature = 'gestok:verifier-prerequis';
 
-    protected $description = 'Vérifie les prérequis de GESTOK : extensions PHP et migrations en attente (lecture seule)';
+    protected $description = 'Vérifie les prérequis de GESTOK : extensions PHP, migrations en attente et protections en base (lecture seule)';
 
     /** Extension => usage. */
     private const EXTENSIONS = [
@@ -54,6 +57,19 @@ class VerifierPrerequis extends Command
             $manquantes[] = count($migrations).' migration(s) en attente';
         } else {
             $this->info('Migrations : toutes appliquées.');
+        }
+
+        // H2e : protections en base obligatoires (non facultatif).
+        $controles = ProtectionsBase::verifier();
+        if (ProtectionsBase::conformes($controles)) {
+            $this->info('Protections en base : présentes et conformes ('.(count($controles) - 1).' contrôles).');
+        } else {
+            $this->error('Protections en base : absentes, incorrectes ou impossibles à vérifier :');
+            foreach (array_filter($controles, fn ($c) => ! $c['conforme']) as $c) {
+                $this->line("  - {$c['controle']} : {$c['detail']}");
+            }
+            $this->line('  Détail : php artisan gestok:verifier-protections-base');
+            $manquantes[] = 'protections en base';
         }
         if ($manquantes !== []) {
             $this->error('Prérequis manquants : '.implode(', ', array_unique($manquantes)).'. Les états et opérations de stock ne sont pas garantis.');

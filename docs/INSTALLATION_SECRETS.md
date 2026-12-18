@@ -59,7 +59,7 @@ Lancez la commande deux fois, une pour chaque variable. Contrôlez visuellement 
 
 ## 6. Installation neuve
 
-1. Configurer la base, puis `php artisan migrate`.
+1. Configurer la base, puis `php artisan migrate` avec un compte disposant des privilèges requis par les protections en base (H2e) : `TRIGGER`, et, si la journalisation binaire est active, `SUPER` ou l'accord de l'administrateur pour `log_bin_trust_function_creators = 1` le temps de la migration. Vérifier ensuite `php artisan gestok:verifier-protections-base` (code 0 obligatoire). Voir `docs/PROCEDURE_MISE_A_JOUR_GESTOK.md`, § 4 bis.
 2. Générer **deux** secrets distincts (§ 3). Renseigner `GESTOK_SEED_MOT_DE_PASSE` (et `GESTOK_MOT_DE_PASSE_INITIAL` si des imports sont prévus).
 3. Lancer `php artisan db:seed`. En production, Laravel exige une confirmation explicite ou l'option `--force` : ne l'utiliser qu'avec une autorisation.
 4. Se connecter aux deux comptes d'installation et changer leur mot de passe (imposé).

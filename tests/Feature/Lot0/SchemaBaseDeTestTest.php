@@ -31,9 +31,10 @@ class SchemaBaseDeTestTest extends TestCase
             ->first();
 
         $this->assertNotNull($contrainte, 'La clé étrangère articles.type_article_id est absente.');
-        // Nom et comportement générés à l'origine par ->constrained()->cascadeOnDelete()
+        // Nom généré à l'origine par ->constrained() (conservé) ; règle passée
+        // de CASCADE à RESTRICT par la migration H2e (M-2, 2026_12_18_000001).
         $this->assertSame('articles_type_article_id_foreign', $contrainte->CONSTRAINT_NAME);
-        $this->assertSame('CASCADE', $contrainte->DELETE_RULE);
+        $this->assertSame('RESTRICT', $contrainte->DELETE_RULE);
     }
 
     public function test_la_colonne_type_article_reste_nullable(): void

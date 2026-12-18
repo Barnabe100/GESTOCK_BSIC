@@ -292,11 +292,22 @@ class AnomaliesFinalesTest extends TestCase
         $this->assertSame([OrigineMouvement::DEMANDE, $d->id, $d->numero],
             [$m->fresh()->source_type, (int) $m->fresh()->source_id, $m->fresh()->reference_source]);
 
-        // Les autres colonnes restent modifiables ; une origine absente peut être renseignée (reprise).
-        DB::table('mouvement_stocks')->where('id', $m->id)->update(['updated_at' => now()]);
+        // H2e (M-1, option A) : plus aucune colonne n'est modifiable, et une
+        // origine absente ne peut plus être renseignée après coup. L'insertion
+        // reste possible.
+        $avant = (array) DB::table('mouvement_stocks')->where('id', $m->id)->first();
         $sansOrigine = DB::table('mouvement_stocks')->insertGetId(['article_id' => $m->article_id, 'type' => 'ENTREE', 'quantite' => 1,
             'motif' => 'Libre', 'created_at' => now(), 'updated_at' => now()]);
-        $this->assertSame(1, DB::table('mouvement_stocks')->where('id', $sansOrigine)->update(['source_type' => OrigineMouvement::AJUSTEMENT]));
+        foreach ([[$m->id, ['updated_at' => now()->addDay()]], [$sansOrigine, ['source_type' => OrigineMouvement::AJUSTEMENT]]] as [$id, $modification]) {
+            try {
+                DB::table('mouvement_stocks')->where('id', $id)->update($modification);
+                $this->fail('Mouvement modifié en base : '.json_encode($modification));
+            } catch (QueryException $e) {
+                $this->assertStringContainsString('immuable', $e->getMessage());
+            }
+        }
+        $this->assertSame($avant, (array) DB::table('mouvement_stocks')->where('id', $m->id)->first());
+        $this->assertNull(DB::table('mouvement_stocks')->where('id', $sansOrigine)->value('source_type'));
 
         // Anti-double livraison toujours actif.
         $d->forceFill(['livraison' => 0, 'statut' => 'En attente livraison'])->save();

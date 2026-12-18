@@ -22,7 +22,11 @@ class DiagnosticCoherenceStockTest extends TestCase
         parent::setUp();
         $this->dossier = sys_get_temp_dir().'/gestok_h2a_'.uniqid();
         mkdir($this->dossier);
-        $this->jeuConnu();
+        // H2e : les mouvements ne se suppriment plus (déclencheur) ; la base
+        // vide se prépare en n'insérant pas le jeu connu.
+        if ($this->name() !== 'test_base_sans_article') {
+            $this->jeuConnu();
+        }
     }
 
     protected function tearDown(): void
@@ -222,8 +226,7 @@ class DiagnosticCoherenceStockTest extends TestCase
 
     public function test_base_sans_article(): void
     {
-        DB::table('mouvement_stocks')->delete();
-        DB::table('articles')->delete();
+        $this->assertSame([0, 0], [DB::table('articles')->count(), DB::table('mouvement_stocks')->count()], 'Base sans article ni mouvement.');
         $this->artisan('gestok:stock:diagnostic-coherence')->expectsOutputToContain('Aucune anomalie détectée.')->assertExitCode(0);
     }
 }
