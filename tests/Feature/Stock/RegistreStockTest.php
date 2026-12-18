@@ -149,11 +149,12 @@ class RegistreStockTest extends TestCase
         $m = $this->dansUneTransaction(function (RegistreStock $r) use ($a, $c) {
             $r->verrouiller([$a->id]);
 
-            return $r->entrer($a->id, 4, OrigineOperation::commande($c, 130.0, '2026-12-10', $this->gestionnaire->id));
+            // H3 : réception datée du jour (l'article vient d'être créé : une date antérieure serait refusée).
+            return $r->entrer($a->id, 4, OrigineOperation::commande($c, 130.0, now()->toDateString(), $this->gestionnaire->id));
         });
 
         $m->refresh();
-        $this->assertSame(['ENTREE', 4, 130.0, 'Réception commande N° '.$c->numero_bon_commande, OrigineMouvement::COMMANDE, (int) $c->id, $c->numero_bon_commande, $this->gestionnaire->id, '2026-12-10', null, null],
+        $this->assertSame(['ENTREE', 4, 130.0, 'Réception commande N° '.$c->numero_bon_commande, OrigineMouvement::COMMANDE, (int) $c->id, $c->numero_bon_commande, $this->gestionnaire->id, now()->toDateString(), null, null],
             [$m->type, (int) $m->quantite, (float) $m->prix_unitaire, $m->motif, $m->source_type, (int) $m->source_id, $m->reference_source, (int) $m->user_id,
                 substr((string) $m->date_mouvement, 0, 10), $m->sens, $m->inventaire_ligne_id]);
         $a->refresh();
@@ -174,7 +175,7 @@ class RegistreStockTest extends TestCase
             $avant = $r->etat($a->id);
             $this->assertSame([10, 13, 3], [$avant->registre, $avant->projection, $avant->ecart()]);
             $s = $r->sortir($a->id, 4, OrigineOperation::demande($d, $this->gestionnaire->id));
-            $b = $r->rebuter($a->id, 2, OrigineOperation::miseAuRebut('Casse', '2026-12-11', $this->gestionnaire->id));
+            $b = $r->rebuter($a->id, 2, OrigineOperation::miseAuRebut('Casse', $this->gestionnaire->id));
             $apres = $r->etat($a->id);
             $this->assertSame([4, 7, 3], [$apres->registre, $apres->projection, $apres->ecart()], 'Δ = −6 des deux côtés ; écart conservé.');
 
@@ -185,7 +186,8 @@ class RegistreStockTest extends TestCase
         $this->assertSame(['SORTIE', 4, OrigineMouvement::motifLivraisonDemande($d), OrigineMouvement::DEMANDE, (int) $d->id, $d->numero, null],
             [$sortie->type, (int) $sortie->quantite, $sortie->motif, $sortie->source_type, (int) $sortie->source_id, $sortie->reference_source, $sortie->prix_unitaire]);
         $rebut->refresh();
-        $this->assertSame(['REBUT', 2, 'Casse', OrigineMouvement::MISE_AU_REBUT, null, null, '2026-12-11'],
+        // H3 : date du jour imposée par OrigineOperation::miseAuRebut.
+        $this->assertSame(['REBUT', 2, 'Casse', OrigineMouvement::MISE_AU_REBUT, null, null, now()->toDateString()],
             [$rebut->type, (int) $rebut->quantite, $rebut->motif, $rebut->source_type, $rebut->source_id, $rebut->reference_source, substr((string) $rebut->date_mouvement, 0, 10)]);
     }
 
@@ -195,7 +197,7 @@ class RegistreStockTest extends TestCase
         $b = $this->article('Bloc-notes', 10);
         $i = $this->inventaireSoumis([[$a, 12], [$b, 9]]);
         [$la, $lb] = [$this->ligne($i, $a), $this->ligne($i, $b)];
-        $origine = OrigineOperation::inventaire($i, $this->validateur->id, '2026-12-12');
+        $origine = OrigineOperation::inventaire($i, $this->validateur->id);
 
         $this->dansUneTransaction(function (RegistreStock $r) use ($a, $b, $la, $lb, $origine) {
             $r->verrouiller([$a->id, $b->id]);

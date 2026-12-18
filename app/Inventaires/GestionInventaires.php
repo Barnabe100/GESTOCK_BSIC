@@ -8,6 +8,7 @@ use App\Models\Inventaire;
 use App\Models\InventaireLigne;
 use App\Models\User;
 use App\Stock\Registre\ConflitDeStock;
+use App\Stock\Registre\DateHorsChronologie;
 use App\Stock\Registre\OrigineOperation;
 use App\Stock\RegistreStock;
 use Carbon\Carbon;
@@ -558,9 +559,16 @@ class GestionInventaires
 
             $mouvements = 0;
             $regularisations = 0;
-            $jour = now()->toDateString();
+            $origine = OrigineOperation::inventaire($i, $par->id);
 
-            $origine = OrigineOperation::inventaire($i, $par->id, $jour);
+            // H3 (D-02) : ajustements datés du jour par construction ; chronologie
+            // de toutes les lignes à écart non nul contrôlée sous verrou, avant
+            // la moindre écriture.
+            try {
+                $registre->controlerChronologie($comptees->filter(fn ($l) => (int) $l->ecart !== 0)->pluck('article_id'), $origine);
+            } catch (DateHorsChronologie $e) {
+                throw new RefusInventaire('Validation impossible : '.$e->getMessage());
+            }
 
             foreach ($comptees->sortBy('article_id') as $ligne) {
                 $c = $controles[$ligne->id];
@@ -587,6 +595,8 @@ class GestionInventaires
                     }
                 } catch (ConflitDeStock) {
                     throw new RefusInventaire('Le stock disponible de « '.$ligne->article_libelle.' » a changé pendant la validation : recommencez.');
+                } catch (DateHorsChronologie $e) {
+                    throw new RefusInventaire('Validation impossible : '.$e->getMessage());
                 }
 
                 $ligne->update(array_filter([

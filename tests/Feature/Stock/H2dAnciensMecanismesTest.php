@@ -90,7 +90,7 @@ class H2dAnciensMecanismesTest extends TestCase
         DB::transaction(function () use ($a, $q) {
             $registre = new RegistreStock();
             $registre->verrouiller([$a->id]);
-            $registre->rebuter($a->id, $q, OrigineOperation::miseAuRebut('Casse', now()->toDateString(), $this->gestionnaire->id));
+            $registre->rebuter($a->id, $q, OrigineOperation::miseAuRebut('Casse', $this->gestionnaire->id));
         });
     }
 

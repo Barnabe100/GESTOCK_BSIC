@@ -109,8 +109,10 @@
                             <small class="text-muted">Stock disponible : <span id="rebutStock"></span></small></p>
                         <label for="rebutQuantite">Quantité</label>
                         <input type="number" id="rebutQuantite" name="quantite" min="1" class="form-control" required>
+                        {{-- H3 (D-02) : date du jour imposée par le serveur, affichée à titre informatif (non transmise). --}}
                         <label class="mt-2" for="rebutDate">Date rebut</label>
-                        <input type="date" id="rebutDate" name="date_rebut" class="form-control" required value="{{ date('Y-m-d') }}">
+                        <input type="date" id="rebutDate" class="form-control" value="{{ date('Y-m-d') }}" disabled aria-describedby="rebutDateAide">
+                        <small id="rebutDateAide" class="text-muted">La mise au rebut est enregistrée à la date du jour.</small>
                         <label class="mt-2" for="rebutMotif">Motif</label>
                         <textarea id="rebutMotif" name="motif" class="form-control" required></textarea>
                     </div>

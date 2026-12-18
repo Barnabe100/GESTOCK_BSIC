@@ -170,12 +170,11 @@ class InventaireComptageTest extends TestCase
         $this->compter($i, [$a->id => '10']);
         $hier = now()->subDay()->toDateString();
 
-        // Mise au rebut antidatée : refusée ; datée du jour du comptage : acceptée.
+        // H3 : une mise au rebut ne peut plus être antidatée : la date transmise
+        // est ignorée, le mouvement est daté du jour (jour du comptage : accepté).
         $this->actingAs($this->gestionnaire)->from('/x')->put(route('articles.rebut', $a->id), ['quantite' => 1, 'motif' => 'Casse', 'date_rebut' => $hier])
-            ->assertSessionHas('error');
-        $this->assertStringContainsString('antérieure au comptage d’inventaire', session('error'));
-        $this->actingAs($this->gestionnaire)->from('/x')->put(route('articles.rebut', $a->id), ['quantite' => 1, 'motif' => 'Casse', 'date_rebut' => now()->toDateString()])
             ->assertSessionHas('success', 'Article mis au rebut');
+        $this->assertSame(now()->toDateString(), substr((string) MouvementStock::where('type', 'REBUT')->sole()->date_mouvement, 0, 10));
 
         // Réception antidatée : refusée, sans aucune écriture.
         $c = Commande::forceCreate(['numero_bon_commande' => 'BC-INV', 'date' => now()->subMonth()->toDateString(), 'montant' => 100,
@@ -189,9 +188,11 @@ class InventaireComptageTest extends TestCase
         $this->actingAs($this->gestionnaire)->from('/x')->put(route('commandes.livrer', $c), ['date_livraison' => now()->toDateString(), 'quantites' => [$l->id => 2], 'jeton_reception' => (string) Str::uuid()])
             ->assertSessionHas('success', 'Réception enregistrée');
 
-        // Inventaire abandonné : plus de plancher.
+        // Inventaire abandonné : plus de plancher de comptage pour l'article.
+        $this->assertSame([$a->id => now()->toDateString()], app(\App\Inventaires\PlancherComptage::class)->planchers([$a->id]));
         $this->actingAs($this->controleur)->from('/x')->put(route('inventaires.abandonner', $i), ['motif_abandon' => 'Recommencer'])->assertSessionHas('success');
-        $this->actingAs($this->gestionnaire)->from('/x')->put(route('articles.rebut', $a->id), ['quantite' => 1, 'motif' => 'Casse', 'date_rebut' => $hier])
+        $this->assertSame([], app(\App\Inventaires\PlancherComptage::class)->planchers([$a->id]));
+        $this->actingAs($this->gestionnaire)->from('/x')->put(route('articles.rebut', $a->id), ['quantite' => 1, 'motif' => 'Casse'])
             ->assertSessionHas('success');
     }
 

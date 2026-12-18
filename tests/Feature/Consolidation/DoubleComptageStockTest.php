@@ -76,7 +76,7 @@ class DoubleComptageStockTest extends TestCase
         }
 
         return $this->actingAs($this->receptionnaire)->from('/commandes')->put(route('commandes.livrer', $c),
-            ['date_livraison' => '2026-11-10', 'quantites' => $parLigne, 'jeton_reception' => $jeton ?? (string) Str::uuid()]);
+            ['date_livraison' => now()->toDateString(), 'quantites' => $parLigne, 'jeton_reception' => $jeton ?? (string) Str::uuid()]);
     }
 
     /** Stock de fin de période tel que l'affichent les trois états. */

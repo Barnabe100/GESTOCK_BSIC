@@ -214,7 +214,7 @@ class CorrectifsFinauxTest extends TestCase
         $ligne = ArticleCommande::create(['commande_id' => $c->id, 'article_id' => $a->id, 'quantite' => 5, 'prix_unitaire' => 100,
             'quantite_livree' => 0, 'quantite_restante' => 5]);
         $this->actingAs($this->gestionnaire)->from('/commandes')->put(route('commandes.livrer', $c),
-            ['date_livraison' => '2026-11-25', 'quantites' => [$ligne->id => 5], 'jeton_reception' => (string) Str::uuid()])->assertSessionHasNoErrors();
+            ['date_livraison' => now()->toDateString(), 'quantites' => [$ligne->id => 5], 'jeton_reception' => (string) Str::uuid()])->assertSessionHasNoErrors();
         $entree = MouvementStock::where('type', 'ENTREE')->sole();
         $this->assertSame([OrigineMouvement::COMMANDE, $c->id, 'BC-2026-077'], [$entree->source_type, (int) $entree->source_id, $entree->reference_source]);
 

@@ -12,13 +12,13 @@ use Illuminate\Http\Request;
 use App\Exports\ArticlesExport;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Models\TypeArticle;
-use App\Inventaires\PlancherComptage;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use App\Stock\RegistreStock;
 use App\Stock\Registre\OrigineOperation;
 use App\Stock\Registre\StockInsuffisant;
+use App\Stock\Registre\DateHorsChronologie;
 use App\Stock\Registre\RefusStockInitial;
 
 class ArticleController extends Controller
@@ -353,9 +353,8 @@ class ArticleController extends Controller
 
             'required',
 
-            'date_rebut' =>
-
-            'required|date'
+            // H3 (D-02) : la date de mise au rebut n'est plus saisie ; le
+            // serveur impose la date du jour (une date transmise est ignorée).
 
         ]);
 
@@ -367,25 +366,33 @@ class ArticleController extends Controller
                 ?? throw (new ModelNotFoundException())->setModel(Article::class, [$id]);
             $quantite = (int) $request->quantite;
 
+            // H3 (D-02) : origine datée du jour par construction (date imposée
+            // par le serveur, jamais celle de la requête).
+            $origine = OrigineOperation::miseAuRebut($request->motif, auth()->id());
+
             // Contrôles d'origine, dans le même ordre : stock disponible (relu
-            // sous verrou), puis plancher du comptage.
+            // sous verrou), puis chronologie (comptage, dernier mouvement).
             try {
                 $registre->controlerDisponibilite([$article->id => $quantite]);
             } catch (StockInsuffisant) {
                 return back()->with('error', 'Stock insuffisant');
             }
 
-            if ($refus = app(PlancherComptage::class)->refus([$article->id], $request->date_rebut, [$article->id => $article->libelle])) {
-                return back()->with('error', $refus);
+            try {
+                $registre->controlerChronologie([$article->id], $origine);
+            } catch (DateHorsChronologie $e) {
+                return back()->with('error', $e->getMessage());
             }
 
             // Décrément conditionnel et mouvement REBUT (origine générique, sans
             // entité source), écrits ensemble par le registre. Un refus annule
             // toute la transaction, avec le message d'origine.
             try {
-                $registre->rebuter($article->id, $quantite, OrigineOperation::miseAuRebut($request->motif, $request->date_rebut, auth()->id()));
+                $registre->rebuter($article->id, $quantite, $origine);
             } catch (StockInsuffisant) {
                 throw new HttpResponseException(back()->with('error', 'Stock insuffisant'));
+            } catch (DateHorsChronologie $e) {
+                throw new HttpResponseException(back()->with('error', $e->getMessage()));
             }
 
             return back()->with('success', 'Article mis au rebut');

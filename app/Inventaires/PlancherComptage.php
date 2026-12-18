@@ -5,6 +5,7 @@ namespace App\Inventaires;
 use App\Models\Inventaire;
 use App\Support\FormatDate;
 use Carbon\Carbon;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -22,15 +23,23 @@ use Illuminate\Validation\ValidationException;
  */
 class PlancherComptage
 {
-    /** @return array<int, string> article_id => date du dernier comptage (AAAA-MM-JJ) */
-    public function planchers(iterable $articleIds): array
+    /**
+     * Lecture SANS verrou (H3, correctif R1 : un verrou partagé pris ici après
+     * celui de l'article inverserait l'ordre inventaire → lignes → articles
+     * des opérations d'inventaire). Elle n'est à jour que sur une connexion
+     * hors transaction, après le verrou de l'article : c'est ainsi que
+     * RegistreStock l'utilise (App\Stock\Registre\LectureChronologie).
+     *
+     * @return array<int, string> article_id => date du dernier comptage (AAAA-MM-JJ)
+     */
+    public function planchers(iterable $articleIds, ?Connection $connexion = null): array
     {
         $ids = collect($articleIds)->map(fn ($id) => (int) $id)->unique()->values();
         if ($ids->isEmpty()) {
             return [];
         }
 
-        return DB::table('inventaire_lignes')
+        return ($connexion ?? DB::connection())->table('inventaire_lignes')->useWritePdo()
             ->join('inventaires', 'inventaires.id', '=', 'inventaire_lignes.inventaire_id')
             ->whereIn('inventaire_lignes.article_id', $ids)
             ->whereNotNull('inventaire_lignes.compte_le')

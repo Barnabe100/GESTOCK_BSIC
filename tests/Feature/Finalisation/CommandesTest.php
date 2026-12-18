@@ -63,10 +63,11 @@ class CommandesTest extends TestCase
         return EtatStockHistorique::fabrique(['stock_disponible' => $stock, 'stock_initial' => 0]);
     }
 
-    private function receptionner(User $par, Commande $c, array $quantites, ?string $jeton = null, string $date = '2026-11-25')
+    private function receptionner(User $par, Commande $c, array $quantites, ?string $jeton = null, ?string $date = null)
     {
+        // H3 (D-02) : réception datée du jour par défaut (les articles des jeux d'essai sont créés le jour du test).
         return $this->actingAs($par)->from('/commandes')->put(route('commandes.livrer', $c),
-            ['date_livraison' => $date, 'quantites' => $quantites, 'jeton_reception' => $jeton ?? (string) Str::uuid()]);
+            ['date_livraison' => $date ?? now()->toDateString(), 'quantites' => $quantites, 'jeton_reception' => $jeton ?? (string) Str::uuid()]);
     }
 
     // ---------------- Séparation soumission / validation ----------------
@@ -192,7 +193,7 @@ class CommandesTest extends TestCase
         $this->assertSame(1, ReceptionCommande::count());
 
         // Sans jeton : refus (le formulaire en fournit toujours un).
-        $this->actingAs($this->gestionnaire)->put(route('commandes.livrer', $c), ['date_livraison' => '2026-11-25', 'quantites' => [$ligne->id => 1]])
+        $this->actingAs($this->gestionnaire)->put(route('commandes.livrer', $c), ['date_livraison' => now()->toDateString(), 'quantites' => [$ligne->id => 1]])
             ->assertSessionHasErrors('jeton_reception');
         $this->assertSame(1, MouvementStock::count());
     }

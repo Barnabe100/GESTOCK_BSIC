@@ -39,9 +39,12 @@
 
                         </label>
 
+                        {{-- H3 (D-02) : bornes indicatives ; le serveur contrôle aussi le
+                             dernier mouvement, le comptage et la création des articles. --}}
                         <input type="date" name="date_livraison"
                             class="form-control" required
-                            value="{{ date('Y-m-d') }}">
+                            value="{{ date('Y-m-d') }}" max="{{ date('Y-m-d') }}"
+                            @if ($commande->date) min="{{ \Illuminate\Support\Str::substr((string) $commande->date, 0, 10) }}" @endif>
 
                     </div>
 

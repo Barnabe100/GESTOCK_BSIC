@@ -2,12 +2,16 @@
 
 namespace Tests\Feature\Inventaire;
 
+use App\Models\ArticleCommande;
+use App\Models\Commande;
+use App\Models\Fournisseur;
 use App\Models\Inventaire;
 use App\Models\MouvementStock;
 use App\Support\FormatDate;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /** I-07 : fuseau opérationnel Africa/Ouagadougou et cohérence des dates du module. */
@@ -40,9 +44,10 @@ class InventaireFuseauHoraireTest extends TestCase
     public function test_dates_du_module_suivent_le_fuseau_du_site(): void
     {
         $this->preparerInventaire();
-        $a = $this->article('Agrafes', 10);
         // Fin de soirée à Ouagadougou : la date du jour reste celle du site.
+        // H3 : l'article est créé à cette date (sa création borne ses mouvements).
         $this->travelTo(Carbon::parse('2026-12-16 23:50:00', 'Africa/Ouagadougou'));
+        $a = $this->article('Agrafes', 10);
 
         $i = $this->creer(Inventaire::TYPE_PARTIEL, [$a]);
         $this->assertSame('2026-12-16', $i->date_debut->toDateString());
@@ -52,8 +57,12 @@ class InventaireFuseauHoraireTest extends TestCase
         $this->assertSame('2026-12-16 23:50:00', $l->compte_le->format('Y-m-d H:i:s'));
         $this->assertSame('16-12-2026 23:50', FormatDate::jourHeure($l->compte_le));
 
-        // Plancher : la veille est refusée, le jour du comptage accepté.
-        $this->actingAs($this->gestionnaire)->from('/x')->put(route('articles.rebut', $a->id), ['quantite' => 1, 'motif' => 'Casse', 'date_rebut' => '2026-12-15'])
+        // Plancher : une réception datée de la veille du comptage est refusée
+        // (H3 : la mise au rebut, datée du jour, ne peut plus être antidatée).
+        $c = Commande::forceCreate(['numero_bon_commande' => 'BC-FUSEAU', 'date' => '2026-12-01', 'montant' => 100,
+            'fournisseur_id' => Fournisseur::factory()->create()->id, 'statut' => 'Prête pour validation', 'validation' => 1, 'livraison' => 0, 'archiver' => 0]);
+        $l = ArticleCommande::create(['commande_id' => $c->id, 'article_id' => $a->id, 'quantite' => 5, 'prix_unitaire' => 100, 'quantite_livree' => 0, 'quantite_restante' => 5]);
+        $this->actingAs($this->gestionnaire)->from('/x')->put(route('commandes.livrer', $c), ['date_livraison' => '2026-12-15', 'quantites' => [$l->id => 1], 'jeton_reception' => (string) Str::uuid()])
             ->assertSessionHas('error');
         $this->assertStringContainsString('comptage d’inventaire du 16-12-2026', session('error'));
 

@@ -49,7 +49,7 @@ class ReceptionCommandeConcurrenceTest extends TestCase
 
     private function donnees(int $quantite, string $jeton): array
     {
-        return ['_method' => 'PUT', 'date_livraison' => '2026-11-25', 'quantites' => [$this->ligne->id => $quantite], 'jeton_reception' => $jeton];
+        return ['_method' => 'PUT', 'date_livraison' => now()->toDateString(), 'quantites' => [$this->ligne->id => $quantite], 'jeton_reception' => $jeton];
     }
 
     /** Première réception dans une transaction ouverte, seconde dans un autre processus. */

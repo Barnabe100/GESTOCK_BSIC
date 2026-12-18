@@ -7,7 +7,9 @@ use App\Models\Article;
 use App\Models\InventaireLigne;
 use App\Models\MouvementStock;
 use App\Stock\Registre\ConflitDeStock;
+use App\Stock\Registre\DateHorsChronologie;
 use App\Stock\Registre\EtatStock;
+use App\Stock\Registre\LectureChronologie;
 use App\Stock\Registre\OrigineOperation;
 use App\Stock\Registre\RefusStockInitial;
 use App\Stock\Registre\StockInsuffisant;
@@ -15,6 +17,8 @@ use App\Stock\Registre\UsageRegistreInvalide;
 use App\Stock\Protection\AutorisationEcriture;
 use App\Stock\Protection\DetientUneAutorisationEcriture;
 use App\Stock\Protection\GardeEcrituresStock;
+use Carbon\Carbon;
+use DateTimeInterface;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
@@ -52,6 +56,14 @@ use Illuminate\Support\Facades\DB;
  * quantités et toute création de mouvement qui ne porte pas l'autorisation à
  * usage unique ouverte ici, juste autour de chaque écriture (ecrireArticle,
  * ecrireMouvement), pour un article et des colonnes précis.
+ *
+ * H3 (D-02) : toute opération qui crée un mouvement contrôle sa date, sous le
+ * verrou de l'article et par des lectures à jour sans verrou (exigerChronologie,
+ * LectureChronologie) : jamais
+ * dans le futur, jamais avant la date de la commande (réception), le dernier
+ * comptage d'inventaire, le dernier mouvement de l'article ou, à défaut de
+ * mouvement, sa création. La même date que le dernier mouvement est permise :
+ * l'ordre (date, identifiant) reste déterministe.
  */
 final class RegistreStock
 {
@@ -190,6 +202,21 @@ final class RegistreStock
         }
     }
 
+    /**
+     * H3 (D-02) : pré-contrôle chronologique de TOUS les articles d'une
+     * opération avant la moindre écriture (même contrôle que celui, définitif,
+     * de chaque écriture). Articles verrouillés par cette instance. Le premier
+     * article hors chronologie, par identifiant croissant, est signalé.
+     *
+     * @param  iterable<int>  $articleIds
+     */
+    public function controlerChronologie(iterable $articleIds, OrigineOperation $origine): void
+    {
+        foreach (collect($articleIds)->map(fn ($id) => (int) $id)->unique()->sort() as $articleId) {
+            $this->exigerChronologie($articleId, $origine);
+        }
+    }
+
     /* ------------------------------------------------------------------
      | Opérations avec mouvement
      * ------------------------------------------------------------------ */
@@ -198,6 +225,7 @@ final class RegistreStock
     public function entrer(int $articleId, int $quantite, OrigineOperation $origine): MouvementStock
     {
         $this->exigerOperation($articleId, $quantite, $origine, OrigineMouvement::COMMANDE);
+        $this->exigerChronologie($articleId, $origine);
         $this->ecrireArticle($articleId, ['stock_disponible'], fn () => Article::whereKey($articleId)->increment('stock_disponible', $quantite));
 
         return $this->ecrireMouvement($articleId, 'ENTREE', $quantite, $origine, $origine->motif, prix: $origine->prixUnitaire);
@@ -207,6 +235,7 @@ final class RegistreStock
     public function sortir(int $articleId, int $quantite, OrigineOperation $origine): MouvementStock
     {
         $this->exigerOperation($articleId, $quantite, $origine, OrigineMouvement::DEMANDE);
+        $this->exigerChronologie($articleId, $origine);
         $this->decrementer($articleId, $quantite);
 
         return $this->ecrireMouvement($articleId, 'SORTIE', $quantite, $origine, $origine->motif);
@@ -216,6 +245,7 @@ final class RegistreStock
     public function rebuter(int $articleId, int $quantite, OrigineOperation $origine): MouvementStock
     {
         $this->exigerOperation($articleId, $quantite, $origine, OrigineMouvement::MISE_AU_REBUT);
+        $this->exigerChronologie($articleId, $origine);
         $this->decrementer($articleId, $quantite);
 
         return $this->ecrireMouvement($articleId, 'REBUT', $quantite, $origine, $origine->motif);
@@ -237,6 +267,7 @@ final class RegistreStock
         if ($ecart === 0) {
             return null;
         }
+        $this->exigerChronologie($articleId, $origine);
 
         $mouvement = $this->ecrireMouvement($articleId, 'AJUSTEMENT', abs($ecart), $origine, $origine->motifAjustement($ecart),
             sens: $ecart > 0 ? MouvementStock::SENS_SURPLUS : MouvementStock::SENS_MANQUE, ligneInventaire: (int) $ligne->id);
@@ -354,6 +385,60 @@ final class RegistreStock
     /* ------------------------------------------------------------------
      | Outils internes
      * ------------------------------------------------------------------ */
+
+    /**
+     * H3 (D-02) : contrôle de la date du mouvement, sous le verrou de
+     * l'article (pris par verrouiller() : deux opérations sur le même article
+     * sont sérialisées). Les planchers (comptage, dernier mouvement) sont lus
+     * APRÈS ce verrou, à jour et sans verrou supplémentaire (LectureChronologie) :
+     * le seul verrou de l'opération reste celui des articles, pris par
+     * identifiant croissant. Ordre des contrôles : futur, date de commande,
+     * comptage d'inventaire, dernier mouvement, puis, sans mouvement, création
+     * de l'article.
+     */
+    private function exigerChronologie(int $articleId, OrigineOperation $origine): void
+    {
+        $this->exigerVerrou($articleId);
+        $article = Article::whereKey($articleId)->lockForUpdate()->first(['id', 'libelle', 'created_at']);
+        $libelle = (string) $article->libelle;
+        $jour = self::jour($origine->date);
+
+        $aujourdhui = now()->toDateString();
+        if ($jour > $aujourdhui) {
+            throw new DateHorsChronologie(DateHorsChronologie::FUTURE, $articleId, $libelle, $jour, $aujourdhui);
+        }
+        if ($origine->dateMinimale !== null && $jour < $origine->dateMinimale) {
+            throw new DateHorsChronologie(DateHorsChronologie::AVANT_COMMANDE, $articleId, $libelle, $jour, $origine->dateMinimale);
+        }
+        // Planchers relus à jour et sans verrou (LectureChronologie : ni
+        // inversion de l'ordre des verrous d'inventaire, R1, ni verrou
+        // d'intervalle sur mouvement_stocks, R2).
+        $lecture = new LectureChronologie($this->connexion);
+        $comptage = $lecture->dernierComptage($articleId);
+        if ($comptage !== null && $jour < $comptage) {
+            throw new DateHorsChronologie(DateHorsChronologie::AVANT_COMPTAGE, $articleId, $libelle, $jour, $comptage);
+        }
+        $dernier = $lecture->dernierMouvement($articleId);
+        if ($dernier !== null) {
+            if ($jour < $dernier) {
+                throw new DateHorsChronologie(DateHorsChronologie::AVANT_MOUVEMENT, $articleId, $libelle, $jour, $dernier);
+            }
+        } elseif ($article->created_at !== null) {
+            $creation = self::jour($article->created_at);
+            if ($jour < $creation) {
+                throw new DateHorsChronologie(DateHorsChronologie::AVANT_CREATION, $articleId, $libelle, $jour, $creation);
+            }
+        }
+    }
+
+    /** Jour (AAAA-MM-JJ) d'une date, dans le fuseau de l'application. */
+    private static function jour(string|DateTimeInterface $date): string
+    {
+        $fuseau = config('app.timezone');
+
+        return ($date instanceof DateTimeInterface ? Carbon::instance($date) : Carbon::parse($date, $fuseau))
+            ->setTimezone($fuseau)->toDateString();
+    }
 
     private function decrementer(int $articleId, int $quantite): void
     {

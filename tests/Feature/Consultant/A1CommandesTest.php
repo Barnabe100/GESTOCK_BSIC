@@ -49,7 +49,7 @@ class A1CommandesTest extends TestCase
 
     private function receptionner(User $par, Commande $c)
     {
-        return $this->actingAs($par)->from('/commandes')->put(route('commandes.livrer', $c), ['date_livraison' => '2026-11-10',
+        return $this->actingAs($par)->from('/commandes')->put(route('commandes.livrer', $c), ['date_livraison' => now()->toDateString(),
             'quantites' => [$c->articles()->first()->id => 1], 'jeton_reception' => (string) Str::uuid()]);
     }
 

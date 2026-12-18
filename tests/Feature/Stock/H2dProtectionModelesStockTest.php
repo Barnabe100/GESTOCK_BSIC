@@ -79,7 +79,7 @@ class H2dProtectionModelesStockTest extends TestCase
             $registre = new RegistreStock();
             $registre->verrouiller([$a->id]);
 
-            return $registre->rebuter($a->id, $quantite, OrigineOperation::miseAuRebut('Casse H2d', now()->toDateString(), $this->gestionnaire->id));
+            return $registre->rebuter($a->id, $quantite, OrigineOperation::miseAuRebut('Casse H2d', $this->gestionnaire->id));
         });
     }
 

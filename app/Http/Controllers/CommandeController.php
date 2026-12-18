@@ -12,12 +12,13 @@ use App\Exports\CommandesExport;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Models\ArticleCommande;
 use App\Models\ReceptionCommande;
-use App\Inventaires\PlancherComptage;
 use App\Commandes\JournalCommandes;
 use App\Demandes\JournalDemandes;
 use App\Stock\RegistreStock;
+use App\Stock\Registre\DateHorsChronologie;
 use App\Stock\Registre\OrigineOperation;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 
 class CommandeController extends Controller
 {
@@ -25,6 +26,15 @@ class CommandeController extends Controller
 
     /** E2 : guide l'utilisateur après la création (l'ajout des articles se fait dans le détail). */
     public const MESSAGE_APRES_CREATION = 'Pour ajouter les articles à votre commande, accédez à son détail en cliquant sur le bouton Détail.';
+
+    /** H3 (A-17) : date de commande valide, au format AAAA-MM-JJ, jamais future (contrôle serveur). */
+    public const REGLE_DATE_COMMANDE = 'required|date_format:Y-m-d|before_or_equal:today';
+
+    public const MESSAGES_DATE_COMMANDE = [
+        'date.required' => 'La date de la commande est obligatoire.',
+        'date.date_format' => 'La date de la commande est invalide.',
+        'date.before_or_equal' => 'La date de la commande ne peut pas être postérieure à aujourd’hui.',
+    ];
 
     /** Q2 : message commun des gardes de modification (en-tête et lignes). */
     public const MESSAGE_NON_MODIFIABLE = 'Cette commande n’est modifiable qu’« En préparation » (après un rejet, elle y revient pour correction).';
@@ -151,9 +161,9 @@ class CommandeController extends Controller
     {
         $request->validate([
             'numero_bon_commande' => 'required|unique:commandes',
-            'date' => 'required',
+            'date' => self::REGLE_DATE_COMMANDE,
             'fournisseur_id' => 'required|exists:fournisseurs,id',
-        ]);
+        ], self::MESSAGES_DATE_COMMANDE);
 
         Commande::create([
             'numero_bon_commande' => $request->numero_bon_commande,
@@ -244,11 +254,11 @@ class CommandeController extends Controller
         $request->validate([
             'numero_bon_commande' => 'required',
             'num_facture_proforma' => 'required',
-            'date' => 'required',
+            'date' => self::REGLE_DATE_COMMANDE,
             'libelle' => 'required',
             'montant' => 'required',
             'fournisseur_id' => 'required',
-        ]);
+        ], self::MESSAGES_DATE_COMMANDE);
 
 
         $commande->update([
@@ -371,13 +381,16 @@ class CommandeController extends Controller
         $id
     ) {
         $request->validate([
-            'date_livraison' => 'required|date',
+            // H3 (D-02) : date valide, jamais future ; plancher, date de commande
+            // et comptage contrôlés sous verrou par RegistreStock.
+            'date_livraison' => 'required|date_format:Y-m-d|before_or_equal:today',
             'quantites' => 'nullable|array',
             'quantites.*' => 'nullable|integer|min:0',
             'jeton_reception' => 'required|string|max:64',
         ], [
             'date_livraison.required' => 'La date de réception est obligatoire.',
-            'date_livraison.date' => 'La date de réception est invalide.',
+            'date_livraison.date_format' => 'La date de réception est invalide.',
+            'date_livraison.before_or_equal' => 'La date de réception ne peut pas être postérieure à aujourd’hui.',
             'quantites.*.integer' => 'Les quantités reçues doivent être des nombres entiers.',
             'quantites.*.min' => 'Les quantités reçues ne peuvent pas être négatives.',
         ]);
@@ -441,8 +454,15 @@ class CommandeController extends Controller
             // tentative : aucun verrou ni état conservé d'une tentative à l'autre).
             $registre = new RegistreStock();
             $articlesRecus = $registre->verrouiller(array_map(fn ($r) => $r[0]->article_id, $aRecevoir));
-            if ($refus = app(PlancherComptage::class)->refus($articlesRecus->pluck('id'), $dateReception, $articlesRecus->pluck('libelle', 'id')->all())) {
-                return back()->with('error', $refus);
+
+            // H3 (D-02) : chronologie de tous les articles reçus, sous verrou,
+            // avant toute écriture (jamais future, ni avant la commande, le
+            // comptage, le dernier mouvement ou la création de l'article). Le
+            // même contrôle est refait, définitivement, à chaque écriture.
+            try {
+                $registre->controlerChronologie($articlesRecus->keys(), OrigineOperation::commande($commande, null, $dateReception, auth()->id()));
+            } catch (DateHorsChronologie $e) {
+                return back()->with('error', $e->getMessage());
             }
 
             ReceptionCommande::create([
@@ -473,12 +493,17 @@ class CommandeController extends Controller
                 // H2c-3 : stock disponible +q et mouvement ENTREE (prix de la
                 // ligne, origine COMMANDE, motif « Réception commande N° … »,
                 // date de réception, auteur) écrits ensemble par le registre.
-                $registre->entrer($article->id, $quantiteRecue, OrigineOperation::commande(
-                    $commande,
-                    $ligne->prix_unitaire === null ? null : (float) $ligne->prix_unitaire,
-                    $dateReception,
-                    auth()->id()
-                ));
+                try {
+                    $registre->entrer($article->id, $quantiteRecue, OrigineOperation::commande(
+                        $commande,
+                        $ligne->prix_unitaire === null ? null : (float) $ligne->prix_unitaire,
+                        $dateReception,
+                        auth()->id()
+                    ));
+                } catch (DateHorsChronologie $e) {
+                    // Annule toute la transaction, puis affiche le message.
+                    throw new HttpResponseException(back()->with('error', $e->getMessage()));
+                }
             }
 
             // Commande totalement reçue ?

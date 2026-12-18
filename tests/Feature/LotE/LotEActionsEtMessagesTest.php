@@ -218,13 +218,13 @@ class LotEActionsEtMessagesTest extends TestCase
         $this->assertSame(1, substr_count($html, 'action="'.route('commandes.livrer', $c).'"'));
         // Le Validateur commande ne réceptionne pas (A1), ni en liste ni en détail.
         $this->assertStringNotContainsString('data-action="receptionner"', $this->page($this->validateurCommande, 'commandes.show', $c));
-        $this->actingAs($this->validateurCommande)->put(route('commandes.livrer', $c), ['date_livraison' => '2026-11-25', 'quantites' => [], 'jeton_reception' => (string) Str::uuid()])
+        $this->actingAs($this->validateurCommande)->put(route('commandes.livrer', $c), ['date_livraison' => now()->toDateString(), 'quantites' => [], 'jeton_reception' => (string) Str::uuid()])
             ->assertForbidden();
 
         // Réception réelle depuis le détail, puis plus de bouton une fois tout reçu.
         $ligne = $c->articles()->first();
         $this->actingAs($this->gestionnaire)->from(route('commandes.show', $c))->put(route('commandes.livrer', $c),
-            ['date_livraison' => '2026-11-25', 'quantites' => [$ligne->id => 3], 'jeton_reception' => (string) Str::uuid()])
+            ['date_livraison' => now()->toDateString(), 'quantites' => [$ligne->id => 3], 'jeton_reception' => (string) Str::uuid()])
             ->assertSessionHas('success');
         $this->assertStringNotContainsString('data-action="receptionner"', $this->page($this->gestionnaire, 'commandes.show', $c));
     }

@@ -8,6 +8,7 @@ use App\Models\MouvementStock;
 use App\Stock\OrigineMouvement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Inventaire\OutilsInventaire;
+use Tests\Support\EtatStockHistorique;
 use Tests\TestCase;
 
 /**
@@ -87,8 +88,9 @@ class H2c2MiseAuRebutTest extends TestCase
             [$this->donnees('2.5'), 'quantite'],
             [['motif' => 'Casse', 'date_rebut' => now()->toDateString()], 'quantite'],
             [['quantite' => 1, 'date_rebut' => now()->toDateString()], 'motif'],
-            [['quantite' => 1, 'motif' => 'Casse'], 'date_rebut'],
-            [['quantite' => 1, 'motif' => 'Casse', 'date_rebut' => 'pas-une-date'], 'date_rebut'],
+            // H3 (D-02) : la date de mise au rebut n'est plus saisie (date du
+            // jour imposée par le serveur) : elle n'est plus un champ validé.
+            // Couverture : H3ChronologieDatesTest.
         ];
         foreach ($cas as [$donnees, $champ]) {
             $this->rebuter($this->gestionnaire, $a, $donnees)->assertRedirect('/page-precedente')->assertSessionHasErrors($champ);
@@ -96,20 +98,22 @@ class H2c2MiseAuRebutTest extends TestCase
         $this->assertSame([10, 0], [(int) $a->fresh()->stock_disponible, MouvementStock::count()]);
     }
 
-    /** Ordre d'origine : « Stock insuffisant » est contrôlé AVANT le plancher du comptage. */
-    public function test_ordre_des_controles_stock_puis_plancher_du_comptage(): void
+    /**
+     * Ordre d'origine : « Stock insuffisant » est contrôlé AVANT la chronologie.
+     * H3 : la mise au rebut étant datée du jour, la chronologie ne la refuse
+     * plus qu'après un mouvement daté au-delà d'aujourd'hui (donnée ancienne).
+     */
+    public function test_ordre_des_controles_stock_puis_chronologie(): void
     {
         $a = $this->article('Agrafes', 5);
-        $this->inventaireSoumis([[$a, 5]]);                  // comptage aujourd'hui
-        $hier = now()->subDay()->toDateString();
+        $demain = now()->addDay()->toDateString();
+        EtatStockHistorique::mouvement(['article_id' => $a->id, 'type' => 'ENTREE', 'quantite' => 1, 'prix_unitaire' => 10, 'date_mouvement' => $demain]);
+        EtatStockHistorique::deplacerDisponible($a->id, 1);   // projection 6 (registre 6)
 
-        $this->rebuter($this->gestionnaire, $a, $this->donnees(9, $hier))->assertSessionHas('error', 'Stock insuffisant');
-        $this->rebuter($this->gestionnaire, $a, $this->donnees(2, $hier))->assertRedirect('/page-precedente')
-            ->assertSessionHas('error', fn ($m) => str_contains($m, 'antérieure au comptage d’inventaire') && str_contains($m, 'Agrafes'));
-        $this->assertSame([5, 0], [(int) $a->fresh()->stock_disponible, MouvementStock::count()]);
-
-        $this->rebuter($this->gestionnaire, $a, $this->donnees(2))->assertSessionHas('success', 'Article mis au rebut');
-        $this->assertSame(3, (int) $a->fresh()->stock_disponible);
+        $this->rebuter($this->gestionnaire, $a, $this->donnees(9))->assertSessionHas('error', 'Stock insuffisant');
+        $this->rebuter($this->gestionnaire, $a, $this->donnees(2))->assertRedirect('/page-precedente')
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'antérieure au dernier mouvement de stock') && str_contains($m, 'Agrafes'));
+        $this->assertSame([6, 1], [(int) $a->fresh()->stock_disponible, MouvementStock::count()]);
     }
 
     /** Après migration : le chemin passe par le registre, sans écriture directe (exécuté après la migration seulement). */

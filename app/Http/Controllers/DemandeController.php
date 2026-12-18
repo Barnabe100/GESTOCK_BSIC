@@ -19,6 +19,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use App\Stock\RegistreStock;
 use App\Stock\Registre\OrigineOperation;
 use App\Stock\Registre\StockInsuffisant;
+use App\Stock\Registre\DateHorsChronologie;
 use Carbon\Carbon;
 use HasRoles;
 
@@ -951,6 +952,14 @@ class DemandeController extends Controller
                 );
             }
 
+            // H3 (D-02) : chronologie (livraison datée du jour par construction),
+            // contrôlée sous verrou pour tous les articles avant toute écriture.
+            try {
+                $registre->controlerChronologie(array_keys($besoins), OrigineOperation::demande($demande, auth()->id()));
+            } catch (DateHorsChronologie $e) {
+                return back()->with('error', $e->getMessage());
+            }
+
             // Écritures : une sortie par ligne, au format historique
             // (décrément conditionnel et mouvement SORTIE d'origine DEMANDE,
             // écrits ensemble par le registre).
@@ -965,6 +974,8 @@ class DemandeController extends Controller
                             'Stock insuffisant pour ' . $e->libelle
                         )
                     );
+                } catch (DateHorsChronologie $e) {
+                    throw new HttpResponseException(back()->with('error', $e->getMessage()));
                 }
             }
 

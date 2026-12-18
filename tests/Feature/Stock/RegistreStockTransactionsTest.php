@@ -190,7 +190,7 @@ class RegistreStockTransactionsTest extends TestCase
         $autre = $this->requeteDansUnAutreProcessus($this->gestionnaire->id, 'POST', $this->chemin(route('demandes.livrer', $d)));
         usleep(800_000);
         $this->assertTrue($autre->isRunning(), 'La livraison de l’autre processus attend le verrou du registre.');
-        $r->rebuter($a->id, 3, OrigineOperation::miseAuRebut('Casse', now()->toDateString(), $this->gestionnaire->id));
+        $r->rebuter($a->id, 3, OrigineOperation::miseAuRebut('Casse', $this->gestionnaire->id));
         DB::commit();
         $resultat = $this->resultatProcessus($autre);
 
