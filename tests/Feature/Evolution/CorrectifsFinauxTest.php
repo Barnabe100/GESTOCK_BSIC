@@ -181,9 +181,13 @@ class CorrectifsFinauxTest extends TestCase
         $this->livrer($d);
         $numero = $d->numero;
 
-        // 12 et 14 : archivage par le mécanisme existant ; le mouvement reste consultable.
-        $this->actingAs($this->compte('SuperAdmin'))->delete(route('demandes.destroy', $d))->assertRedirect();
-        $this->assertSame(1, (int) $d->fresh()->archiver);
+        // 12 et 14 : E2 (M-03, règle de la mission de finalisation) : une demande
+        // LIVRÉE ne peut plus être archivée, même avec un motif ; elle reste
+        // consultable avec son mouvement (auparavant, l'archivage était permis).
+        $this->actingAs($this->compte('SuperAdmin'))->from('/demandes')
+            ->delete(route('demandes.destroy', $d), ['motif_archivage' => 'Essai'])
+            ->assertSessionHas('error', \App\Http\Controllers\DemandeController::MESSAGE_ARCHIVAGE_APRES_LIVRAISON);
+        $this->assertSame(0, (int) $d->fresh()->archiver);
         $m = MouvementStock::sole();
         $this->assertSame([$numero, $d->id], [$m->reference_source, (int) $m->source_id]);
         $page = $this->actingAs($this->gestionnaire)->get(route('mouvements.index'))->assertOk()->getContent();

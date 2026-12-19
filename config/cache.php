@@ -108,4 +108,18 @@ return [
 
     'prefix' => env('CACHE_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_').'_cache_'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Classes désérialisables (Laravel 13)
+    |--------------------------------------------------------------------------
+    |
+    | GESTOK ne met aucun objet PHP en cache (les permissions Spatie sont
+    | mises en cache sous forme de tableaux) : la désérialisation d'objets est
+    | interdite, ce qui neutralise les chaînes de gadgets en cas de fuite de
+    | APP_KEY.
+    |
+    */
+
+    'serializable_classes' => false,
+
 ];

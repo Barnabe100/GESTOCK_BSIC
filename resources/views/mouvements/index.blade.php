@@ -20,9 +20,47 @@
 
             <div class="card-body">
 
+                {{-- F-04 : filtres et pagination côté serveur. --}}
+                <form method="GET" action="{{ route('mouvements.index') }}" class="row g-2 align-items-end mb-3">
+                    <div class="col-md-4">
+                        <label for="filtre-article" class="form-label mb-0">Article</label>
+                        <select id="filtre-article" name="article_id" class="form-select form-select-sm">
+                            <option value="">Tous les articles</option>
+                            @foreach ($articles as $a)
+                                <option value="{{ $a->id }}" @selected(($filtres['article_id'] ?? null) == $a->id)>{{ $a->libelle }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="filtre-type" class="form-label mb-0">Type</label>
+                        <select id="filtre-type" name="type" class="form-select form-select-sm">
+                            <option value="">Tous les types</option>
+                            @foreach ($types as $code => $libelle)
+                                <option value="{{ $code }}" @selected(($filtres['type'] ?? null) === $code)>{{ $libelle }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="filtre-du" class="form-label mb-0">Du</label>
+                        <input id="filtre-du" type="date" name="du" value="{{ $filtres['du'] ?? '' }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="filtre-au" class="form-label mb-0">Au</label>
+                        <input id="filtre-au" type="date" name="au" value="{{ $filtres['au'] ?? '' }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i>Filtrer</button>
+                        <a href="{{ route('mouvements.index') }}" class="btn btn-outline-secondary btn-sm">Réinitialiser</a>
+                    </div>
+                </form>
+
+                <p class="text-muted small mb-2">
+                    {{ $mouvements->total() }} mouvement(s)@if ($mouvements->total() > 0) ; affichage de {{ $mouvements->firstItem() }} à {{ $mouvements->lastItem() }}@endif.
+                </p>
+
                 <div class="table-responsive">
 
-                    <table class="table table-bordered table-hover datatable">
+                    <table class="table table-bordered table-hover">
 
                         <thead class="table-primary">
 
@@ -54,7 +92,7 @@
 
                                     <td>
 
-                                        {{ $loop->iteration }}
+                                        {{ $mouvements->firstItem() + $loop->index }}
 
                                     </td>
 
@@ -147,6 +185,8 @@
                     </table>
 
                 </div>
+
+                {{ $mouvements->links() }}
 
             </div>
 

@@ -121,7 +121,7 @@ class LignesDemandeTest extends TestCase
     // Matrice des droits : 5 acteurs x 10 états x 3 opérations
     // ------------------------------------------------------------------
 
-    /** @dataProvider acteursEtEtats */
+    #[\PHPUnit\Framework\Attributes\DataProvider('acteursEtEtats')]
     public function test_matrice_ajout(string $acteur, string $statut): void
     {
         $demande = $this->demande($statut);
@@ -140,7 +140,7 @@ class LignesDemandeTest extends TestCase
         $this->assertStockIntact();
     }
 
-    /** @dataProvider acteursEtEtats */
+    #[\PHPUnit\Framework\Attributes\DataProvider('acteursEtEtats')]
     public function test_matrice_modification(string $acteur, string $statut): void
     {
         $demande = $this->demande($statut);
@@ -163,7 +163,7 @@ class LignesDemandeTest extends TestCase
         $this->assertStockIntact();
     }
 
-    /** @dataProvider acteursEtEtats */
+    #[\PHPUnit\Framework\Attributes\DataProvider('acteursEtEtats')]
     public function test_matrice_suppression(string $acteur, string $statut): void
     {
         $demande = $this->demande($statut);
@@ -211,7 +211,7 @@ class LignesDemandeTest extends TestCase
         yield 'absente' => [null];
     }
 
-    /** @dataProvider quantitesInvalides */
+    #[\PHPUnit\Framework\Attributes\DataProvider('quantitesInvalides')]
     public function test_ajout_refuse_une_quantite_invalide_sans_message(mixed $quantite): void
     {
         $demande = $this->demande();
@@ -232,7 +232,7 @@ class LignesDemandeTest extends TestCase
         $this->assertStockIntact();
     }
 
-    /** @dataProvider quantitesInvalides */
+    #[\PHPUnit\Framework\Attributes\DataProvider('quantitesInvalides')]
     public function test_modification_refuse_une_quantite_invalide_sans_message(mixed $quantite): void
     {
         $demande = $this->demande();

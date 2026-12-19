@@ -43,7 +43,7 @@ final class Gestionnaire implements Espace
         $commandesPreparation = Commande::with('articles')->where('archiver', 0)->where('statut', 'En préparation')->get();
         $pretes = $commandesPreparation->filter(fn (Commande $c) => $c->articles->isNotEmpty()
             && abs($c->articles->sum(fn ($l) => $l->quantite * $l->prix_unitaire) - (float) $c->montant) < 0.005);
-        $aReceptionner = Commande::with('fournisseur')->where('archiver', 0)->where('validation', 1)->where('livraison', 0)->get();
+        $aReceptionner = Commande::with('fournisseur')->where('archiver', 0)->where('validation', 1)->where('livraison', 0)->whereNotIn('statut', Commande::STATUTS_CLOTURES)->get();
 
         $critiques = Indicateurs::articlesCritiques();
 

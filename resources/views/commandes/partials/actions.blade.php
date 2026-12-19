@@ -15,7 +15,7 @@
 @if (in_array(true, $a, true))
     <div class="card mt-3 border-primary" id="actions-commande">
         <div class="card-header bg-light"><strong>Actions disponibles</strong>
-            <small class="text-muted">· étape : {{ $commande->validation ? 'Validée' : $commande->statut }}</small></div>
+            <small class="text-muted">· étape : {{ $commande->estCloturee() ? $commande->statut : ($commande->validation ? 'Validée' : $commande->statut) }}</small></div>
         <div class="card-body zone-actions">
             @if ($a['modifier'])
                 <a href="{{ route('commandes.edit', $commande) }}" class="btn btn-warning" data-action="modifier">
@@ -59,12 +59,25 @@
                 </button>
             @endif
 
+            @if ($a['solder'])
+                <button type="button" class="btn btn-warning" data-action="solder" data-bs-toggle="modal" data-bs-target="#solderCommandeModal">
+                    <i class="fas fa-flag-checkered"></i> Solder
+                </button>
+            @endif
+
+            @if ($a['annuler'])
+                <button type="button" class="btn btn-outline-danger" data-action="annuler" data-bs-toggle="modal" data-bs-target="#annulerCommandeModal">
+                    <i class="fas fa-ban"></i> Annuler la commande
+                </button>
+            @endif
+
             @if ($a['archiver'])
                 <form action="{{ route('commandes.destroy', $commande) }}" method="POST">
                     @csrf
                     @method('DELETE')
-                    <button type="button" class="btn btn-danger" data-action="archiver" onclick="confirmDelete(this.form)">
-                        <i class="fas fa-trash"></i> Supprimer
+                    <input type="hidden" name="motif_archivage" value="">
+                    <button type="button" class="btn btn-danger" data-action="archiver" onclick="confirmArchivage(this.form, 'Archiver la commande')">
+                        <i class="fas fa-archive"></i> Archiver
                     </button>
                 </form>
             @endif
@@ -76,5 +89,11 @@
     @endif
     @if ($a['receptionner'])
         @include('commandes.partials.reception', ['commande' => $commande])
+    @endif
+    @if ($a['solder'])
+        @include('commandes.partials.cloture_modal', ['commande' => $commande, 'mode' => 'solder'])
+    @endif
+    @if ($a['annuler'])
+        @include('commandes.partials.cloture_modal', ['commande' => $commande, 'mode' => 'annuler'])
     @endif
 @endif

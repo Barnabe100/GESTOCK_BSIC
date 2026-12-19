@@ -220,20 +220,21 @@
                                                 @endif
                                             @endif
 
-                                            @role('SuperAdmin')
+                                            @if (auth()->user()->hasRole('SuperAdmin') && ! $demande->estLivree())
                                                 <form action="{{ route('demandes.destroy', $demande) }}" method="POST"
                                                     style="display:inline-block">
 
                                                     @csrf
                                                     @method('DELETE')
+                                            <input type="hidden" name="motif_archivage" value="">
 
-                                                    <button type="button" title="Supprimer" class="btn btn-danger btn-sm"
-                                                        onclick="confirmDelete(this.form)">
+                                                    <button type="button" title="Archiver" class="btn btn-danger btn-sm"
+                                                        onclick="confirmArchivage(this.form)">
                                                         <i class="fas fa-trash"></i>
                                                     </button>
 
                                                 </form>
-                                            @endrole
+                                            @endif
 
                                             @if (auth()->user()->hasAnyRole(['Gestionnaire', 'SuperAdmin']))
                                                 @if (!$demande->validation_gestionnaire)

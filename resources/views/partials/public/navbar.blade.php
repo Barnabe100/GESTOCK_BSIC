@@ -16,7 +16,16 @@
                     <li class="nav-item"><a class="nav-link" href="{{ route('login') }}">Se connecter</a></li>
                 @endguest
                 @auth
-
+                    {{-- Lot L2 (A-30) : notifications internes non lues. --}}
+                    @php($nonLues = auth()->user()->unreadNotifications()->count())
+                    <li class="nav-item me-2">
+                        <a class="nav-link position-relative" href="{{ route('notifications.index') }}" title="Mes notifications" data-notifications="{{ $nonLues }}">
+                            <i class="fas fa-bell"></i>
+                            @if ($nonLues > 0)
+                                <span class="badge bg-danger rounded-pill">{{ $nonLues }}</span>
+                            @endif
+                        </a>
+                    </li>
 
                     <li class="nav-item dropdown">
 
@@ -43,6 +52,14 @@
 
                                 </a>
 
+                            </li>
+
+                            <!-- E1 (R20) : informations personnelles et changement volontaire du mot de passe -->
+                            <li>
+                                <a class="dropdown-item" href="{{ route('profile.edit') }}">
+                                    <i class="fas fa-key me-2"></i>
+                                    Mon compte et mot de passe
+                                </a>
                             </li>
 
 

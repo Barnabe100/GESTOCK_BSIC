@@ -21,10 +21,14 @@ final class ActionsCommande
     public const REJETER = 'rejeter';
     public const RECEPTIONNER = 'receptionner';
     public const ARCHIVER = 'archiver';
+    public const SOLDER = 'solder';
+    public const ANNULER = 'annuler';
 
     /** @return array<string, bool> action => autorisée */
     public static function pour(User $u, Commande $c): array
     {
+        $cloturable = Capacites::autorise($u, 'cloturer-commandes') && $c->validation && ! $c->livraison
+            && ! $c->archiver && ! $c->estCloturee();
         $decisionPossible = $c->statut === Commande::STATUT_PRETE && ! $c->validation && ! $c->livraison
             && (int) $c->soumise_par !== (int) $u->id;
 
@@ -41,9 +45,13 @@ final class ActionsCommande
             self::REJETER => $decisionPossible && Capacites::autorise($u, 'valider-commandes'),
             // CommandeController::livrer : receptionner-commandes, commande validée, reste à recevoir.
             self::RECEPTIONNER => Capacites::autorise($u, 'receptionner-commandes') && $c->validation
-                && $c->articles->sum('quantite_restante') > 0,
+                && ! $c->estCloturee() && $c->articles->sum('quantite_restante') > 0,
             // CommandeController::destroy : supprimer-commandes, jamais une commande validée.
             self::ARCHIVER => Capacites::autorise($u, 'supprimer-commandes') && ! $c->validation && ! $c->archiver,
+            // Lot I : CommandeController::solder / ::annuler : cloturer-commandes, commande validée,
+            // non close, pas entièrement reçue ; solde si une partie a été reçue, annulation sinon.
+            self::SOLDER => $cloturable && $c->articles->sum('quantite_livree') > 0,
+            self::ANNULER => $cloturable && (int) $c->articles->sum('quantite_livree') === 0,
         ];
     }
 

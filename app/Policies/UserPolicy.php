@@ -156,6 +156,9 @@ class UserPolicy
         // Lot JF : paramétrage des jours fériés et son journal.
         'jours_feries' => ['cree_par', 'desactive_par'],
         'historique_jours_feries' => ['effectue_par'],
+        // Lots J et L1 : journaux des référentiels et des comptes.
+        'historique_referentiels' => ['effectue_par'],
+        'historique_comptes' => ['user_id', 'effectue_par'],
     ];
 
     /**

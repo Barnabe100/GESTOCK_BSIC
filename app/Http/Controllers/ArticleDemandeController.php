@@ -84,6 +84,8 @@ class ArticleDemandeController extends Controller
                 'archiver' => 0
             ]);
 
+            $this->tracerSiSoumise($demande, 'ajout', $article, null, (int) $request->quantite);
+
             return $this->avecAvertissementStock(
                 back()->with('success', self::MESSAGE_AJOUT),
                 $article,
@@ -170,6 +172,8 @@ class ArticleDemandeController extends Controller
                 return back()->with('error', self::MESSAGE_HORS_CATALOGUE);
             }
 
+            $avant = ['article' => optional($ligne->article)->libelle, 'article_id' => (int) $ligne->article_id, 'quantite' => (int) $ligne->quantite];
+
             // D1 : plus de blocage lié au stock (contrôle à la livraison).
             $ligne->update([
 
@@ -180,6 +184,8 @@ class ArticleDemandeController extends Controller
                 $request->quantite
 
             ]);
+
+            $this->tracerSiSoumise($demande, 'modification', $article, $avant, (int) $request->quantite);
 
             return $this->avecAvertissementStock(
                 back()->with('success', 'Article modifié avec succès.'),
@@ -209,7 +215,10 @@ class ArticleDemandeController extends Controller
                 return $refus;
             }
 
+            $avant = ['article' => optional($ligne->article)->libelle, 'article_id' => (int) $ligne->article_id, 'quantite' => (int) $ligne->quantite];
             $ligne->delete();
+
+            $this->tracerSiSoumise($demande, 'retrait', null, $avant, null);
 
             return back()->with('success', self::MESSAGE_SUPPRESSION);
         });
@@ -232,6 +241,26 @@ class ArticleDemandeController extends Controller
         }
 
         return ctype_digit($valeur) ? (int) $valeur : abort(404);
+    }
+
+    /**
+     * E2 (M-01, A-31 : règle N01 conservée et tracée). Après la soumission et
+     * tant que le supérieur n'a pas validé, le demandeur peut encore modifier
+     * ses lignes : chaque ajout, modification ou retrait est alors journalisé
+     * (ancienne et nouvelle valeur), pour que le supérieur voie ce qui a
+     * changé. En préparation, rien n'est journalisé (brouillon).
+     */
+    private function tracerSiSoumise(Demande $demande, string $operation, ?Article $article, ?array $avant, ?int $quantite): void
+    {
+        if ($demande->statut === 'En préparation') {
+            return;
+        }
+
+        app(\App\Demandes\JournalDemandes::class)->consigner($demande, \App\Demandes\JournalDemandes::MODIFICATION_LIGNES, $demande->statut, null, [
+            'operation' => $operation,
+            'avant' => $avant,
+            'apres' => $article === null ? null : ['article' => $article->libelle, 'article_id' => (int) $article->id, 'quantite' => $quantite],
+        ]);
     }
 
     private function demandeVerrouillee($demandeId): Demande

@@ -58,6 +58,28 @@
 </script>
 
 <script>
+    // E2 et E3 (M-03) : archivage d'une demande ou d'une commande, motif obligatoire (journalisé).
+    function confirmArchivage(form, titre) {
+        Swal.fire({
+            title: titre || 'Archiver la demande',
+            text: 'Indiquez le motif de l’archivage (obligatoire, conservé dans l’historique).',
+            input: 'textarea',
+            inputAttributes: { maxlength: 1000 },
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Archiver',
+            cancelButtonText: 'Annuler',
+            inputValidator: (valeur) => (!valeur || !valeur.trim()) ? 'Le motif de l’archivage est obligatoire.' : undefined
+        }).then((result) => {
+            if (result.isConfirmed) {
+                form.querySelector('input[name="motif_archivage"]').value = result.value;
+                form.submit();
+            }
+        });
+    }
+</script>
+
+<script>
     function confirmAction(form, message) {
         Swal.fire({
             title: 'Confirmation',

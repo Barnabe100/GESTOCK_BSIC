@@ -124,7 +124,7 @@ class CommandeController extends Controller
 
         if ($avecOnglets) {
             $parOnglet = $commandes->groupBy(fn (Commande $c) => $c->ongletSuivi());
-            foreach ([Commande::ONGLET_A_TRAITER, Commande::ONGLET_VALIDEES, Commande::ONGLET_REJETEES, Commande::ONGLET_PREPARATION] as $cle) {
+            foreach ([Commande::ONGLET_A_TRAITER, Commande::ONGLET_VALIDEES, Commande::ONGLET_CLOTUREES, Commande::ONGLET_REJETEES, Commande::ONGLET_PREPARATION] as $cle) {
                 $onglets[$cle] = $parOnglet->get($cle, collect())->values();
             }
 
@@ -276,7 +276,12 @@ class CommandeController extends Controller
     }
 
     // 🔥 SUPPRESSION LOGIQUE
-    public function destroy($id)
+    /**
+     * Archivage (aucune suppression physique), réservé à supprimer-commandes
+     * (SuperAdmin), jamais pour une commande validée. M-03 : motif obligatoire,
+     * journalisé.
+     */
+    public function destroy(Request $request, $id)
     {
         $commande = $this->trouverParIdentifiantPublic(Commande::class, $id);
 
@@ -284,12 +289,92 @@ class CommandeController extends Controller
             return back()->with('error', 'Impossible de supprimer une commande validée');
         }
 
-        $commande->update([
-            'archiver' => 1
-        ]);
+        [$motif, $erreur] = JournalDemandes::validerMotif($request->input('motif_archivage'), 'Le motif de l’archivage');
+        if ($erreur) {
+            return back()->with('error', $erreur);
+        }
 
-        return redirect()->route('commandes.index')
-            ->with('success', 'Commande supprimée');
+        return DB::transaction(function () use ($commande, $motif) {
+            $commande = Commande::whereKey($commande->id)->lockForUpdate()->firstOrFail();
+            if ($commande->validation) {
+                return back()->with('error', 'Impossible de supprimer une commande validée');
+            }
+
+            $commande->update(['archiver' => 1]);
+            app(JournalCommandes::class)->consigner($commande, JournalCommandes::ARCHIVAGE, $commande->statut, $motif);
+
+            return redirect()->route('commandes.index')->with('success', 'Commande archivée');
+        });
+    }
+
+    public const MESSAGE_RECEPTION_COMMANDE_CLOSE = 'Cette commande est close (soldée ou annulée) : aucune réception n’est possible.';
+
+    /**
+     * Lot I (E-02, A-18) : solde d'une commande validée partiellement reçue.
+     * Le reliquat est abandonné (conservé pour information dans le journal) ;
+     * aucun mouvement de stock, aucune modification des quantités reçues.
+     */
+    public function solder(Request $request, $id)
+    {
+        return $this->cloturer($request, $id, JournalCommandes::SOLDE);
+    }
+
+    /** Lot I (E-02, A-18) : annulation d'une commande validée dont rien n'a été reçu. */
+    public function annuler(Request $request, $id)
+    {
+        return $this->cloturer($request, $id, JournalCommandes::ANNULATION);
+    }
+
+    private function cloturer(Request $request, $id, string $action)
+    {
+        [$motif, $erreur] = JournalDemandes::validerMotif(
+            $request->input('motif_cloture'),
+            $action === JournalCommandes::SOLDE ? 'Le motif du solde' : 'Le motif de l’annulation'
+        );
+        if ($erreur) {
+            return back()->with('error', $erreur);
+        }
+
+        return DB::transaction(function () use ($id, $action, $motif) {
+            $commande = $this->trouverParIdentifiantPublicVerrouille(Commande::class, $id);
+            abort_unless($commande->estVisiblePar(auth()->user()), 403);
+
+            if (! $commande->validation || $commande->archiver) {
+                return back()->with('error', 'Seule une commande validée peut être soldée ou annulée.');
+            }
+            if ($commande->estCloturee()) {
+                return back()->with('error', 'Cette commande est déjà close.');
+            }
+            if ($commande->livraison) {
+                return back()->with('error', 'Cette commande est entièrement réceptionnée : rien à solder ni à annuler.');
+            }
+
+            $lignes = ArticleCommande::with('article')->where('commande_id', $commande->id)->lockForUpdate()->orderBy('id')->get();
+            $recu = (int) $lignes->sum('quantite_livree');
+
+            if ($action === JournalCommandes::SOLDE && $recu === 0) {
+                return back()->with('error', 'Aucune quantité n’a été reçue : annulez la commande au lieu de la solder.');
+            }
+            if ($action === JournalCommandes::ANNULATION && $recu > 0) {
+                return back()->with('error', 'Une partie de la commande a déjà été reçue : soldez la commande au lieu de l’annuler.');
+            }
+
+            $statutAvant = $commande->statut;
+            $commande->update(['statut' => $action === JournalCommandes::SOLDE ? Commande::STATUT_SOLDEE : Commande::STATUT_ANNULEE]);
+
+            app(JournalCommandes::class)->consigner($commande, $action, $statutAvant, $motif, [
+                'lignes' => $lignes->map(fn ($l) => [
+                    'article_id' => (int) $l->article_id,
+                    'article' => optional($l->article)->libelle,
+                    'commandee' => (int) $l->quantite,
+                    'recue' => (int) $l->quantite_livree,
+                    'reliquat' => (int) $l->quantite_restante,
+                ])->values()->all(),
+            ]);
+
+            return redirect()->route('commandes.show', $commande)->with('success',
+                $action === JournalCommandes::SOLDE ? 'Commande soldée : le reliquat ne sera plus réceptionné.' : 'Commande annulée.');
+        });
     }
 
     // 🔥 VALIDATION
@@ -402,6 +487,11 @@ class CommandeController extends Controller
 
             if (! $commande->validation) {
                 return back()->with('error', 'Validez d’abord la commande');
+            }
+
+            // Lot I (E-02) : une commande soldée ou annulée n'accepte plus aucune réception.
+            if ($commande->estCloturee()) {
+                return back()->with('error', self::MESSAGE_RECEPTION_COMMANDE_CLOSE);
             }
 
             if (ReceptionCommande::where('jeton', $jeton)->exists()) {

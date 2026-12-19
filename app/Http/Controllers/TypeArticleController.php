@@ -121,11 +121,17 @@ class TypeArticleController extends Controller
             }
         }
 
+        // L1 (M-05, A-28) : modification journalisée (valeurs avant / après).
+
+        $avantModification = $typeArticle->only(['code', 'libelle', 'description']);
+
         $typeArticle->update([
             'code' => $code,
             'libelle' => $request->libelle,
             'description' => $request->description,
         ]);
+
+        app(\App\Parametrage\JournalReferentiels::class)->consignerModification($typeArticle, 'type_article', $avantModification, ['code', 'libelle', 'description']);
 
         return redirect()->route('type-articles.index')
             ->with('success', 'Type d\'article modifié avec succès')
@@ -136,9 +142,12 @@ class TypeArticleController extends Controller
     {
         $typeArticle = TypeArticle::findOrFail($id);
 
-        $typeArticle->update([
-            'archiver' => 1,
-        ]);
+        // M-04 : refus si des articles actifs y sont rattachés ; journalisé.
+        try {
+            app(\App\Parametrage\ArchivageReferentiels::class)->archiverTypeArticle($typeArticle, auth()->user());
+        } catch (\App\Parametrage\RefusArchivage $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('type-articles.index')
             ->with('success', 'Type d\'article archivé avec succès');

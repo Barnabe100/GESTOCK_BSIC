@@ -32,7 +32,10 @@ class DepartementController extends Controller
         $departements = Departement::where('archiver', 0)
             ->latest()
             ->get();
-        return view('departements.index', compact('departements'));
+        // Lot J : départements archivés, consultables et réactivables.
+        $archives = Departement::with('agence')->where('archiver', 1)->orderBy('nom')->get();
+
+        return view('departements.index', compact('departements', 'archives'));
     }
 
     public function create()
@@ -82,24 +85,52 @@ class DepartementController extends Controller
 
         $departement = Departement::findOrFail($id);
 
+        // L1 (M-05, A-28) : modification journalisée (valeurs avant / après).
+
+        $avantModification = $departement->only(['nom', 'agence_id']);
+
         $departement->update([
             'code' => $request->code,
             'nom' => $request->nom,
             'agence_id' => $request->agence_id,
         ]);
 
+        app(\App\Parametrage\JournalReferentiels::class)->consignerModification($departement, 'departement', $avantModification, ['nom', 'agence_id']);
+
         return redirect()->route('departements.index')
             ->with('success', 'Département modifié avec succès');
     }
 
+    /**
+     * Lot J (E-03, A-22) : archivage contrôlé (plus aucune suppression
+     * physique) ; refus motivé tant que le département est engagé.
+     */
     public function destroy($id)
     {
         $departement = Departement::findOrFail($id);
 
-        $departement->delete(); // pas archiver ici (tu peux adapter si tu veux)
+        try {
+            app(\App\Parametrage\ArchivageReferentiels::class)->archiverDepartement($departement, auth()->user());
+        } catch (\App\Parametrage\RefusArchivage $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('departements.index')
-            ->with('success', 'Département supprimé avec succès');
+            ->with('success', 'Département archivé avec succès');
+    }
+
+    /** Lot J (A-22) : réactivation d'un département archivé (gerer-departement). */
+    public function reactiver($id)
+    {
+        $departement = Departement::findOrFail($id);
+
+        try {
+            app(\App\Parametrage\ArchivageReferentiels::class)->reactiverDepartement($departement, auth()->user());
+        } catch (\App\Parametrage\RefusArchivage $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('departements.index')->with('success', 'Département réactivé avec succès');
     }
 
     //Export Excel

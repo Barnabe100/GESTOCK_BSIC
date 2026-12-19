@@ -276,7 +276,35 @@ class InventaireController extends Controller
             'intervenants' => Perimetre::intervenants($inventaire),
             'peutDecider' => $request->user()->can('decider', $inventaire),
             'aParticipe' => Perimetre::aParticipe($request->user(), $inventaire),
+            // D-01d : reliquats des commandes ouvertes, pour information à l'examen.
+            'reliquats' => \App\Inventaires\EtatInventaire::reliquats($lignes->pluck('article_id')->map(fn ($id) => (int) $id)->all()),
         ]);
+    }
+
+    /** D-01d : état de l'inventaire au format PDF (mêmes droits que la fiche). */
+    public function etatPdf(Request $request, string $id)
+    {
+        $inventaire = $this->inventaire($id);
+        $this->authorize('view', $inventaire);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('inventaires.etat_pdf', ['donnees' => \App\Inventaires\EtatInventaire::donnees($inventaire)]);
+        $canvas = $pdf->getDomPDF()->getCanvas();
+        $canvas->page_text(25, 820, 'Généré le : '.now()->format('d-m-Y à H:i:s'), null, 9, [0, 0, 0]);
+        $canvas->page_text(500, 820, 'Page {PAGE_NUM}/{PAGE_COUNT}', null, 9, [0, 0, 0]);
+
+        return \App\Pdf\ReponsePdf::document($pdf, 'etat_inventaire_'.$inventaire->reference.'_'.now()->format('Ymd_His').'.pdf', $request);
+    }
+
+    /** D-01d : état de l'inventaire au format Excel (mêmes droits que la fiche). */
+    public function etatExcel(string $id)
+    {
+        $inventaire = $this->inventaire($id);
+        $this->authorize('view', $inventaire);
+
+        return \Maatwebsite\Excel\Facades\Excel::download(
+            new \App\Exports\EtatInventaireExport(\App\Inventaires\EtatInventaire::donnees($inventaire)),
+            'etat_inventaire_'.$inventaire->reference.'.xlsx'
+        );
     }
 
     public function valider(Request $request, string $id)

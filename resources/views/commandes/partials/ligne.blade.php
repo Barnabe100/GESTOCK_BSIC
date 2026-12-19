@@ -13,7 +13,11 @@
 
     <!-- VALIDATION -->
     <td>
-        @if ($commande->validation)
+        @if ($commande->estCloturee())
+            {{-- Lot I : commande soldée ou annulée --}}
+            <span class="badge bg-success">Validée</span>
+            <span class="badge {{ $commande->statut === \App\Models\Commande::STATUT_SOLDEE ? 'bg-warning text-dark' : 'bg-dark' }}">{{ $commande->statut }}</span>
+        @elseif ($commande->validation)
             <span class="badge bg-success">Validée</span>
         @elseif ($commande->statut === \App\Models\Commande::STATUT_PRETE)
             <span class="badge bg-warning text-dark">À valider</span>
@@ -84,10 +88,11 @@
 
                     @csrf
                     @method('DELETE')
+                    <input type="hidden" name="motif_archivage" value="">
 
-                    <button type="button" title="Supprimer" class="btn btn-danger btn-sm"
-                        onclick="confirmDelete(this.form)">
-                        <i class="fas fa-trash"></i>
+                    <button type="button" title="Archiver" class="btn btn-danger btn-sm"
+                        onclick="confirmArchivage(this.form, 'Archiver la commande')">
+                        <i class="fas fa-archive"></i>
                     </button>
 
                 </form>

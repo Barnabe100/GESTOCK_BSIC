@@ -98,6 +98,11 @@ final class Capacites
         // permission n'ouvre cette capacité (la permission livrer-commande,
         // que le SuperAdmin détient, n'est plus prise en compte).
         'receptionner-commandes' => ['permissions' => [], 'roles' => ['Gestionnaire']],
+        // Lot I (E-02, A-18 recommandé) : solde ou annulation d'une commande
+        // validée, avec motif, par le Validateur commande (rôle ET permission
+        // valider-commande). Jamais le Gestionnaire, qui réceptionne (A1), ni le
+        // Consultant ; pas d'accès implicite du SuperAdmin.
+        'cloturer-commandes' => ['permissions' => ['valider-commande'], 'roles' => ['ValidateurCommande'], 'exige' => 'role_et_permission'],
 
         // États et leurs exports : menu hasAnyRole(['Gestionnaire', 'ValidateurDemande']) ;
         // seeder : permission voir-etats (Gestionnaire, SuperAdmin). Union provisoire.
@@ -142,6 +147,9 @@ final class Capacites
         'voir-montant-commandes' => ['permissions' => [], 'roles' => ['SuperAdmin', 'Gestionnaire', 'ValidateurCommande']],
         // Archivage d'une demande : @role('SuperAdmin')
         'archiver-demandes' => ['permissions' => [], 'roles' => ['SuperAdmin']],
+        // Lot L1 (A-29) : vue d'audit unifiée, en lecture seule. Domaines par
+        // rôle dans App\Audit\JournalAudit (jamais le Consultant ni le Demandeur).
+        'consulter-journal-audit' => ['permissions' => [], 'roles' => ['SuperAdmin', 'Admin', 'Gestionnaire']],
 
         // Module Inventaire. Noms de capacités distincts des permissions
         // (gerer-inventaires, valider-inventaires) : Spatie accorderait sinon

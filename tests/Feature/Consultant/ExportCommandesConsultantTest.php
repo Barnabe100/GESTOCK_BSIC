@@ -69,7 +69,7 @@ class ExportCommandesConsultantTest extends TestCase
         ];
     }
 
-    /** @dataProvider routesExport */
+    #[\PHPUnit\Framework\Attributes\DataProvider('routesExport')]
     public function test_consultant_n_exporte_que_les_commandes_entierement_receptionnees(string $route): void
     {
         foreach ([['Consultant'], ['Demandeur', 'Consultant']] as $roles) {
@@ -81,7 +81,7 @@ class ExportCommandesConsultantTest extends TestCase
         }
     }
 
-    /** @dataProvider routesExport */
+    #[\PHPUnit\Framework\Attributes\DataProvider('routesExport')]
     public function test_les_autres_roles_gardent_l_export_complet(string $route): void
     {
         foreach ([['Gestionnaire'], ['ValidateurCommande'], ['SuperAdmin'], ['Gestionnaire', 'Consultant']] as $roles) {

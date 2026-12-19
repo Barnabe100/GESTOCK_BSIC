@@ -64,10 +64,16 @@ class CategorieController extends Controller
 
         $categorie = Categorie::findOrFail($id);
 
+        // L1 (M-05, A-28) : modification journalisée (valeurs avant / après).
+
+        $avantModification = $categorie->only(['libelle', 'description']);
+
         $categorie->update([
             'libelle' => $request->libelle,
             'description' => $request->description,
         ]);
+
+        app(\App\Parametrage\JournalReferentiels::class)->consignerModification($categorie, 'categorie', $avantModification, ['libelle', 'description']);
 
         return redirect()->route('categories.index')
             ->with('success', 'Catégorie modifiée avec succès');
@@ -77,9 +83,12 @@ class CategorieController extends Controller
     {
         $categorie = Categorie::findOrFail($id);
 
-        $categorie->update([
-            'archiver' => 1
-        ]);
+        // M-04 : refus si des articles actifs y sont rattachés ; journalisé.
+        try {
+            app(\App\Parametrage\ArchivageReferentiels::class)->archiverCategorie($categorie, auth()->user());
+        } catch (\App\Parametrage\RefusArchivage $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('categories.index')
             ->with('success', 'Catégorie archivée avec succès');

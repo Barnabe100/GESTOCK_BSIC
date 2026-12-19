@@ -25,7 +25,10 @@ $requete = Illuminate\Http\Request::create(getenv('C_URI'), getenv('C_METHODE'),
 $reponse = $noyau->handle($requete);
 echo json_encode(['fin' => microtime(true), 'code' => $reponse->getStatusCode(),
     'error' => $app['session.store']->get('error'), 'success' => $app['session.store']->get('success'),
-    'errors' => ($e = $app['session.store']->get('errors')) ? $e->getBag('default')->toArray() : []], JSON_UNESCAPED_UNICODE)."\n";
+    // Sessions sérialisées en JSON (Laravel 13) : après l'enregistrement, le
+    // sac d'erreurs devient un tableau ['default' => ['messages' => ...]].
+    'errors' => ($e = $app['session.store']->get('errors'))
+        ? (is_array($e) ? ($e['default']['messages'] ?? []) : $e->getBag('default')->toArray()) : []], JSON_UNESCAPED_UNICODE)."\n";
 PHP;
 
         $p = new Process([PHP_BINARY, '-r', $script], base_path(), [

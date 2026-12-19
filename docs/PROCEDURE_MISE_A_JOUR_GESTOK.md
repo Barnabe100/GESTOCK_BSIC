@@ -6,6 +6,8 @@
 
 > **Protections en base (H2e) :** une migration réussie **ne suffit pas**. Les protections du stock (déclencheurs et clés `RESTRICT`) doivent aussi être vérifiées par `php artisan gestok:verifier-protections-base`, qui doit renvoyer le code 0. Une mise à jour dont cette vérification échoue n'est **pas** validée. Voir le § 4 bis. Cette procédure décrit ce qu'il faut faire ; elle ne constitue pas une validation de l'environnement de production, qui reste à réaliser sur place.
 
+> **Version « finalisation 2026 » (Laravel 13, PHP 8.3 minimum) :** suivre `docs/DEPLOIEMENT_FINALISATION_2026.md`, qui complète cette procédure (prérequis PHP 8.3, `npm ci && npm run build`, ordre des migrations `2026_12_17_000004` → `2026_12_18_000001` → `2026_12_20_000001` à `000004`, tâche planifiée `schedule:run`, sessions JSON, conditions de remise en service).
+
 L'audit global des états (`docs/AUDIT_GLOBAL_ETATS_GESTOK.md`) a montré que le message « Une erreur technique est survenue pendant la génération de l'état… » apparaît quand l'une de ces étapes est omise. L'extension `intl` absente et des migrations non appliquées en sont les causes principales.
 
 ## 1. Vérifier l'extension PHP `intl` (ligne de commande ET serveur web)
@@ -49,6 +51,16 @@ composer install
 ```
 
 En production, ajouter `--no-dev --optimize-autoloader`.
+
+Ressources de l'interface (Vite 8, Node 20.19 ou 22.12 et plus) — `public/build` n'est pas versionné :
+
+```bash
+npm ci
+```
+
+```bash
+npm run build
+```
 
 ## 4. Sauvegarder, puis appliquer les migrations (après validation)
 

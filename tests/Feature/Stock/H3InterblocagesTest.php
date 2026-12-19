@@ -410,8 +410,8 @@ class H3InterblocagesTest extends TestCase
      * chronologie et n'a pas encore écrit ; la seconde (premier mouvement de
      * l'autre article) s'exécute entièrement ; puis la première écrit.
      *
-     * @dataProvider premierArticle
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('premierArticle')]
     public function test_r2_articles_differents_sans_interblocage(bool $avecMouvement): void
     {
         $x = $this->articleCree('Agrafes', 10, 50);

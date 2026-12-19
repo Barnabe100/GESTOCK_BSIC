@@ -1,19 +1,12 @@
 <?php
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-
 /*
 |--------------------------------------------------------------------------
 | API Routes
 |--------------------------------------------------------------------------
 |
-| Here is where you can register API routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "api" middleware group. Make something great!
+| GESTOK n'expose aucune API. L'ancienne route d'exemple « GET /api/user »
+| (Laravel Sanctum) a été supprimée avec le paquet laravel/sanctum, qui
+| n'était utilisé par aucune fonctionnalité (audit global du 19/12/2026).
 |
 */
-
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    return $request->user();
-});

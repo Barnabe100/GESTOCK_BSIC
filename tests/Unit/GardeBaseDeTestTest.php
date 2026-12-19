@@ -23,9 +23,7 @@ class GardeBaseDeTestTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
-    /**
-     * @dataProvider basesRefusees
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('basesRefusees')]
     public function test_refuse_les_bases_non_isolees(string $env, string $connexion, ?string $base): void
     {
         $this->expectException(RuntimeException::class);

@@ -46,7 +46,8 @@ class DemandeController extends Controller
         $user_id = Auth::user()->id;
         $user = Auth::user();
         if ($user->hasRole(['Gestionnaire', 'SuperAdmin'])) {
-            $demandes = Demande::where('archiver', 0)->where(
+            // E2 : chargement anticipé (évite une requête par ligne de la liste).
+            $demandes = Demande::with(['user', 'articles.article'])->where('archiver', 0)->where(
                 'validation_superieur',
                 1
             )
@@ -56,7 +57,7 @@ class DemandeController extends Controller
         } else {
             // Socle des droits (N-04) : les demandes de l'utilisateur (user_id), et
             // non la demande dont l'identifiant est égal au sien.
-            $demandes = Demande::where('archiver', 0)->where('user_id', $user_id)->ordreChronologique()->get();
+            $demandes = Demande::with(['user', 'articles.article'])->where('archiver', 0)->where('user_id', $user_id)->ordreChronologique()->get();
             return view('demandes.index', compact('demandes', 'estMesDemandes'));
         }
     }
@@ -348,8 +349,25 @@ class DemandeController extends Controller
         return view('demandes.create', compact('articles'));
     }
 
+    /** E2 (E-05) : règles serveur de la création et de la modification d'une demande. */
+    public const REGLES_DEMANDE = [
+        'objet' => ['required', 'string', 'max:255'],
+        'description' => ['nullable', 'string', 'max:5000'],
+    ];
+
+    public const MESSAGES_DEMANDE = [
+        'objet.required' => 'L’objet de la demande est obligatoire.',
+        'objet.string' => 'L’objet de la demande doit être un texte.',
+        'objet.max' => 'L’objet de la demande ne peut pas dépasser 255 caractères.',
+        'description.string' => 'La description doit être un texte.',
+        'description.max' => 'La description ne peut pas dépasser 5 000 caractères.',
+    ];
+
     public function store(Request $request)
     {
+        // E2 (E-05) : validation serveur, avant toute écriture.
+        $valide = $request->validate(self::REGLES_DEMANDE, self::MESSAGES_DEMANDE);
+
         $user = auth()->user();
 
         // N03 + Q3 : supérieur désigné de la même entité de validation (type
@@ -372,12 +390,12 @@ class DemandeController extends Controller
         //dd($superieur->id);
 
         // D6 : la création et son événement de journal sont atomiques.
-        DB::transaction(function () use ($request, $superieur) {
+        DB::transaction(function () use ($valide, $superieur) {
             $demande = Demande::create([
                 //'date' => $request->date,
                 'date' => Carbon::today(),
-                'objet' => $request->objet,
-                'description' => $request->description,
+                'objet' => $valide['objet'],
+                'description' => $valide['description'] ?? null,
                 'user_id' => auth()->id(),
                 'superieur_id' => $superieur?->id,
                 //'statut' => 'En attente supérieur',
@@ -424,6 +442,8 @@ class DemandeController extends Controller
         $demande = $this->trouverParIdentifiantPublic(Demande::class, $id);
         $this->authorize('update', $demande);
 
+        // E2 (E-05) : même validation serveur qu'à la création.
+        $valide = $request->validate(self::REGLES_DEMANDE, self::MESSAGES_DEMANDE);
 
         // N03 : même règle qu'à la création, appliquée au DEMANDEUR (et non à
         // l'utilisateur qui modifie, qui peut être un SuperAdmin).
@@ -438,8 +458,8 @@ class DemandeController extends Controller
         }
         $demande->update([
             //'date' => $request->date,
-            'objet' => $request->objet,
-            'description' => $request->description,
+            'objet' => $valide['objet'],
+            'description' => $valide['description'] ?? null,
             'superieur_id' => $superieur?->id,
             //'statut' => 'En attente supérieur',
         ]);
@@ -499,27 +519,44 @@ class DemandeController extends Controller
         );
     }
 
-    public function destroy($id)
+    public const MESSAGE_ARCHIVAGE_APRES_LIVRAISON = 'Une demande livrée ne peut pas être archivée : elle reste consultable avec ses mouvements de stock.';
+
+    /**
+     * Archivage (aucune suppression physique). Socle des droits (P0-04) :
+     * réservé au SuperAdmin. E2 (M-03) : motif obligatoire, journalisé ;
+     * interdit après la livraison. Aucun mouvement de stock.
+     */
+    public function destroy(Request $request, $id)
     {
         $demande = $this->trouverParIdentifiantPublic(Demande::class, $id);
-
-        // Socle des droits (P0-04) : archivage réservé au SuperAdmin
-        // (règle de l'interface).
         $this->authorize('delete', $demande);
 
-        $demande->update([
-            'archiver' => 1
-        ]);
+        if ($demande->estLivree()) {
+            return back()->with('error', self::MESSAGE_ARCHIVAGE_APRES_LIVRAISON);
+        }
 
-        return redirect()->route('demandes.index');
+        [$motif, $erreur] = JournalDemandes::validerMotif($request->input('motif_archivage'), 'Le motif de l’archivage');
+        if ($erreur) {
+            return back()->with('error', $erreur);
+        }
+
+        return DB::transaction(function () use ($demande, $motif) {
+            $demande = Demande::whereKey($demande->id)->lockForUpdate()->firstOrFail();
+            if ($demande->archiver) {
+                return redirect()->route('demandes.index')->with('success', 'Demande déjà archivée.');
+            }
+            if ($demande->estLivree()) {
+                return back()->with('error', self::MESSAGE_ARCHIVAGE_APRES_LIVRAISON);
+            }
+
+            $demande->update(['archiver' => 1]);
+            $this->journal()->consigner($demande, JournalDemandes::ARCHIVAGE, $demande->statut, $motif);
+
+            return redirect()->route('demandes.index')->with('success', 'Demande archivée.');
+        });
     }
 
-    public function destroyArticle($id)
-    {
-        $this->trouverParIdentifiantPublic(ArticleDemande::class, $id)->delete();
-
-        return back()->with('success', 'Article supprimé de la demande');
-    }
+    // E2 (A-32) : DemandeController::destroyArticle, sans route, supprimé (code mort).
 
     //Rejet gestionnaire
     public function rejeterGestionnaire(

@@ -43,6 +43,20 @@
                 Users
 
             </a>
+            {{-- Lot K (E-04) : alertes de continuité des opérations. --}}
+            <a class="list-group-item list-group-item-action p-3 bg-info-subtle" href="{{ route('continuite.index') }}">
+
+                Continuité
+
+            </a>
+        @endcan
+        {{-- Lot L1 (A-29) : journal d'audit, lecture seule, domaines selon le rôle. --}}
+        @can('consulter-journal-audit')
+            <a class="list-group-item list-group-item-action p-3 bg-info-subtle" href="{{ route('journal-audit.index') }}">
+
+                Journal d’audit
+
+            </a>
         @endcan
         {{-- Lot JF : paramétrage des jours fériés (Admin et SuperAdmin). --}}
         @can('gerer-jours-feries')

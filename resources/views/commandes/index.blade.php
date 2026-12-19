@@ -80,6 +80,12 @@
                                 Validées <span class="badge bg-success ms-1" data-compteur="validees">{{ $onglets['validees']->count() }}</span>
                             </button>
                         </li>
+                        {{-- Lot I (A-20) : commandes soldées ou annulées --}}
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="cloturees-tab" data-bs-toggle="pill" data-bs-target="#cloturees" type="button">
+                                Clôturées <span class="badge bg-dark ms-1" data-compteur="cloturees">{{ $onglets['cloturees']->count() }}</span>
+                            </button>
+                        </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" id="rejetees-tab" data-bs-toggle="pill" data-bs-target="#rejetees" type="button">
                                 Rejetées <span class="badge bg-danger ms-1" data-compteur="rejetees">{{ $nbRejetees }}</span>
@@ -134,6 +140,28 @@
                             </thead>
                             <tbody>
                                 @foreach ($onglets['validees'] as $commande)
+                                    @include('commandes.partials.ligne', ['commande' => $commande, 'numero' => $loop->iteration])
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                        </div>
+                        <div class="tab-pane fade" id="cloturees" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped datatable">
+                            <thead style="background-color: #c3c3ee;">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Numéro BC</th>
+                                    <th>Fournisseur</th>
+                                    <th>Date</th>
+                                    <th>Validation</th>
+                                    <th>Reception</th>
+                                    <th width="220px">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($onglets['cloturees'] as $commande)
                                     @include('commandes.partials.ligne', ['commande' => $commande, 'numero' => $loop->iteration])
                                 @endforeach
                             </tbody>

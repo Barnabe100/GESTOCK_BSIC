@@ -33,4 +33,21 @@ return [
     */
     'comptes_techniques' => array_values(array_filter(array_map('trim', explode(',', (string) env('GESTOK_COMPTES_TECHNIQUES', ''))))),
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notifications (lot L2, A-30)
+    |--------------------------------------------------------------------------
+    |
+    | Notifications internes toujours actives. Courriel en option : activer
+    | GESTOK_NOTIFICATIONS_COURRIEL=true seulement après configuration et essai
+    | du serveur SMTP (MAIL_*). Relances quotidiennes (gestok:relances) au-delà
+    | des seuils de retard en jours ouvrés ; aucune relance ne clôture un
+    | dossier. Réception non confirmée : relance après N jours ouvrés.
+    |
+    */
+    'notifications' => [
+        'courriel' => (bool) env('GESTOK_NOTIFICATIONS_COURRIEL', false),
+        'relance_reception_jours_ouvres' => (int) env('GESTOK_RELANCE_RECEPTION_JOURS', 5),
+    ],
 ];

@@ -30,6 +30,9 @@ final class Espaces
         // officiel en vigueur, sans rôle permanent Superieur.
         'superieur' => ['role' => 'Superieur', 'capacites' => ['lister-demandes-superieur'], 'libelle' => 'Supérieur', 'classe' => Espaces\Superieur::class, 'remplacement_temporaire' => true],
         'consultant' => ['role' => 'Consultant', 'capacites' => ['voir-tableau-de-bord-consultation'], 'libelle' => 'Consultant', 'classe' => Espaces\Consultant::class],
+        // D-01d : nouveaux espaces de l'inventaire, indépendants des espaces existants (R-4 inchangés).
+        'controleur-stock' => ['role' => 'ControleurStock', 'capacites' => ['controler-inventaires'], 'libelle' => 'Inventaires', 'classe' => Espaces\ControleurStock::class],
+        'validateur-inventaire' => ['role' => 'ValidateurInventaire', 'capacites' => ['decider-inventaires'], 'libelle' => 'Validation inventaires', 'classe' => Espaces\ValidateurInventaire::class],
         'demandeur' => ['role' => 'Demandeur', 'capacites' => [], 'libelle' => 'Mes demandes', 'classe' => Espaces\Demandeur::class],
     ];
 

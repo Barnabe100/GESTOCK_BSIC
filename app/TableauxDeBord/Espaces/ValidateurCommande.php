@@ -46,7 +46,7 @@ final class ValidateurCommande implements Espace
                 'a_valider' => $aValider->count(),
                 'validees_mois' => Commande::where('archiver', 0)->where('validation', 1)->where('validee_le', '>=', now()->startOfMonth())->count(),
                 'mois' => Indicateurs::moisEnCours(),
-                'en_attente_reception' => Commande::where('archiver', 0)->where('validation', 1)->where('livraison', 0)->count(),
+                'en_attente_reception' => Commande::where('archiver', 0)->where('validation', 1)->where('livraison', 0)->whereNotIn('statut', Commande::STATUTS_CLOTURES)->count(),
             ],
             'finances' => $voirMontant ? Indicateurs::montantCommandesValidees(now()->year) : null,
             'a_valider' => $aValider->take(Indicateurs::APERCU)->map(fn (Commande $c) => [

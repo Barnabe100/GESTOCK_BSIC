@@ -38,7 +38,7 @@ final class SuperAdmin implements Espace
                 'cloturees' => Indicateurs::clotureesAnnee($demandes, $annee),
                 'annee' => $annee,
                 'commandes_livrees' => Commande::where('archiver', 0)->where('livraison', 1)->count(),
-                'commandes_a_receptionner' => Commande::where('archiver', 0)->where('validation', 1)->where('livraison', 0)->count(),
+                'commandes_a_receptionner' => Commande::where('archiver', 0)->where('validation', 1)->where('livraison', 0)->whereNotIn('statut', Commande::STATUTS_CLOTURES)->count(),
                 'a_parametrer' => Indicateurs::articlesAParametrer(),
             ],
             'finances' => Capacites::autorise($u, 'voir-montant-commandes') ? Indicateurs::montantCommandesValidees($annee) : null,

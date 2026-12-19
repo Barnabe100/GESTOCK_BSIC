@@ -93,7 +93,7 @@ class JournalInventaires
 
         $auteur ??= auth()->user();
 
-        return HistoriqueInventaire::create([
+        $historique = HistoriqueInventaire::create([
             'inventaire_id' => $inventaire->id,
             'inventaire_ligne_id' => $ligne?->id,
             'reference' => $inventaire->reference,
@@ -109,5 +109,10 @@ class JournalInventaires
             'auteur' => $auteur ? (trim(($auteur->prenom ?? '').' '.($auteur->name ?? '')) ?: (string) $auteur->email) : null,
             'created_at' => now(),
         ]);
+
+        // Lot L2 (A-30) : notification après la validation de la transaction.
+        DB::afterCommit(fn () => rescue(fn () => app(\App\Notifications\Notificateur::class)->inventaire($historique)));
+
+        return $historique;
     }
 }

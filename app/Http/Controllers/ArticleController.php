@@ -195,6 +195,8 @@ class ArticleController extends Controller
             }
         }
 
+        // L1 (M-05, A-28) : modification journalisée (libellé, code, rattachements).
+        $avantModification = $article->only(['code', 'libelle', 'categorie_id', 'type_article_id']);
         $article->update([
 
             'code' => $code,
@@ -206,6 +208,7 @@ class ArticleController extends Controller
             'type_article_id' => $request->type_article_id,
 
         ]);
+        app(\App\Parametrage\JournalReferentiels::class)->consignerModification($article, 'article', $avantModification, ['code', 'libelle', 'categorie_id', 'type_article_id']);
 
         return redirect()
             ->route('articles.index')
@@ -291,12 +294,15 @@ class ArticleController extends Controller
 
             // R-03 : le prix saisi ici est le prix ACTUEL de la fiche ; il ne
             // modifie jamais un coût de stock initial déjà figé.
+            // L1 (M-05, A-28) : prix et seuil de sécurité journalisés.
+            $avantParametrage = $article->only(['prix_unitaire', 'stock_securite', 'stock_initial']);
             $article->update([
                 // Champ absent (requête directe) : prix conservé ; champ vidé : prix effacé (comportement existant).
                 'prix_unitaire' => $request->has('prix_unitaire') ? $request->input('prix_unitaire') : $article->prix_unitaire,
                 'stock_securite' => $request->filled('stock_securite') ? (int) $request->input('stock_securite') : (int) $article->stock_securite,
             ]);
             $article->refresh();
+            app(\App\Parametrage\JournalReferentiels::class)->consignerModification($article, 'article', $avantParametrage, ['prix_unitaire', 'stock_securite', 'stock_initial']);
 
             \App\Stock\CoutStockInitial::figerAuParametrage($article, $ancienStockInitial);
 
@@ -321,16 +327,24 @@ class ArticleController extends Controller
         };
     }
 
+    /**
+     * M-04 (A-27) : archivage refusé si l'article est engagé (demande en
+     * cours, commande ouverte, inventaire non validé) ; avertissement s'il
+     * reste du stock. Journalisé.
+     */
     public function destroy($id)
     {
         $article = Article::findOrFail($id);
 
-        $article->update([
-            'archiver' => 1
-        ]);
+        try {
+            $avertissement = app(\App\Parametrage\ArchivageReferentiels::class)->archiverArticle($article, auth()->user());
+        } catch (\App\Parametrage\RefusArchivage $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
-        return redirect()->route('articles.index')
-            ->with('success', 'Article archivé avec succès');
+        $reponse = redirect()->route('articles.index')->with('success', 'Article archivé avec succès');
+
+        return $avertissement ? $reponse->with('warning', $avertissement) : $reponse;
     }
 
     /**

@@ -779,6 +779,22 @@
                                                     </li>
                                                 @endforeach
                                             </ul>
+                                        @elseif ($evenement->action === 'modification_lignes' && is_array($evenement->donnees))
+                                            {{-- E2 (M-01) : ligne modifiée après la soumission --}}
+                                            @php
+                                                $av = $evenement->donnees['avant'] ?? null;
+                                                $ap = $evenement->donnees['apres'] ?? null;
+                                                $operation = $evenement->donnees['operation'] ?? '';
+                                            @endphp
+                                            <span>
+                                                @if ($operation === 'ajout')
+                                                    Ajout : {{ $ap['article'] ?? 'Article' }} ({{ $ap['quantite'] ?? '—' }})
+                                                @elseif ($operation === 'retrait')
+                                                    Retrait : {{ $av['article'] ?? 'Article' }} ({{ $av['quantite'] ?? '—' }})
+                                                @else
+                                                    Modification : {{ $av['article'] ?? 'Article' }} ({{ $av['quantite'] ?? '—' }}) → {{ $ap['article'] ?? 'Article' }} ({{ $ap['quantite'] ?? '—' }})
+                                                @endif
+                                            </span>
                                         @elseif ($evenement->action === 'livraison' && !empty($evenement->donnees['lignes']))
                                             <ul class="mb-0 ps-3">
                                                 @foreach ($evenement->donnees['lignes'] as $l)

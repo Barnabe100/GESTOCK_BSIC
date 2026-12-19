@@ -115,8 +115,9 @@
                 <form action="{{ route('demandes.destroy', $demande) }}" method="POST">
                     @csrf
                     @method('DELETE')
-                    <button type="button" class="btn btn-danger" data-action="archiver" onclick="confirmDelete(this.form)">
-                        <i class="fas fa-trash"></i> Supprimer
+                                            <input type="hidden" name="motif_archivage" value="">
+                    <button type="button" class="btn btn-danger" data-action="archiver" onclick="confirmArchivage(this.form)">
+                        <i class="fas fa-archive"></i> Archiver
                     </button>
                 </form>
             @endif

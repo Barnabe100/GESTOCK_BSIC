@@ -51,7 +51,7 @@ final class ActionsDemande
             self::LIVRER => $d->statut === 'En attente livraison' && $d->validation_finale && ! $d->livraison && $u->can('livrer', $d),
             self::CONFIRMER_RECEPTION => $u->can('confirmerReception', $d),
             // DemandeController::destroy : policy delete (archivage).
-            self::ARCHIVER => ! $d->archiver && $u->can('delete', $d),
+            self::ARCHIVER => ! $d->archiver && ! $d->estLivree() && $u->can('delete', $d),
         ];
     }
 

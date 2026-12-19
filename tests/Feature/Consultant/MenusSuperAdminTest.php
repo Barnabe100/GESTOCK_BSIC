@@ -29,6 +29,8 @@ class MenusSuperAdminTest extends TestCase
         'voir-montant-commandes',
         // Lot JF (JF-1, décision validée) : paramétrage des jours fériés.
         'gerer-jours-feries',
+        // L1 (finalisation 2026) : journal d'audit consolidé, en lecture seule.
+        'consulter-journal-audit',
     ];
 
     private function superAdmin(): User

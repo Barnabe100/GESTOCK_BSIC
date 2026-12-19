@@ -9,6 +9,15 @@ use Illuminate\Database\Eloquent\Model;
 
 class Demande extends Model
 {
+    /** E2 (M-03) : statuts postérieurs à la livraison (archivage interdit). */
+    public const STATUTS_APRES_LIVRAISON = ['En attente réception demandeur', 'Livrée - Demande clôturée'];
+
+    /** E2 (M-03) : la demande a-t-elle été livrée ? */
+    public function estLivree(): bool
+    {
+        return in_array($this->statut, self::STATUTS_APRES_LIVRAISON, true);
+    }
+
     use HasFactory;
     use AIdentifiantPublic;
 

@@ -81,6 +81,20 @@ class Commande extends Model
 
     public const STATUT_PRETE = 'Prête pour validation';
 
+    /** Lot I (E-02, A-18) : commande validée close avec un reliquat (une partie a été reçue). */
+    public const STATUT_SOLDEE = 'Soldée';
+
+    /** Lot I (E-02, A-18) : commande validée close sans aucune réception. */
+    public const STATUT_ANNULEE = 'Annulée';
+
+    public const STATUTS_CLOTURES = [self::STATUT_SOLDEE, self::STATUT_ANNULEE];
+
+    /** Lot I : la commande est-elle close (soldée ou annulée) ? Plus aucune réception possible. */
+    public function estCloturee(): bool
+    {
+        return in_array($this->statut, self::STATUTS_CLOTURES, true);
+    }
+
     /**
      * C1 : commandes visibles par un utilisateur, filtre serveur commun à la
      * liste, au détail et aux exports.
@@ -92,7 +106,9 @@ class Commande extends Model
     public function scopeVisiblesPour($query, ?User $user)
     {
         if (! $user || ! \App\Autorisation\Capacites::autorise($user, 'acceder-commandes')) {
-            return $query->where('livraison', 1);
+            // Lot I (A-19) : le Consultant voit aussi les commandes soldées
+            // (réception partielle close), jamais les commandes annulées.
+            return $query->where(fn ($q) => $q->where('livraison', 1)->orWhere('statut', self::STATUT_SOLDEE));
         }
 
         if (! \App\Autorisation\Capacites::autorise($user, 'preparer-commandes')) {
@@ -115,6 +131,9 @@ class Commande extends Model
 
     public const ONGLET_PREPARATION = 'preparation';
 
+    /** Lot I (A-20) : commandes soldées ou annulées. */
+    public const ONGLET_CLOTUREES = 'cloturees';
+
     /**
      * Lot E4 : onglet de suivi, d'après la DERNIÈRE décision du Validateur
      * commande (les événements plus anciens restent dans le journal) :
@@ -132,6 +151,10 @@ class Commande extends Model
      */
     public function ongletSuivi(): string
     {
+        if ($this->estCloturee()) {
+            return self::ONGLET_CLOTUREES;
+        }
+
         if ($this->validation) {
             return self::ONGLET_VALIDEES;
         }

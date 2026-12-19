@@ -218,6 +218,9 @@ class LotUComptesUtilisateursTest extends TestCase
         $admin = $this->compte('Admin');
         $agence = Agence::factory()->create();
         $cible = $this->compte(['Demandeur', 'Gestionnaire', 'Superieur'], ['agence_id' => $agence->id, 'superieur' => 1]);
+        // Lot K (A-24) : un second Gestionnaire actif ; sinon la garde du dernier
+        // titulaire refuserait l'opération, qui n'est pas l'objet de ce test.
+        $this->compte('Gestionnaire');
 
         // Sans la section des habilitations : rôles et fonction de supérieur conservés.
         $this->actingAs($admin)->put(route('users.update', $cible), $this->formulaire($cible, ['name' => 'Sans roles']))

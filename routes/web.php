@@ -33,9 +33,9 @@ use App\Http\Controllers\TypeArticleController;
 |
 */
 
-//Route::get('/', function () {
-//    return view('welcome');
-//});
+// E1 : la racine redirige vers le tableau de bord ; un visiteur non connecté
+// est renvoyé vers la page de connexion par le middleware « auth ».
+Route::redirect('/', '/dashboard')->name('accueil');
 
 // Lot 1, L1-3 : suppression de la route « /dashbord » (accessible sans
 // authentification) et du doublon « /login » (la route de connexion est
@@ -195,6 +195,14 @@ Route::middleware([
     )->name('demandes.organisation');
 
 
+    // Lot J (A-22) : réactivation des départements et services archivés.
+    Route::patch('departements/{id}/reactiver', [DepartementController::class, 'reactiver'])
+        ->name('departements.reactiver')
+        ->middleware('can:gerer-departement');
+    Route::patch('services/{id}/reactiver', [ServiceController::class, 'reactiver'])
+        ->name('services.reactiver')
+        ->middleware('can:gerer-service');
+
     Route::resource('departements', DepartementController::class)
         ->middleware('can:gerer-departement');
 
@@ -237,7 +245,7 @@ Route::middleware([
     Route::patch('/agences/{id}/designer-siege', [AgenceController::class, 'designerSiege'])
         ->name('agences.designer.siege')
         ->middleware('can:gerer-agence');
-    Route::resource('users', UserController::class);
+    // E1 : doublon de Route::resource('users') supprimé (déclaration unique plus haut).
 
     // Blocage, déblocage, réactivation : formulaires PATCH protégés par le
     // jeton CSRF (les anciens liens GET n'existent plus).
@@ -268,6 +276,21 @@ Route::middleware([
         ->middleware('can:gerer-utilisateurs');
 
     // Lot JF : paramétrage des jours fériés (Admin et SuperAdmin, JF-1).
+    // Lot L2 (A-30) : notifications internes de l'utilisateur connecté.
+    Route::get('/notifications', [\App\Http\Controllers\NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/{id}/ouvrir', [\App\Http\Controllers\NotificationController::class, 'ouvrir'])->name('notifications.ouvrir');
+    Route::post('/notifications/lues', [\App\Http\Controllers\NotificationController::class, 'toutMarquerLu'])->name('notifications.lues');
+
+    // Lot L1 (A-29) : vue d'audit unifiée (lecture seule, cloisonnée par rôle).
+    Route::get('/journal-audit', [\App\Http\Controllers\JournalAuditController::class, 'index'])
+        ->name('journal-audit.index')
+        ->middleware('can:consulter-journal-audit');
+
+    // Lot K (E-04) : alertes de continuité (administration des comptes).
+    Route::get('/continuite', [\App\Http\Controllers\ContinuiteController::class, 'index'])
+        ->name('continuite.index')
+        ->middleware('can:gerer-utilisateurs');
+
     Route::middleware('can:gerer-jours-feries')->prefix('jours-feries')->name('jours-feries.')->group(function () {
         Route::get('/', [\App\Http\Controllers\JourFerieController::class, 'index'])->name('index');
         Route::get('/creer', [\App\Http\Controllers\JourFerieController::class, 'create'])->name('create');
@@ -298,6 +321,14 @@ Route::middleware([
     Route::put('commandes/{id}/livrer', [CommandeController::class, 'livrer'])
         ->name('commandes.livrer')
         ->middleware('can:receptionner-commandes');
+
+    // Lot I (E-02, A-18) : clôture motivée d'une commande validée (Validateur commande).
+    Route::put('commandes/{id}/solder', [CommandeController::class, 'solder'])
+        ->name('commandes.solder')
+        ->middleware('can:cloturer-commandes');
+    Route::put('commandes/{id}/annuler', [CommandeController::class, 'annuler'])
+        ->name('commandes.annuler')
+        ->middleware('can:cloturer-commandes');
 
     Route::post('article-commande', [ArticleCommandeController::class, 'store'])
         ->name('article_commande.store')
@@ -601,6 +632,9 @@ Route::middleware([
             Route::put('/{inventaire}/reprendre', 'reprendre')->name('reprendre');
             Route::put('/{inventaire}/abandonner', 'abandonner')->name('abandonner');
             Route::get('/{inventaire}/validation', 'validation')->name('validation');
+            // D-01d : état de l'inventaire (PDF et Excel).
+            Route::get('/{inventaire}/etat/pdf', 'etatPdf')->name('etat.pdf');
+            Route::get('/{inventaire}/etat/excel', 'etatExcel')->name('etat.excel');
             Route::put('/{inventaire}/valider', 'valider')->name('valider');
             Route::put('/{inventaire}/rejeter', 'rejeter')->name('rejeter');
         });

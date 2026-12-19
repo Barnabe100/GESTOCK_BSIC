@@ -16,6 +16,21 @@
                 <h6 class="mt-2">Récapitulatif</h6>
                 @include('inventaires.partials.recapitulatif')
 
+                {{-- D-01d : reliquats des commandes ouvertes (information ; une réception
+                     non saisie se traite par une réception, jamais par une régularisation). --}}
+                @php($avecReliquat = $lignes->filter(fn ($l) => ($reliquats[$l->article_id] ?? 0) > 0))
+                @if ($avecReliquat->isNotEmpty())
+                    <div class="alert alert-info" id="reliquats-commandes">
+                        <strong>Reliquats de commandes ouvertes :</strong>
+                        <ul class="mb-0">
+                            @foreach ($avecReliquat as $l)
+                                <li>{{ $l->article_libelle }} : {{ $reliquats[$l->article_id] }} unité(s) restant à recevoir</li>
+                            @endforeach
+                        </ul>
+                        <small>Une réception non encore saisie doit être enregistrée comme réception, et non régularisée par l’inventaire.</small>
+                    </div>
+                @endif
+
                 @if ($recap['non_comptees'] > 0)
                     <div class="alert alert-warning" id="alerte-non-comptes">
                         <i class="fas fa-exclamation-circle"></i> {{ $recap['non_comptees'] }} article(s) non compté(s) : ils ne produiront aucun mouvement. Vous pouvez rejeter l’inventaire si le comptage est jugé incomplet.

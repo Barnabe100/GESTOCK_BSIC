@@ -105,7 +105,7 @@ class UserController extends Controller
                     app(DesignationSuperieur::class)->designer($user, auth()->user(), $this->superieurRemplace($request));
                 }
             });
-        } catch (RefusOrganisation $e) {
+        } catch (RefusOrganisation|\App\Organisation\RefusContinuite $e) {
             return back()->withInput()->with('error', $e->getMessage());
         } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
             // Création simultanée du même e-mail : la base a refusé le doublon.
@@ -241,13 +241,26 @@ class UserController extends Controller
         */
         try {
             DB::transaction(function () use ($user, $request, $profilPersonnel, $changerMotDePasse, $rattachement, $rolesDemandes, $habilitationsEnvoyees) {
-                // Point d'intégration C6 (lot L1) : journal des modifications
-                // d'informations d'un compte (valeurs avant / après).
+                // Lot L1 (C6) : journal des modifications d'informations d'un
+                // compte (valeurs avant / après des champs réellement modifiés).
+                $suivis = ['name', 'prenom', 'email', 'agence_id', 'departement_id', 'service_id'];
+                $avant = $user->only($suivis);
                 $user->update(['name' => $request->name, 'prenom' => $request->prenom]
                     + ($profilPersonnel ? [] : ['email' => $request->email] + $rattachement));
+                $modifies = array_keys(array_filter($suivis === [] ? [] : array_combine($suivis, $suivis), fn ($c) => (string) ($avant[$c] ?? '') !== (string) ($user->{$c} ?? '')));
+                if ($modifies !== []) {
+                    app(\App\Comptes\JournalComptes::class)->consigner($user, 'modification', auth()->user(), [
+                        'avant' => array_intersect_key($avant, array_flip($modifies)),
+                        'apres' => $user->only($modifies),
+                    ]);
+                }
 
                 if (! $profilPersonnel) {
                     if ($rolesDemandes !== null) {
+                        // Lot K (A-24) : garde du dernier titulaire d'un rôle de décision.
+                        app(\App\Organisation\ContinuiteOperations::class)->exigerPasDernierTitulaire(
+                            $user, array_values(array_diff($user->getRoleNames()->all(), $rolesDemandes)), 'Retrait de rôle'
+                        );
                         app(JournalRoles::class)->synchroniser($user, $rolesDemandes, auth()->user(), 'formulaire', ['Superieur']);
                     }
 
@@ -268,9 +281,15 @@ class UserController extends Controller
                         'password' => Hash::make($request->password),
                         'force_password_change' => ! $profilPersonnel,
                     ]);
+
+                    // Lot L1 (C6) : réinitialisation par un administrateur journalisée
+                    // (auteur et compte, jamais le mot de passe).
+                    if (! $profilPersonnel) {
+                        app(\App\Comptes\JournalComptes::class)->consigner($user, 'reinitialisation_mot_de_passe', auth()->user());
+                    }
                 }
             });
-        } catch (RefusOrganisation $e) {
+        } catch (RefusOrganisation|\App\Organisation\RefusContinuite $e) {
             return back()->withInput()->with('error', $e->getMessage());
         } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
             return back()->withInput()->withErrors(['email' => self::MESSAGES_EMAIL['email.unique']]);
@@ -295,6 +314,9 @@ class UserController extends Controller
         // n'est jamais supprimé physiquement ; il est désactivé et conservé.
         if (UserPolicy::porteUnHistorique($user)) {
             $this->authorize('desactiver', $user);
+            if ($refus = $this->refusContinuite($user, 'Désactivation')) {
+                return $refus;
+            }
             app(CycleDeVieComptes::class)->desactiver($user, auth()->user());
 
             return redirect()->route('users.index')->with(
@@ -306,6 +328,9 @@ class UserController extends Controller
         // Sans historique : suppression physique (jamais soi-même, SuperAdmin
         // réservé au SuperAdmin, jamais le dernier SuperAdmin).
         $this->authorize('delete', $user);
+        if ($refus = $this->refusContinuite($user, 'Suppression')) {
+            return $refus;
+        }
 
         $user->delete();
 
@@ -340,8 +365,11 @@ class UserController extends Controller
         $user = $this->trouverParIdentifiantPublic(User::class, $id);
 
         $this->authorize('bloquer', $user);
+        if ($refus = $this->refusContinuite($user, 'Blocage')) {
+            return $refus;
+        }
 
-        app(CycleDeVieComptes::class)->bloquer($user);
+        app(CycleDeVieComptes::class)->bloquer($user, auth()->user());
 
         return back()->with(
 
@@ -358,7 +386,7 @@ class UserController extends Controller
 
         $this->authorize('bloquer', $user);
 
-        app(CycleDeVieComptes::class)->debloquer($user);
+        app(CycleDeVieComptes::class)->debloquer($user, auth()->user());
 
         return back()->with(
 
@@ -376,9 +404,21 @@ class UserController extends Controller
 
         $this->authorize('desactiver', $user);
 
-        app(CycleDeVieComptes::class)->reactiver($user);
+        app(CycleDeVieComptes::class)->reactiver($user, auth()->user());
 
         return back()->with('success', 'Compte réactivé');
+    }
+
+    /** Lot K (A-24) : refus si le compte est le dernier titulaire actif d'un rôle de décision. */
+    private function refusContinuite(User $user, string $operation)
+    {
+        try {
+            app(\App\Organisation\ContinuiteOperations::class)->exigerPasDernierTitulaire($user, $user->getRoleNames()->all(), $operation);
+        } catch (\App\Organisation\RefusContinuite $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return null;
     }
 
     /** Supérieurs en fonction (pour le choix du supérieur remplacé). */

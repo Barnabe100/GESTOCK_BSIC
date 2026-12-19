@@ -2,6 +2,7 @@
 
 namespace App\Autorisation;
 
+use App\Comptes\JournalComptes;
 use App\Models\User;
 use App\Services\DesignationSuperieur;
 use Illuminate\Support\Facades\DB;
@@ -25,16 +26,22 @@ class CycleDeVieComptes
     {
     }
 
-    public function bloquer(User $cible): void
+    public function bloquer(User $cible, ?User $par = null): void
     {
-        // Point d'intégration C6 (lot L1) : journal des opérations sensibles (blocage).
-        $cible->forceFill(['bloque' => true, 'remember_token' => Str::random(60)])->save();
+        // Lot L1 (C6) : blocage journalisé, dans la même transaction.
+        DB::transaction(function () use ($cible, $par) {
+            $cible->forceFill(['bloque' => true, 'remember_token' => Str::random(60)])->save();
+            app(JournalComptes::class)->consigner($cible, 'blocage', $par);
+        });
     }
 
-    public function debloquer(User $cible): void
+    public function debloquer(User $cible, ?User $par = null): void
     {
-        // Point d'intégration C6 (lot L1) : journal des opérations sensibles (déblocage).
-        $cible->forceFill(['bloque' => false])->save();
+        // Lot L1 (C6) : déblocage journalisé.
+        DB::transaction(function () use ($cible, $par) {
+            $cible->forceFill(['bloque' => false])->save();
+            app(JournalComptes::class)->consigner($cible, 'deblocage', $par);
+        });
     }
 
     public function desactiver(User $cible, User $par): void
@@ -55,12 +62,18 @@ class CycleDeVieComptes
                 'desactive_par' => $par->id,
                 'remember_token' => Str::random(60),
             ])->save();
+
+            // Lot L1 (C6) : désactivation journalisée.
+            app(JournalComptes::class)->consigner($cible, 'desactivation', $par);
         });
     }
 
-    public function reactiver(User $cible): void
+    public function reactiver(User $cible, ?User $par = null): void
     {
-        // Point d'intégration C6 (lot L1) : journal des opérations sensibles (réactivation).
-        $cible->forceFill(['desactive_le' => null, 'desactive_par' => null])->save();
+        // Lot L1 (C6) : réactivation journalisée.
+        DB::transaction(function () use ($cible, $par) {
+            $cible->forceFill(['desactive_le' => null, 'desactive_par' => null])->save();
+            app(JournalComptes::class)->consigner($cible, 'reactivation', $par);
+        });
     }
 }

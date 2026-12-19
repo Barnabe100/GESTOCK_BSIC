@@ -195,8 +195,10 @@ class CircuitDemandesTest extends TestCase
         $l = $this->demande('attente_livraison');
         $this->actingAs($superAdmin)->from('/demandes')->post(route('demandes.livrer', $l))->assertSessionHas('success', 'Demande livrée');
         $p = $this->demande('preparation');
-        $this->actingAs($superAdmin)->delete(route('demandes.destroy', $p))->assertRedirect(route('demandes.index'));
+        // E2 (M-03) : l'archivage exige un motif, journalisé.
+        $this->actingAs($superAdmin)->delete(route('demandes.destroy', $p), ['motif_archivage' => 'Doublon de saisie'])->assertRedirect(route('demandes.index'));
         $this->assertTrue((bool) $p->fresh()->archiver);
+        $this->assertSame('Doublon de saisie', $p->historique()->where('action', 'archivage')->value('motif'));
     }
 
     // ---------------- Gardes d'état ----------------

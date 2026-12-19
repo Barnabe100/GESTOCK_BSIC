@@ -77,7 +77,7 @@ class MatriceAccesModulesTest extends TestCase
         }
     }
 
-    /** @dataProvider rolesEtPages */
+    #[\PHPUnit\Framework\Attributes\DataProvider('rolesEtPages')]
     public function test_acces_aux_pages_et_exports(string $role, string $url, bool $autorise): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);

@@ -19,12 +19,21 @@ class JournalCommandes
     public const NOUVELLE_SOUMISSION = 'nouvelle_soumission';
     public const REJET = 'rejet';
     public const VALIDATION = 'validation';
+    /** Lot I (E-02) : clôture d'une commande validée avec reliquat. */
+    public const SOLDE = 'solde';
+    /** Lot I (E-02) : clôture d'une commande validée sans réception. */
+    public const ANNULATION = 'annulation';
+    /** M-03 : archivage motivé d'une commande non validée. */
+    public const ARCHIVAGE = 'archivage';
 
     public const LIBELLES_ACTIONS = [
         self::SOUMISSION => 'Soumission pour validation',
         self::NOUVELLE_SOUMISSION => 'Nouvelle soumission après correction',
         self::REJET => 'Rejet par le validateur',
         self::VALIDATION => 'Validation',
+        self::SOLDE => 'Commande soldée (reliquat abandonné)',
+        self::ANNULATION => 'Commande annulée',
+        self::ARCHIVAGE => 'Archivage de la commande',
     ];
 
     public function consigner(Commande $commande, string $action, ?string $statutAvant, ?string $motif = null, ?array $donnees = null, ?User $auteur = null): HistoriqueCommande
@@ -39,7 +48,7 @@ class JournalCommandes
 
         $auteur ??= auth()->user();
 
-        return HistoriqueCommande::create([
+        $historique = HistoriqueCommande::create([
             'commande_id' => $commande->id,
             'action' => $action,
             'statut_avant' => $statutAvant,
@@ -50,6 +59,11 @@ class JournalCommandes
             'auteur' => $auteur ? trim($auteur->prenom.' '.$auteur->name) : null,
             'created_at' => now(),
         ]);
+
+        // Lot L2 (A-30) : notification après la validation de la transaction.
+        DB::afterCommit(fn () => rescue(fn () => app(\App\Notifications\Notificateur::class)->commande($historique)));
+
+        return $historique;
     }
 
     public function aDejaEteRejetee(Commande $commande): bool

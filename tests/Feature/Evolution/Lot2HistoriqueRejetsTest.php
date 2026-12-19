@@ -144,7 +144,7 @@ class Lot2HistoriqueRejetsTest extends TestCase
 
     // ---------------- 13 à 15 : un rejet à chaque niveau, puis correction ----------------
 
-    /** @dataProvider niveauxVersLeDemandeur */
+    #[\PHPUnit\Framework\Attributes\DataProvider('niveauxVersLeDemandeur')]
     public function test_13_14_15_rejet_correction_nouvelle_soumission(string $niveau, string $etape, string $libelle): void
     {
         $d = $this->nouvelleDemande();
@@ -369,8 +369,8 @@ class Lot2HistoriqueRejetsTest extends TestCase
 
     // ---------------- 23 et 24 : motif obligatoire (D5) ----------------
 
-    /** @dataProvider niveaux */
-    public function test_23_24_motif_vide_absent_ou_trop_long_refuse(string $niveau): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('niveaux')]
+    public function test_23_24_motif_vide_absent_ou_trop_long_refuse(string $niveau, string $etape = '', string $libelle = ''): void
     {
         $d = $this->nouvelleDemande();
         if ($niveau !== 'sup') {

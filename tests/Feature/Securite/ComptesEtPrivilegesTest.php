@@ -143,6 +143,9 @@ class ComptesEtPrivilegesTest extends TestCase
     {
         $admin = $this->compte('Admin');
         $u = $this->compte('Gestionnaire', ['agence_id' => Agence::factory()->create()->id]);
+        // Lot K (A-24) : un second Gestionnaire actif ; sinon la garde du dernier
+        // titulaire refuserait l'opération, qui n'est pas l'objet de ce test.
+        $this->compte('Gestionnaire');
 
         // Formulaire réel : section des habilitations transmise (marqueur), aucune
         // case de rôle cochée, case « supérieur » cochée (lot U, C8).
@@ -211,6 +214,9 @@ class ComptesEtPrivilegesTest extends TestCase
         $admin = $this->compte('Admin');
         $superAdmin = $this->compte('SuperAdmin');
         $cible = $this->compte('Gestionnaire');
+        // Lot K (A-24) : un second Gestionnaire actif ; sinon la garde du dernier
+        // titulaire refuserait l'opération, qui n'est pas l'objet de ce test.
+        $this->compte('Gestionnaire');
 
         $this->actingAs($dem)->patch(route('users.bloquer', $cible))->assertForbidden();
         $this->actingAs($admin)->patch(route('users.bloquer', $admin))->assertForbidden();

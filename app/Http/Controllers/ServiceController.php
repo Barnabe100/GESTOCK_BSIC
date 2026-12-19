@@ -16,7 +16,10 @@ class ServiceController extends Controller
         $services = Service::where('archiver', 0)
             ->latest()
             ->get();
-        return view('services.index', compact('services'));
+        // Lot J : services archivés, consultables et réactivables.
+        $archives = Service::with('departement')->where('archiver', 1)->orderBy('nom')->get();
+
+        return view('services.index', compact('services', 'archives'));
     }
 
     public function create()
@@ -70,24 +73,52 @@ class ServiceController extends Controller
 
         $service = Service::findOrFail($id);
 
+        // L1 (M-05, A-28) : modification journalisée (valeurs avant / après).
+
+        $avantModification = $service->only(['nom', 'departement_id', 'localisation']);
+
         $service->update([
             'nom' => $request->nom,
             'localisation' => $request->localisation,
             'departement_id' => $request->departement_id,
         ]);
 
+        app(\App\Parametrage\JournalReferentiels::class)->consignerModification($service, 'service', $avantModification, ['nom', 'departement_id', 'localisation']);
+
         return redirect()->route('services.index')
             ->with('success', 'Service modifié avec succès');
     }
 
+    /**
+     * Lot J (E-03, A-22) : archivage contrôlé (plus aucune suppression
+     * physique) ; refus motivé tant que des comptes actifs y sont rattachés.
+     */
     public function destroy($id)
     {
         $service = Service::findOrFail($id);
 
-        $service->delete();
+        try {
+            app(\App\Parametrage\ArchivageReferentiels::class)->archiverService($service, auth()->user());
+        } catch (\App\Parametrage\RefusArchivage $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('services.index')
-            ->with('success', 'Service supprimé avec succès');
+            ->with('success', 'Service archivé avec succès');
+    }
+
+    /** Lot J (A-22) : réactivation d'un service archivé (gerer-service). */
+    public function reactiver($id)
+    {
+        $service = Service::findOrFail($id);
+
+        try {
+            app(\App\Parametrage\ArchivageReferentiels::class)->reactiverService($service, auth()->user());
+        } catch (\App\Parametrage\RefusArchivage $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('services.index')->with('success', 'Service réactivé avec succès');
     }
 
     //Export Excel

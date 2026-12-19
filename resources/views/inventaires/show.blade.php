@@ -50,6 +50,9 @@
                     @if ($peutDecider)
                         <a href="{{ route('inventaires.validation', $inventaire) }}" class="btn btn-success"><i class="fas fa-check-double"></i> Examiner et décider</a>
                     @endif
+                    {{-- D-01d : état de l'inventaire (PDF et Excel). --}}
+                    <a href="{{ route('inventaires.etat.pdf', $inventaire) }}" class="btn btn-outline-danger" data-action="etat-pdf" target="_blank"><i class="fas fa-file-pdf"></i> État PDF</a>
+                    <a href="{{ route('inventaires.etat.excel', $inventaire) }}" class="btn btn-outline-success" data-action="etat-excel"><i class="fas fa-file-excel"></i> État Excel</a>
                     <a href="{{ route('inventaires.index') }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Retour</a>
                 </div>
 

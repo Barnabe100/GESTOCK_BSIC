@@ -145,6 +145,15 @@ Avant la mise en production des protections de stock (lot H2), un inventaire gé
 
 Après la validation, pour les articles comptés et régularisés : stock physique = registre = stock disponible. Chaque opération est tracée.
 
+Compléments de la version « finalisation 2026 » utiles à la reprise :
+
+- **Ordre recommandé** : déployer la version et appliquer toutes les migrations (dont H2e, vérifiée par `gestok:verifier-protections-base` = 0) **avant** de lancer l'inventaire de reprise ; aucune réception ni livraison pendant le comptage si possible.
+- **Reliquats de commandes** : l'écran de validation signale (bloc « Reliquats de commandes ») les articles inventoriés qui ont encore des quantités attendues sur des commandes validées non closes. Le validateur vérifie qu'aucune livraison physique n'a été rangée sans réception enregistrée ; sinon, la réception est enregistrée par le Gestionnaire avant la validation, ou la commande est soldée par le Validateur commande.
+- **État d'inventaire** : PDF et Excel depuis la fiche de l'inventaire (quantités et écarts figés, sans valorisation) ; à archiver avec le procès-verbal de reprise.
+- **Notifications** : la soumission est notifiée aux seuls validateurs d'inventaire qui n'ont pas participé ; la validation et le rejet sont notifiés au créateur et à l'auteur de la soumission.
+- **Continuité** : `gestok:continuite` (ou la page « Continuité ») signale un inventaire sans validateur distinct des participants ; attribuer le rôle `ValidateurInventaire` à une autre personne avant la soumission.
+- **Tableaux de bord** : le Contrôleur de stock et le Validateur d'inventaire disposent chacun d’un espace dédié : inventaires ouverts par statut et derniers validés (contrôleur) ; inventaires à examiner, ceux non décidables pour cause de participation, et validés du mois (validateur).
+
 ---
 
 ## Partie B : guide technique

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 
@@ -23,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // E1 : liens de pagination côté serveur au format de l'interface (Bootstrap 5).
+        Paginator::useBootstrapFive();
+
         // A2 : format d'affichage unique des dates (jj-mm-aaaa), voir App\Support\FormatDate.
         Blade::directive('dateJour', fn ($valeur) => "<?php echo e(\\App\\Support\\FormatDate::jour($valeur)); ?>");
         Blade::directive('dateHeure', fn ($valeur) => "<?php echo e(\\App\\Support\\FormatDate::jourHeure($valeur)); ?>");

@@ -35,6 +35,10 @@ class JournalDemandes
     public const NOUVELLE_SOUMISSION_FINALE = 'nouvelle_soumission_finale';
     public const LIVRAISON = 'livraison';
     public const RECEPTION = 'reception';
+    /** E2 (M-01, A-31 « N01 conservée et tracée ») : ligne ajoutée, modifiée ou retirée après la soumission. */
+    public const MODIFICATION_LIGNES = 'modification_lignes';
+    /** E2 (M-03) : archivage motivé par le SuperAdmin. */
+    public const ARCHIVAGE = 'archivage';
 
     public const REJETS = [self::REJET_SUPERIEUR, self::REJET_GESTIONNAIRE, self::REJET_FINAL];
 
@@ -53,6 +57,8 @@ class JournalDemandes
         self::REJET_FINAL => 'validation_finale',
         self::LIVRAISON => 'livraison',
         self::RECEPTION => 'reception',
+        self::MODIFICATION_LIGNES => 'demandeur',
+        self::ARCHIVAGE => 'administration',
     ];
 
     public const LIBELLES_ETAPES = [
@@ -62,6 +68,7 @@ class JournalDemandes
         'validation_finale' => 'Valideur final',
         'livraison' => 'Livraison',
         'reception' => 'Réception',
+        'administration' => 'Administration',
     ];
 
     public const LIBELLES_ACTIONS = [
@@ -78,6 +85,8 @@ class JournalDemandes
         self::REJET_FINAL => 'Rejet à la validation finale',
         self::LIVRAISON => 'Livraison',
         self::RECEPTION => 'Confirmation de réception',
+        self::MODIFICATION_LIGNES => 'Modification des articles après soumission',
+        self::ARCHIVAGE => 'Archivage de la demande',
     ];
 
     /** D5 : longueur maximale d'un motif de rejet ou de modification. */
@@ -101,7 +110,7 @@ class JournalDemandes
 
         $auteur ??= auth()->user();
 
-        return HistoriqueDemande::create([
+        $historique = HistoriqueDemande::create([
             'demande_id' => $demande->id,
             'action' => $action,
             'etape' => self::ETAPES[$action],
@@ -113,6 +122,12 @@ class JournalDemandes
             'auteur' => $auteur ? trim($auteur->prenom.' '.$auteur->name) : null,
             'created_at' => now(),
         ]);
+
+        // Lot L2 (A-30) : notification après la validation de la transaction
+        // (aucune notification si l'opération est annulée).
+        DB::afterCommit(fn () => rescue(fn () => app(\App\Notifications\Notificateur::class)->demande($historique)));
+
+        return $historique;
     }
 
     /**

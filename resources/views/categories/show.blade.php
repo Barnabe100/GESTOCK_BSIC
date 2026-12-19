@@ -23,7 +23,7 @@
                 </div>
 
                 {{-- Condition d'affichage de « Modifier » inchangée. --}}
-                @can('categorie-manage')
+                @can('gerer-stock')
                     <x-actions-fiche :retour="route('categories.index')" :modifier="route('categories.edit', $categorie->id)" />
                 @else
                     <x-actions-fiche :retour="route('categories.index')" />

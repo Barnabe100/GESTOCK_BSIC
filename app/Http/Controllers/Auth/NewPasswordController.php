@@ -59,12 +59,15 @@ class NewPasswordController extends Controller
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function ($user) use ($request) {
-                // Point d'intégration C6 (lot L1) : journal des réinitialisations.
                 $user->forceFill([
                     'password' => Hash::make($request->password),
                     'remember_token' => Str::random(60),
                     'force_password_change' => false,
                 ])->save();
+
+                // Lot L1 (C6) : réinitialisation par lien de courriel journalisée
+                // (le titulaire est l'auteur ; jamais le mot de passe).
+                app(\App\Comptes\JournalComptes::class)->consigner($user, 'reinitialisation_par_courriel', $user);
 
                 event(new PasswordReset($user));
 

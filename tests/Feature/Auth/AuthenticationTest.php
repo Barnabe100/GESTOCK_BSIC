@@ -50,6 +50,9 @@ class AuthenticationTest extends TestCase
         $response = $this->actingAs($user)->post('/logout');
 
         $this->assertGuest();
-        $response->assertRedirect('/');
+        // E1 (R22) : GESTOK renvoie explicitement vers la page de connexion
+        // après la déconnexion (AuthenticatedSessionController::destroy) ;
+        // le test Breeze d'origine attendait la racine « / ».
+        $response->assertRedirect('/login');
     }
 }

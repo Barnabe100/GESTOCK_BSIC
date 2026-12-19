@@ -204,10 +204,18 @@ class VisionneusePdfTest extends TestCase
     public function test_aucune_route_pdf_publique_ou_sans_controle_de_droit(): void
     {
         $routesPdf = collect(app('router')->getRoutes())->filter(fn ($r) => str_contains($r->uri(), 'pdf'));
-        $this->assertCount(11, $routesPdf); // C-B : + état des ajustements d'inventaire
+        $this->assertCount(12, $routesPdf); // C-B : + état des ajustements d'inventaire ; D-01d : + état d'un inventaire
         foreach ($routesPdf as $r) {
             $middlewares = $r->gatherMiddleware();
             $this->assertContains('auth', $middlewares, $r->uri());
+            if ($r->getName() === 'inventaires.etat.pdf') {
+                // D-01d : document d'UN inventaire, soumis au périmètre du module
+                // (accès au module + InventairePolicy::view dans le contrôleur ;
+                // refus d'un Demandeur vérifié par E6InventairesD01dTest).
+                $this->assertContains('can:viewAny,'.\App\Models\Inventaire::class, $middlewares, $r->uri());
+
+                continue;
+            }
             $this->assertContains('can:voir-etats', $middlewares, $r->uri());
             $this->assertArrayHasKey($r->getName(), self::GENERATEURS);
         }

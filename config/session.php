@@ -126,6 +126,21 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Sérialisation de la session (Laravel 13)
+    |--------------------------------------------------------------------------
+    |
+    | « json » : aucune désérialisation d'objet PHP (protection contre les
+    | chaînes de gadgets). GESTOK ne place que des chaînes et des tableaux en
+    | session ; les erreurs de validation sont reconstruites par le framework.
+    | Le passage de « php » à « json » invalide les sessions ouvertes : les
+    | utilisateurs se reconnectent après la mise à jour.
+    |
+    */
+
+    'serialization' => env('SESSION_SERIALIZATION', 'json'),
+
     'cookie' => env(
         'SESSION_COOKIE',
         Str::slug(env('APP_NAME', 'laravel'), '_').'_session'

@@ -61,12 +61,18 @@ class FournisseurController extends Controller
             'nom' => 'required',
         ]);
 
+        // L1 (M-05, A-28) : modification journalisée (valeurs avant / après).
+
+        $avantModification = $fournisseur->only(['nom', 'adresse', 'telephone', 'email']);
+
         $fournisseur->update([
             'nom' => $request->nom,
             'telephone' => $request->telephone,
             'email' => $request->email,
             'adresse' => $request->adresse,
         ]);
+
+        app(\App\Parametrage\JournalReferentiels::class)->consignerModification($fournisseur, 'fournisseur', $avantModification, ['nom', 'adresse', 'telephone', 'email']);
 
         return redirect()->route('fournisseurs.index')
             ->with('success', 'Fournisseur modifié');
@@ -80,9 +86,12 @@ class FournisseurController extends Controller
 
     public function destroy($id)
     {
-        Fournisseur::findOrFail($id)->update([
-            'archiver' => 1
-        ]);
+        $fournisseur = Fournisseur::findOrFail($id);
+        if (! $fournisseur->archiver) {
+            $fournisseur->forceFill(['archiver' => 1])->save();
+            // L1 (A-28) : archivage journalisé.
+            app(\App\Parametrage\JournalReferentiels::class)->consigner($fournisseur, 'fournisseur', 'archivage', ['archiver' => 0], ['archiver' => 1]);
+        }
 
         return redirect()->route('fournisseurs.index')
             ->with('success', 'Fournisseur archivé');
