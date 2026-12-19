@@ -76,7 +76,7 @@
                                         <a href="{{ route('articles.show', $article->id) }}" title="Détail" class="btn btn-info btn-sm"><i class="fas fa-eye"></i></a>
                                         <a href="{{ route('articles.edit', $article->id) }}" title="Editer" class="btn btn-warning btn-sm"><i class="fas fa-edit"></i></a>
                                         <button type="button" class="btn btn-secondary btn-sm btn-rebut" data-bs-toggle="modal" data-bs-target="#rebutModal" data-url="{{ route('articles.rebut', $article->id) }}" data-libelle="{{ $article->code }} — {{ $article->libelle }}" data-stock="{{ $article->stock_disponible }}" title="Mise au rebut"><i class="fas fa-archive"></i></button>
-                                        <button type="button" title="Supprimer" class="btn btn-danger btn-sm btn-supprimer" data-url="{{ route('articles.destroy', $article->id) }}"><i class="fas fa-trash"></i></button></td>
+                                        <button type="button" title="Archiver" class="btn btn-danger btn-sm btn-supprimer" data-url="{{ route('articles.destroy', $article->id) }}"><i class="fas fa-trash"></i></button></td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -129,6 +129,7 @@
     <form id="formSuppressionArticle" action="#" method="POST" class="d-none">
         @csrf
         @method('DELETE')
+        <input type="hidden" name="motif_archivage" value="">
     </form>
 
     <!-- ===================== MODAL GESTION DU STOCK ===================== -->
@@ -373,7 +374,7 @@
             $(document).on('click', '.btn-supprimer', function() {
                 const form = document.getElementById('formSuppressionArticle');
                 form.action = $(this).data('url');
-                confirmDelete(form);
+                confirmArchivage(form, 'Archiver l’article');
             });
 
             $(document).on('click', '.btn-stock', function() {

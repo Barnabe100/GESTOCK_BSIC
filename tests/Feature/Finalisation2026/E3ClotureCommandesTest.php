@@ -156,6 +156,48 @@ class E3ClotureCommandesTest extends TestCase
         $this->actingAs($consultant)->put(route('commandes.solder', $ouverte), ['motif_cloture' => 'x'])->assertForbidden();
     }
 
+    public function test_cloture_exige_le_role_et_la_permission_et_aucun_bouton_pour_le_superadmin(): void
+    {
+        $c = $this->commande([], 4, 1);
+
+        // Permission seule (sans le rôle) : refus.
+        $avecPermissionSeule = $this->compte(['Gestionnaire']);
+        $avecPermissionSeule->givePermissionTo('valider-commande');
+        $this->actingAs($avecPermissionSeule)->put(route('commandes.solder', $c), ['motif_cloture' => 'x'])->assertForbidden();
+
+        // SuperAdmin : ni droit ni bouton de clôture, ni bouton de réception (A1).
+        $superAdmin = $this->compte(['SuperAdmin']);
+        $actions = ActionsCommande::pour($superAdmin, $c->load('articles'));
+        $this->assertFalse($actions[ActionsCommande::SOLDER]);
+        $this->assertFalse($actions[ActionsCommande::ANNULER]);
+        $this->assertFalse($actions['receptionner']);
+        $this->actingAs($superAdmin)->get(route('commandes.show', $c))->assertOk()
+            ->assertDontSee('data-action="solder"', false)->assertDontSee('data-action="annuler"', false);
+
+        // Rôle seul (permission retirée au rôle) : refus.
+        $validateur = $this->compte(['ValidateurCommande']);
+        \Spatie\Permission\Models\Role::findByName('ValidateurCommande')->revokePermissionTo('valider-commande');
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->actingAs($validateur->fresh())->put(route('commandes.solder', $c), ['motif_cloture' => 'x'])->assertForbidden();
+        $this->assertSame('Prête pour validation', $c->fresh()->statut);
+    }
+
+    public function test_annulation_sans_mouvement_et_aucune_reception_ensuite(): void
+    {
+        $c = $this->commande();
+        $mouvements = MouvementStock::count();
+        $this->actingAs($this->compte(['ValidateurCommande']))->put(route('commandes.annuler', $c), ['motif_cloture' => 'Fournisseur défaillant'])
+            ->assertSessionHas('success');
+        $this->assertSame($mouvements, MouvementStock::count(), 'Aucun mouvement de stock lors d’une annulation.');
+
+        $gestionnaire = $this->compte(['Gestionnaire']);
+        $this->actingAs($gestionnaire)->from('/commandes')->put(route('commandes.livrer', $c), ['date_livraison' => now()->toDateString(),
+            'quantites' => [$c->articles()->first()->id => 1], 'jeton_reception' => (string) Str::uuid()])
+            ->assertSessionHas('error', CommandeController::MESSAGE_RECEPTION_COMMANDE_CLOSE);
+        $this->assertSame($mouvements, MouvementStock::count());
+        $this->assertSame([0, 4], [(int) $c->articles()->first()->quantite_livree, (int) $c->articles()->first()->quantite_restante]);
+    }
+
     public function test_compteurs_a_receptionner_excluent_les_commandes_closes(): void
     {
         $c = $this->commande([], 4, 1);

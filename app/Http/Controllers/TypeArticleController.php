@@ -138,13 +138,13 @@ class TypeArticleController extends Controller
             ->with('warning', $avertissement);
     }
 
-    public function destroy($id)
+    public function destroy(\Illuminate\Http\Request $request, $id)
     {
         $typeArticle = TypeArticle::findOrFail($id);
 
         // M-04 : refus si des articles actifs y sont rattachés ; journalisé.
         try {
-            app(\App\Parametrage\ArchivageReferentiels::class)->archiverTypeArticle($typeArticle, auth()->user());
+            app(\App\Parametrage\ArchivageReferentiels::class)->archiverTypeArticle($typeArticle, $request->input('motif_archivage'), auth()->user());
         } catch (\App\Parametrage\RefusArchivage $e) {
             return back()->with('error', $e->getMessage());
         }

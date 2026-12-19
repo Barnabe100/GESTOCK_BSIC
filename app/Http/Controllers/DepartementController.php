@@ -105,12 +105,12 @@ class DepartementController extends Controller
      * Lot J (E-03, A-22) : archivage contrôlé (plus aucune suppression
      * physique) ; refus motivé tant que le département est engagé.
      */
-    public function destroy($id)
+    public function destroy(\Illuminate\Http\Request $request, $id)
     {
         $departement = Departement::findOrFail($id);
 
         try {
-            app(\App\Parametrage\ArchivageReferentiels::class)->archiverDepartement($departement, auth()->user());
+            app(\App\Parametrage\ArchivageReferentiels::class)->archiverDepartement($departement, $request->input('motif_archivage'), auth()->user());
         } catch (\App\Parametrage\RefusArchivage $e) {
             return back()->with('error', $e->getMessage());
         }

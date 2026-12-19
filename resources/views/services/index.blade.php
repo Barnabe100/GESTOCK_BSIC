@@ -70,8 +70,9 @@
                                             style="display:inline-block">
                                             @csrf
                                             @method('DELETE')
+                                            <input type="hidden" name="motif_archivage" value="">
                                             <button type="button" title="Archiver" class="btn btn-danger btn-sm"
-                                                onclick="confirmDelete(this.form)">
+                                                onclick="confirmArchivage(this.form, 'Archiver le service')">
                                                 <i class="fas fa-trash"></i>
                                             </button>
                                         </form>

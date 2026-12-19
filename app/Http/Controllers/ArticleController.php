@@ -332,12 +332,12 @@ class ArticleController extends Controller
      * cours, commande ouverte, inventaire non validé) ; avertissement s'il
      * reste du stock. Journalisé.
      */
-    public function destroy($id)
+    public function destroy(\Illuminate\Http\Request $request, $id)
     {
         $article = Article::findOrFail($id);
 
         try {
-            $avertissement = app(\App\Parametrage\ArchivageReferentiels::class)->archiverArticle($article, auth()->user());
+            $avertissement = app(\App\Parametrage\ArchivageReferentiels::class)->archiverArticle($article, $request->input('motif_archivage'), auth()->user());
         } catch (\App\Parametrage\RefusArchivage $e) {
             return back()->with('error', $e->getMessage());
         }

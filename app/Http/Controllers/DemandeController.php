@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ListesPaginees;
+
 use App\Demandes\JournalDemandes;
 
 use App\Models\Demande;
@@ -40,9 +42,10 @@ class DemandeController extends Controller
     }
 
 
-    public function index()
+    public function index(Request $request)
     {
         $estMesDemandes = false;
+        $filtres = ListesPaginees::filtres($request);
         $user_id = Auth::user()->id;
         $user = Auth::user();
         if ($user->hasRole(['Gestionnaire', 'SuperAdmin'])) {
@@ -51,14 +54,16 @@ class DemandeController extends Controller
                 'validation_superieur',
                 1
             )
-                ->ordreChronologique()
-                ->get();
-            return view('demandes.index', compact('demandes'));
+                ->ordreChronologique();
+            // Point 3 : pagination et filtres côté serveur (volume non borné).
+            $demandes = ListesPaginees::paginer(ListesPaginees::filtrerDemandes($demandes, $filtres));
+            return view('demandes.index', compact('demandes', 'filtres'));
         } else {
             // Socle des droits (N-04) : les demandes de l'utilisateur (user_id), et
             // non la demande dont l'identifiant est égal au sien.
-            $demandes = Demande::with(['user', 'articles.article'])->where('archiver', 0)->where('user_id', $user_id)->ordreChronologique()->get();
-            return view('demandes.index', compact('demandes', 'estMesDemandes'));
+            $demandes = ListesPaginees::paginer(ListesPaginees::filtrerDemandes(
+                Demande::with(['user', 'articles.article'])->where('archiver', 0)->where('user_id', $user_id)->ordreChronologique(), $filtres));
+            return view('demandes.index', compact('demandes', 'estMesDemandes', 'filtres'));
         }
     }
 
@@ -77,8 +82,9 @@ class DemandeController extends Controller
     }*/
 
 
-    public function mesDemandes()
+    public function mesDemandes(Request $request)
     {
+        $filtres = ListesPaginees::filtres($request);
         $demandes = Demande::with([
             'user',
             'user.agence',
@@ -86,14 +92,15 @@ class DemandeController extends Controller
         ])
             ->where('user_id', auth()->id())
             ->where('archiver', 0)
-            ->ordreChronologique()
-            ->get();
+            ->ordreChronologique();
+        $demandes = ListesPaginees::paginer(ListesPaginees::filtrerDemandes($demandes, $filtres));
 
         return view(
             'demandes.index',
             [
                 'demandes' => $demandes,
-                'estMesDemandes' => true
+                'estMesDemandes' => true,
+                'filtres' => $filtres,
             ]
         );
     }
@@ -102,9 +109,10 @@ class DemandeController extends Controller
 
 
     //Demandes collegues
-    public function demandesOrganisation()
+    public function demandesOrganisation(Request $request)
     {
         $user = auth()->user();
+        $filtres = ListesPaginees::filtres($request);
 
         // N01 (décision validée) : tout membre d'une entité consulte les
         // demandes de son entité, quel que soit son rôle, brouillons compris.
@@ -117,12 +125,10 @@ class DemandeController extends Controller
             ->where('archiver', 0)
             // N03 : même entité de validation (type explicite de l'entité).
             ->whereHas('user', fn ($q) => User::filtrerMemeEntite($q, $user))
-            ->ordreChronologique()
-            ->get();
+            ->ordreChronologique();
+        $demandes = ListesPaginees::paginer(ListesPaginees::filtrerDemandes($demandes, $filtres));
 
-
-
-        return view('demandes.indexOrganisation', compact('demandes'));
+        return view('demandes.indexOrganisation', compact('demandes', 'filtres'));
     }
 
     public function indexGestionnaire()
@@ -236,8 +242,9 @@ class DemandeController extends Controller
                     'statut',
                     'Livrée - Demande clôturée'
                 )
-                ->ordreChronologique()
-                ->get();
+                ->ordreChronologique();
+            // Point 3 : historique paginé côté serveur (onglet « Réceptionnées »).
+            $cloturees = ListesPaginees::paginer($cloturees, 'page_cloturees', 'cloturees');
 
             return view(
                 'demandes.gestionnaire',
@@ -290,8 +297,9 @@ class DemandeController extends Controller
                 'archiver',
                 0
             )
-            ->ordreChronologique()
-            ->get();
+            ->ordreChronologique();
+        // Point 3 : historique paginé côté serveur (onglet « Validées »).
+        $validees = ListesPaginees::paginer($validees, 'page_validees', 'validees');
 
         // Anomalie C : rejets ACTUELS du niveau supérieur, dans son périmètre
         // (journal), au lieu de l'ancien statut « Rejetée » jamais écrit.
@@ -1194,8 +1202,9 @@ class DemandeController extends Controller
                 'archiver',
                 0
             )
-            ->ordreChronologique()
-            ->get();
+            ->ordreChronologique();
+        // Point 3 : historique paginé côté serveur (onglet « Validées »).
+        $validees = ListesPaginees::paginer($validees, 'page_validees', 'validees');
 
         $rejetees = Demande::with(
             'user',

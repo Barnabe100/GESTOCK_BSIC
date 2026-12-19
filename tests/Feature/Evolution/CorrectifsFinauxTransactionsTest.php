@@ -15,25 +15,27 @@ use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
+use Tests\Support\ExigeBaseDeTestIsolee;
 use Tests\TestCase;
 use Tests\Support\EtatStockHistorique;
 
 /**
  * Mission corrective finale, scénarios nécessitant des transactions VALIDÉES
- * (base locale jetable gestok_test uniquement) :
+ * (base de test locale et jetable uniquement) :
  * - 17 : migration D2 appliquée à des mouvements existants ;
  * - 22 : D3, stock modifié par une autre connexion pendant l'attribution.
  */
 class CorrectifsFinauxTransactionsTest extends TestCase
 {
     use DatabaseMigrations;
+    use ExigeBaseDeTestIsolee;
 
     private const MIGRATION_D2 = '2026_11_29_000006_tracer_l_origine_des_mouvements_de_stock';
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->assertSame('gestok_test', config('database.connections.mysql.database'));
+        $this->exigerBaseDeTestIsolee();
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 

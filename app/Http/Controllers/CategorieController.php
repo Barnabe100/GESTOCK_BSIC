@@ -79,13 +79,13 @@ class CategorieController extends Controller
             ->with('success', 'Catégorie modifiée avec succès');
     }
 
-    public function destroy($id)
+    public function destroy(\Illuminate\Http\Request $request, $id)
     {
         $categorie = Categorie::findOrFail($id);
 
         // M-04 : refus si des articles actifs y sont rattachés ; journalisé.
         try {
-            app(\App\Parametrage\ArchivageReferentiels::class)->archiverCategorie($categorie, auth()->user());
+            app(\App\Parametrage\ArchivageReferentiels::class)->archiverCategorie($categorie, $request->input('motif_archivage'), auth()->user());
         } catch (\App\Parametrage\RefusArchivage $e) {
             return back()->with('error', $e->getMessage());
         }

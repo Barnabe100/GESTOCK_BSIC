@@ -31,6 +31,9 @@ class E4OrganisationEtReferentielsTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Motif d'archivage, désormais obligatoire pour tout référentiel. */
+    private const MOTIF = ['motif_archivage' => 'Référentiel devenu sans objet'];
+
     private const CLES = [
         'departements_agence_id_foreign' => ['departements', 'agence_id', 'agences'],
         'services_departement_id_foreign' => ['services', 'departement_id', 'departements'],
@@ -67,15 +70,15 @@ class E4OrganisationEtReferentielsTest extends TestCase
         $service = Service::factory()->create(['departement_id' => $departement->id]);
         $agent = User::factory()->create(['departement_id' => $departement->id, 'service_id' => $service->id]);
 
-        $this->actingAs($this->admin)->from(route('departements.index'))->delete(route('departements.destroy', $departement->id))
+        $this->actingAs($this->admin)->from(route('departements.index'))->delete(route('departements.destroy', $departement->id), self::MOTIF)
             ->assertSessionHas('error', fn ($m) => str_contains($m, '1 compte(s) actif(s)') && str_contains($m, '1 service(s) actif(s)'));
         $this->assertDatabaseHas('departements', ['id' => $departement->id, 'archiver' => 0]);
 
         // Service engagé : refus ; agent réaffecté : archivage du service, puis du département.
-        $this->actingAs($this->admin)->from(route('services.index'))->delete(route('services.destroy', $service->id))->assertSessionHas('error');
+        $this->actingAs($this->admin)->from(route('services.index'))->delete(route('services.destroy', $service->id), self::MOTIF)->assertSessionHas('error');
         $agent->forceFill(['departement_id' => null, 'service_id' => null])->save();
-        $this->actingAs($this->admin)->delete(route('services.destroy', $service->id))->assertRedirect(route('services.index'));
-        $this->actingAs($this->admin)->delete(route('departements.destroy', $departement->id))->assertRedirect(route('departements.index'));
+        $this->actingAs($this->admin)->delete(route('services.destroy', $service->id), self::MOTIF)->assertRedirect(route('services.index'));
+        $this->actingAs($this->admin)->delete(route('departements.destroy', $departement->id), self::MOTIF)->assertRedirect(route('departements.index'));
 
         $this->assertDatabaseHas('departements', ['id' => $departement->id, 'archiver' => 1]);
         $this->assertDatabaseHas('services', ['id' => $service->id, 'archiver' => 1]);
@@ -113,7 +116,7 @@ class E4OrganisationEtReferentielsTest extends TestCase
         $demande = Demande::factory()->create(['statut' => 'En attente gestionnaire', 'validation_superieur' => 1]);
         $ligne = ArticleDemande::factory()->create(['demande_id' => $demande->id, 'article_id' => $article->id, 'quantite' => 2]);
 
-        $this->actingAs($this->gestionnaire)->from(route('articles.index'))->delete(route('articles.destroy', $article->id))
+        $this->actingAs($this->gestionnaire)->from(route('articles.index'))->delete(route('articles.destroy', $article->id), self::MOTIF)
             ->assertSessionHas('error', fn ($m) => str_contains($m, '1 demande(s) en cours'));
         $this->assertSame(0, (int) $article->fresh()->archiver);
 
@@ -121,12 +124,12 @@ class E4OrganisationEtReferentielsTest extends TestCase
         $commande = Commande::forceCreate(['numero_bon_commande' => 'BC-'.Str::random(6), 'date' => '2026-11-01', 'montant' => 100,
             'fournisseur_id' => Fournisseur::factory()->create()->id, 'statut' => 'Prête pour validation', 'validation' => 1, 'livraison' => 0, 'archiver' => 0]);
         ArticleCommande::create(['commande_id' => $commande->id, 'article_id' => $article->id, 'quantite' => 1, 'prix_unitaire' => 100, 'quantite_livree' => 0, 'quantite_restante' => 1]);
-        $this->actingAs($this->gestionnaire)->from(route('articles.index'))->delete(route('articles.destroy', $article->id))
+        $this->actingAs($this->gestionnaire)->from(route('articles.index'))->delete(route('articles.destroy', $article->id), self::MOTIF)
             ->assertSessionHas('error', fn ($m) => str_contains($m, '1 commande(s) ouverte(s)'));
 
         $commande->forceFill(['statut' => Commande::STATUT_ANNULEE])->save();
         $stock = (int) $article->fresh()->stock_disponible;
-        $this->actingAs($this->gestionnaire)->delete(route('articles.destroy', $article->id))
+        $this->actingAs($this->gestionnaire)->delete(route('articles.destroy', $article->id), self::MOTIF)
             ->assertRedirect(route('articles.index'))->assertSessionHas('warning', fn ($m) => str_contains($m, '6 unité(s) en stock'));
         $this->assertSame(1, (int) $article->fresh()->archiver);
         $this->assertSame($stock, (int) $article->fresh()->stock_disponible, 'Archivage sans écriture de stock.');
@@ -139,14 +142,14 @@ class E4OrganisationEtReferentielsTest extends TestCase
         $type = TypeArticle::factory()->create();
         $article = EtatStockHistorique::fabrique(['stock_disponible' => 0, 'categorie_id' => $categorie->id, 'type_article_id' => $type->id]);
 
-        $this->actingAs($this->gestionnaire)->from(route('categories.index'))->delete(route('categories.destroy', $categorie->id))
+        $this->actingAs($this->gestionnaire)->from(route('categories.index'))->delete(route('categories.destroy', $categorie->id), self::MOTIF)
             ->assertSessionHas('error', fn ($m) => str_contains($m, '1 article(s) actif(s)'));
-        $this->actingAs($this->gestionnaire)->from(route('type-articles.index'))->delete(route('type-articles.destroy', $type->id))
+        $this->actingAs($this->gestionnaire)->from(route('type-articles.index'))->delete(route('type-articles.destroy', $type->id), self::MOTIF)
             ->assertSessionHas('error', fn ($m) => str_contains($m, '1 article(s) actif(s)'));
 
-        $this->actingAs($this->gestionnaire)->delete(route('articles.destroy', $article->id))->assertSessionHas('success');
-        $this->actingAs($this->gestionnaire)->delete(route('categories.destroy', $categorie->id))->assertSessionHas('success');
-        $this->actingAs($this->gestionnaire)->delete(route('type-articles.destroy', $type->id))->assertSessionHas('success');
+        $this->actingAs($this->gestionnaire)->delete(route('articles.destroy', $article->id), self::MOTIF)->assertSessionHas('success');
+        $this->actingAs($this->gestionnaire)->delete(route('categories.destroy', $categorie->id), self::MOTIF)->assertSessionHas('success');
+        $this->actingAs($this->gestionnaire)->delete(route('type-articles.destroy', $type->id), self::MOTIF)->assertSessionHas('success');
         $this->assertSame(1, (int) $categorie->fresh()->archiver);
         $this->assertSame(1, (int) $type->fresh()->archiver);
         $this->assertEqualsCanonicalizing(['article', 'categorie', 'type_article'], HistoriqueReferentiel::pluck('objet_type')->all());
@@ -155,7 +158,7 @@ class E4OrganisationEtReferentielsTest extends TestCase
     public function test_journal_des_referentiels_immuable(): void
     {
         $categorie = Categorie::factory()->create();
-        $this->actingAs($this->gestionnaire)->delete(route('categories.destroy', $categorie->id));
+        $this->actingAs($this->gestionnaire)->delete(route('categories.destroy', $categorie->id), self::MOTIF);
         $trace = HistoriqueReferentiel::sole();
 
         $this->expectException(\LogicException::class);

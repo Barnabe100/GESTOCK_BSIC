@@ -27,21 +27,48 @@ use Illuminate\Support\Facades\DB;
  *   s'il leur reste du stock, qui reste comptabilisé.
  * - Catégories et types : refus s'ils portent encore des articles actifs.
  *
- * Chaque archivage et chaque réactivation est journalisé (JournalReferentiels).
+ * Chaque archivage exige un MOTIF (obligatoire, contrôlé côté serveur, non
+ * vide une fois les espaces retirés, 1 000 caractères au plus) consigné au
+ * journal ; chaque réactivation est journalisée (sans motif obligatoire).
+ * Le motif est contrôlé AVANT toute écriture : un refus ne laisse aucune
+ * modification.
  */
 class ArchivageReferentiels
 {
+    public const MESSAGE_MOTIF_OBLIGATOIRE = 'Le motif de l’archivage est obligatoire.';
+
+    public const LONGUEUR_MAX_MOTIF = 1000;
+
     public function __construct(private JournalReferentiels $journal)
     {
+    }
+
+    /**
+     * Motif d'archivage nettoyé ; refus s'il est absent, vide (espaces
+     * compris) ou trop long.
+     */
+    public static function exigerMotif(mixed $motif): string
+    {
+        $motif = is_string($motif) ? trim($motif) : '';
+        if ($motif === '') {
+            throw new RefusArchivage(self::MESSAGE_MOTIF_OBLIGATOIRE);
+        }
+        if (mb_strlen($motif) > self::LONGUEUR_MAX_MOTIF) {
+            throw new RefusArchivage('Le motif de l’archivage ne doit pas dépasser 1 000 caractères.');
+        }
+
+        return $motif;
     }
 
     // ------------------------------------------------------------------
     // Départements et services
     // ------------------------------------------------------------------
 
-    public function archiverDepartement(Departement $departement, ?User $par = null): void
+    public function archiverDepartement(Departement $departement, mixed $motif, ?User $par = null): void
     {
-        DB::transaction(function () use ($departement, $par) {
+        $motif = self::exigerMotif($motif);
+
+        DB::transaction(function () use ($departement, $motif, $par) {
             $d = Departement::whereKey($departement->id)->lockForUpdate()->firstOrFail();
             if ($d->archiver) {
                 return;
@@ -60,7 +87,7 @@ class ArchivageReferentiels
             }
 
             $d->forceFill(['archiver' => 1])->save();
-            $this->journal->consigner($d, 'departement', 'archivage', ['archiver' => 0], ['archiver' => 1], null, $par);
+            $this->journal->consigner($d, 'departement', 'archivage', ['archiver' => 0], ['archiver' => 1], $motif, $par);
         });
     }
 
@@ -80,9 +107,11 @@ class ArchivageReferentiels
         });
     }
 
-    public function archiverService(Service $service, ?User $par = null): void
+    public function archiverService(Service $service, mixed $motif, ?User $par = null): void
     {
-        DB::transaction(function () use ($service, $par) {
+        $motif = self::exigerMotif($motif);
+
+        DB::transaction(function () use ($service, $motif, $par) {
             $s = Service::whereKey($service->id)->lockForUpdate()->firstOrFail();
             if ($s->archiver) {
                 return;
@@ -93,7 +122,7 @@ class ArchivageReferentiels
             }
 
             $s->forceFill(['archiver' => 1])->save();
-            $this->journal->consigner($s, 'service', 'archivage', ['archiver' => 0], ['archiver' => 1], null, $par);
+            $this->journal->consigner($s, 'service', 'archivage', ['archiver' => 0], ['archiver' => 1], $motif, $par);
         });
     }
 
@@ -151,9 +180,11 @@ class ArchivageReferentiels
      * Archive un article non engagé. Renvoie un avertissement si du stock
      * demeure (l'article reste comptabilisé dans le stock et les états).
      */
-    public function archiverArticle(Article $article, ?User $par = null): ?string
+    public function archiverArticle(Article $article, mixed $motif, ?User $par = null): ?string
     {
-        return DB::transaction(function () use ($article, $par) {
+        $motif = self::exigerMotif($motif);
+
+        return DB::transaction(function () use ($article, $motif, $par) {
             $a = Article::whereKey($article->id)->lockForUpdate()->firstOrFail();
             if ($a->archiver) {
                 return null;
@@ -166,7 +197,7 @@ class ArchivageReferentiels
             // Archivage seul : aucune colonne de stock ni de coût n'est écrite.
             Article::whereKey($a->id)->update(['archiver' => 1]);
             $a->archiver = 1;
-            $this->journal->consigner($a, 'article', 'archivage', ['archiver' => 0], ['archiver' => 1, 'stock_disponible' => (int) $a->stock_disponible], null, $par);
+            $this->journal->consigner($a, 'article', 'archivage', ['archiver' => 0], ['archiver' => 1, 'stock_disponible' => (int) $a->stock_disponible], $motif, $par);
 
             return (int) $a->stock_disponible > 0
                 ? "Attention : l’article « {$a->libelle} » a encore {$a->stock_disponible} unité(s) en stock. Il n’apparaît plus au catalogue des demandes, mais son stock reste comptabilisé dans les états."
@@ -174,9 +205,11 @@ class ArchivageReferentiels
         });
     }
 
-    public function archiverCategorie(Categorie $categorie, ?User $par = null): void
+    public function archiverCategorie(Categorie $categorie, mixed $motif, ?User $par = null): void
     {
-        DB::transaction(function () use ($categorie, $par) {
+        $motif = self::exigerMotif($motif);
+
+        DB::transaction(function () use ($categorie, $motif, $par) {
             $c = Categorie::whereKey($categorie->id)->lockForUpdate()->firstOrFail();
             if ($c->archiver) {
                 return;
@@ -187,13 +220,15 @@ class ArchivageReferentiels
             }
 
             $c->forceFill(['archiver' => 1])->save();
-            $this->journal->consigner($c, 'categorie', 'archivage', ['archiver' => 0], ['archiver' => 1], null, $par);
+            $this->journal->consigner($c, 'categorie', 'archivage', ['archiver' => 0], ['archiver' => 1], $motif, $par);
         });
     }
 
-    public function archiverTypeArticle(TypeArticle $type, ?User $par = null): void
+    public function archiverTypeArticle(TypeArticle $type, mixed $motif, ?User $par = null): void
     {
-        DB::transaction(function () use ($type, $par) {
+        $motif = self::exigerMotif($motif);
+
+        DB::transaction(function () use ($type, $motif, $par) {
             $t = TypeArticle::whereKey($type->id)->lockForUpdate()->firstOrFail();
             if ($t->archiver) {
                 return;
@@ -204,7 +239,7 @@ class ArchivageReferentiels
             }
 
             $t->forceFill(['archiver' => 1])->save();
-            $this->journal->consigner($t, 'type_article', 'archivage', ['archiver' => 0], ['archiver' => 1], null, $par);
+            $this->journal->consigner($t, 'type_article', 'archivage', ['archiver' => 0], ['archiver' => 1], $motif, $par);
         });
     }
 }

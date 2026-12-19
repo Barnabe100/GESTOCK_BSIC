@@ -14,8 +14,10 @@
             </div>
 
             <div class="card-body">
+                @include('demandes.partials.filtres_liste', ['route' => url()->current()])
                 <div class="table-responsive">
-                    <table class="table table-bordered table-striped datatable">
+                    {{-- Point 3 : liste paginée et filtrée côté serveur (plus de DataTables). --}}
+                    <table class="table table-bordered table-striped">
                         <thead style="background:#c3c3ee">
                             <tr>
                                 <th>#</th>
@@ -31,7 +33,7 @@
                         <tbody>
                             @foreach ($demandes as $key => $demande)
                                 <tr>
-                                    <td>{{ $key + 1 }}</td>
+                                    <td>{{ $demandes->firstItem() + $key }}</td>
                                     <td>{{ $demande->objet }}</td>
                                     <td data-order="{{ $demande->date }}">@dateJour($demande->date)</td>
                                     <td>{{ ($demande->user->prenom ?? '') . ' ' . ($demande->user->name ?? '') }}</td>
@@ -93,6 +95,10 @@
                         </tbody>
                     </table>
                 </div>
+            <div class="d-flex justify-content-between align-items-center mt-2" data-pagination="demandes">
+                <small class="text-muted">{{ $demandes->total() }} demande(s)@if ($demandes->total() > 0) — {{ $demandes->firstItem() }} à {{ $demandes->lastItem() }}@endif</small>
+                {{ $demandes->links() }}
+            </div>
             </div>
         </div>
     </div>

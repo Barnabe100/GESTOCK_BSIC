@@ -100,9 +100,10 @@
 
                                             @csrf
                                             @method('DELETE')
+                                            <input type="hidden" name="motif_archivage" value="">
 
                                             <button type="button" class="btn btn-danger btn-sm" title="Archiver"
-                                                onclick="confirmDelete(this.form)">
+                                                onclick="confirmArchivage(this.form, 'Archiver le type d’article')">
 
                                                 <i class="fas fa-trash"></i>
 

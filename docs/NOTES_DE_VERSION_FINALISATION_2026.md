@@ -60,6 +60,14 @@ Branche `feature/gestok-finalisation-globale-dec2026`, partie de `23ef22e`. Proc
 - Relances quotidiennes des demandes en retard (`gestok:relances`, planifiée les jours ouvrés à 07:45) : une par jour et par dossier, **aucune clôture automatique**.
 - Courriel facultatif, désactivé par défaut (`GESTOK_NOTIFICATIONS_COURRIEL`).
 
+## Mission complémentaire (levée des arbitrages)
+
+- **Archivage des référentiels** (articles, catégories, types d'article, départements, services) : **motif obligatoire**, contrôlé côté serveur (vide ou espaces refusés, 1 000 caractères au plus), consigné au journal des référentiels avec l'auteur, la date, le référentiel, l'enregistrement et l'action ; refus sans aucune modification ; réactivation toujours tracée, sans motif obligatoire.
+- **Clôture des commandes** : vérifiée conforme à A-18 (Validateur commande, rôle et permission `valider-commande` exigés) ; pas de SuperAdmin ; A1 inchangée ; tests complétés.
+- **Listes des demandes** (toutes les demandes, mes demandes, demandes de l'entité, onglets « Réceptionnées » et « Validées ») : pagination côté serveur (50 par page) et filtres exécutés en base (recherche numéro/objet, statut, période), périmètres inchangés.
+- **Tests liés au nom de la base** : remplacement du nom figé `gestok_test` par la règle d'isolement des bases de test (suffixe `_test`, environnement `testing`).
+- **Sessions JSON** : conséquences et consignes de reconnexion détaillées dans la procédure de déploiement (§ 2 bis).
+
 ## Nouvelles migrations
 
 | Migration | Objet |
@@ -71,9 +79,9 @@ Branche `feature/gestok-finalisation-globale-dec2026`, partie de `23ef22e`. Proc
 
 ## Arbitrages conservateurs (à confirmer par le métier)
 
-1. Clôture des commandes réservée au Validateur commande (pas au SuperAdmin).
-2. Archivage des référentiels journalisé, sans motif obligatoire ; archivage des demandes et commandes avec motif obligatoire.
+1. Clôture des commandes réservée au Validateur commande (pas au SuperAdmin) — conforme à la recommandation A-18 de la feuille de route, qui y figure encore comme arbitrage ouvert : confirmation formelle souhaitée.
+2. ~~Archivage des référentiels sans motif obligatoire~~ : **levé** — motif obligatoire pour tout archivage de référentiel (mission complémentaire).
 3. Statut « En attente accord demandeur » conservé ; seule la suppression directe d'une ligne de demande (`destroyArticle`) est retirée.
-4. Listes DataTables conservées côté navigateur, sauf le journal des mouvements (paginé côté serveur).
+4. Listes historiques des demandes et journal des mouvements paginés côté serveur ; commandes, articles et référentiels conservés côté navigateur (volume borné, nombre de requêtes constant vérifié).
 5. Alertes de continuité sur une page dédiée, hors tableaux de bord R-4.
 6. Spatie Permission maintenu en 6.x.

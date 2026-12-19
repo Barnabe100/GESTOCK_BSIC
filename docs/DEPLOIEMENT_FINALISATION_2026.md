@@ -28,12 +28,21 @@ SESSION_SERIALIZATION=json
 GESTOK_NOTIFICATIONS_COURRIEL=false
 ```
 
-- `SESSION_SERIALIZATION=json` (défaut) : durcissement de Laravel 13. **Conséquence : toutes les sessions ouvertes avant la mise à jour sont invalidées** ; les utilisateurs devront se reconnecter.
+- `SESSION_SERIALIZATION=json` (défaut) : durcissement de Laravel 13 (les sessions ne sont plus désérialisées en objets PHP). **Conséquence : toutes les sessions ouvertes avant la mise à jour sont invalidées.** Voir le § 2 bis.
+
+### 2 bis. Sessions : conséquences pour les utilisateurs
+
+- **Ce qui se passe** : une session ouverte avec l'ancienne version (format PHP) n'est pas relue au format JSON ; elle est simplement ignorée, **sans erreur**. L'utilisateur arrive sur la page de connexion et se reconnecte avec son identifiant et son mot de passe habituels. Ce comportement est couvert par le test `F6SessionsJsonTest`.
+- **Tous les utilisateurs sont concernés** : GESTOK ne propose pas la connexion persistante (« se souvenir de moi »), aucun utilisateur n'est donc reconnecté automatiquement.
+- **Ce qui est perdu** : uniquement l'état de navigation de la session en cours (connexion, jeton du formulaire, messages affichés une fois, page demandée avant connexion). Un formulaire laissé ouvert avant la mise à jour et envoyé après sera refusé (session expirée) et devra être ressaisi.
+- **Ce qui n'est pas touché** : aucune donnée métier ni donnée de compte n'est stockée en session. Demandes, commandes, stocks, mouvements, inventaires, comptes, rôles et mots de passe sont en base et ne sont pas modifiés par ce changement.
+- **Aucune action technique** n'est nécessaire sur les fichiers ou la table des sessions : les anciennes sessions expirent d'elles-mêmes. Ne pas revenir à `SESSION_SERIALIZATION=php` pour éviter la reconnexion.
+- **Message à diffuser** avant l'intervention (§ 3) : « Après la mise à jour du [date], vous devrez vous reconnecter à GESTOK. Enregistrez vos saisies en cours avant [heure]. »
 - `GESTOK_NOTIFICATIONS_COURRIEL=true` n'a de sens qu'une fois la messagerie (`MAIL_*`) configurée et testée. Sinon, les notifications restent internes (cloche et page « Notifications »).
 
 ## 3. Sauvegarde (obligatoire)
 
-1. Prévenir les utilisateurs ; choisir une plage sans activité.
+1. Prévenir les utilisateurs (message du § 2 bis : reconnexion obligatoire après la mise à jour, saisies en cours à enregistrer avant l'heure annoncée) ; choisir une plage sans activité.
 2. Mettre l'application en maintenance : `php artisan down`.
 3. Sauvegarder la base complète, avec routines et déclencheurs :
 
@@ -182,11 +191,13 @@ php artisan gestok:stock:diagnostic-coherence --csv=diagnostic_coherence.csv --m
 
 Contrôles fonctionnels avec un compte de test habilité :
 
-1. Connexion, page « Mon compte », changement de mot de passe.
+1. Reconnexion d'un compte qui était connecté avant la mise à jour (retour à la page de connexion sans erreur, puis accès normal) ; page « Mon compte », changement de mot de passe.
 2. Tableau de bord de chaque rôle (aucune erreur).
 3. Création et soumission d'une demande ; validation par le supérieur ; notification reçue par le Gestionnaire.
 4. Commande : soumission, validation, réception par le Gestionnaire (A1) ; journal des mouvements filtré.
 5. Un état de stock et un état des demandes en PDF et en Excel ; état d'inventaire PDF/Excel si un inventaire existe.
+   - Archivage d'un référentiel de test : refus sans motif, puis archivage avec motif visible au journal d'audit.
+   - Listes des demandes : pagination et filtres (recherche, statut, période).
 6. Journal d'audit (SuperAdmin), page « Continuité » (administration).
 
 ## 9. Conditions de remise en service
@@ -197,10 +208,12 @@ La remise en service (`php artisan up`) n'est autorisée que si **toutes** les c
 - aucune migration en attente ; `gestok:verifier-protections-base` = 0 ;
 - `gestok:verifier-prerequis` = 0 ;
 - aucune alerte critique de `gestok:continuite` (ou alerte acceptée par écrit par le responsable) ;
-- contrôles fonctionnels du § 8 réussis ;
+- contrôles fonctionnels du § 8 réussis, reconnexion comprise ;
 - aucune erreur nouvelle dans `storage/logs/laravel.log`.
 
 Sinon : laisser l'application en maintenance, analyser ; en dernier recours, restaurer la sauvegarde **et** le code précédent ensemble (la version Laravel 10 ne doit pas fonctionner sur un schéma partiellement migré sans analyse).
+
+Après la remise en service, rappeler aux utilisateurs qu'ils doivent se reconnecter (§ 2 bis).
 
 ## 10. Tâche planifiée et messagerie (après remise en service)
 

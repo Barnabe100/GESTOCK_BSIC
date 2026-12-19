@@ -85,8 +85,9 @@
                                                     <i class="fas fa-trash"></i>
                                             </button> --}}
 
-                                            <button type="button" title="Supprimer" class="btn btn-danger btn-sm"
-                                                onclick="confirmDelete(this.form)">
+                                            <input type="hidden" name="motif_archivage" value="">
+                                            <button type="button" title="Archiver" class="btn btn-danger btn-sm"
+                                                onclick="confirmArchivage(this.form, 'Archiver la catégorie')">
                                                 <i class="fas fa-trash"></i>
                                             </button>
 

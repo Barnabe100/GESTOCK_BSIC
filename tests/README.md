@@ -8,6 +8,7 @@ de la base ciblée**. Ne jamais lancer les tests sur un serveur de production.
 ## Protections en place
 
 1. `phpunit.xml` force `DB_CONNECTION=mysql` et `DB_DATABASE=gestok_test`.
+   Toute autre base dont le nom se termine par `_test` est acceptée (garde `Tests\Support\GardeBaseDeTest`), y compris pour les tests à transactions validées et à processus concurrents (`Tests\Support\ExigeBaseDeTestIsolee`).
 2. `tests/CreatesApplication.php` appelle `Tests\Support\GardeBaseDeTest` avant toute
    migration : les tests s'arrêtent si `APP_ENV` ne vaut pas `testing` ou si le nom de
    la base ne se termine pas par `_test`.

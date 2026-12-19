@@ -8,6 +8,7 @@ use App\Models\TypeArticle;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\ExigeBaseDeTestIsolee;
 use Tests\TestCase;
 
 /**
@@ -15,11 +16,12 @@ use Tests\TestCase;
  */
 class SchemaBaseDeTestTest extends TestCase
 {
+    use ExigeBaseDeTestIsolee;
     use RefreshDatabase;
 
     public function test_les_tests_ciblent_la_base_isolee(): void
     {
-        $this->assertSame('gestok_test', DB::getDatabaseName());
+        $this->exigerBaseDeTestIsolee();
     }
 
     public function test_la_contrainte_type_article_est_identique_a_l_origine(): void

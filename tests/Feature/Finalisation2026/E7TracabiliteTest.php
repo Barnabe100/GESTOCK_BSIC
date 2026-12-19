@@ -77,7 +77,7 @@ class E7TracabiliteTest extends TestCase
         $cible = $this->compte(['Demandeur']);
         $this->actingAs($admin)->from('/users')->patch(route('users.bloquer', $cible))->assertSessionHas('success');
         $categorie = Categorie::factory()->create(['libelle' => 'Mobilier']);
-        $this->actingAs($gestionnaire)->delete(route('categories.destroy', $categorie->id))->assertSessionHas('success');
+        $this->actingAs($gestionnaire)->delete(route('categories.destroy', $categorie->id), ['motif_archivage' => 'Catégorie fusionnée'])->assertSessionHas('success');
 
         $pageAdmin = $this->actingAs($admin)->get(route('journal-audit.index'))->assertOk();
         $pageAdmin->assertSee('Blocage du compte')->assertDontSee('Catégorie Mobilier');

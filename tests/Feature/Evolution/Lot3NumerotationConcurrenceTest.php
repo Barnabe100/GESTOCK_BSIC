@@ -6,6 +6,7 @@ use App\Models\Demande;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Symfony\Component\Process\Process;
+use Tests\Support\ExigeBaseDeTestIsolee;
 use Tests\TestCase;
 
 /**
@@ -14,15 +15,16 @@ use Tests\TestCase;
  * être tous différents, sans erreur ni interblocage.
  *
  * DatabaseMigrations : les données doivent être validées pour être visibles
- * des autres connexions (base locale jetable gestok_test uniquement).
+ * des autres connexions (base de test locale et jetable uniquement).
  */
 class Lot3NumerotationConcurrenceTest extends TestCase
 {
     use DatabaseMigrations;
+    use ExigeBaseDeTestIsolee;
 
     public function test_34_numerotation_concurrente_sans_doublon(): void
     {
-        $this->assertSame('gestok_test', config('database.connections.mysql.database'));
+        $this->exigerBaseDeTestIsolee();
         $demandeur = User::factory()->create();
         $depart = microtime(true) + 2.0;
         $processus = 6;

@@ -54,7 +54,7 @@
 
                             <span class="badge bg-success ms-1">
 
-                                {{ $validees->count() }}
+                                {{ $validees->total() }}
 
                             </span>
 
@@ -299,7 +299,7 @@
 
                         <div class="table-responsive">
 
-                            <table id="table-validees" class="table table-bordered table-hover table-striped datatable">
+                            <table id="table-validees" class="table table-bordered table-hover table-striped">
                                 <thead class="table-success">
 
                                     <tr>
@@ -321,7 +321,7 @@
                                     @forelse($validees as $demande)
                                         <tr>
 
-                                            <td>{{ $loop->iteration }}</td>
+                                            <td>{{ $validees->firstItem() + $loop->index }}</td>
 
                                             <td data-order="{{ $demande->date }}">@dateJour($demande->date)</td>
 
@@ -377,6 +377,11 @@
 
                             </table>
 
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mt-2" data-pagination="validees">
+                            <small class="text-muted">{{ $validees->total() }} demande(s)@if ($validees->total() > 0) — {{ $validees->firstItem() }} à {{ $validees->lastItem() }}@endif</small>
+                            {{ $validees->links() }}
                         </div>
 
                     </div>

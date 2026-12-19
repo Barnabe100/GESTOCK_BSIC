@@ -80,6 +80,20 @@
 </script>
 
 <script>
+    // Point 3 : les liens de pagination d'un onglet portent son ancre
+    // (#cloturees, #validees…) ; l'onglet correspondant est rouvert.
+    document.addEventListener('DOMContentLoaded', function () {
+        if (!window.location.hash || !window.bootstrap) {
+            return;
+        }
+        var bouton = document.querySelector('[data-bs-target="' + CSS.escape(window.location.hash) + '"]');
+        if (bouton) {
+            bootstrap.Tab.getOrCreateInstance(bouton).show();
+        }
+    });
+</script>
+
+<script>
     function confirmAction(form, message) {
         Swal.fire({
             title: 'Confirmation',

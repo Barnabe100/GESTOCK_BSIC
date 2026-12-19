@@ -132,7 +132,7 @@
 
                         <span class="badge bg-primary ms-1">
 
-                            {{ $cloturees->count() }}
+                            {{ $cloturees->total() }}
 
                         </span>
 
@@ -946,7 +946,7 @@
                                 @forelse ($cloturees as $key => $demande)
                                     <tr>
 
-                                        <td>{{ $key + 1 }}</td>
+                                        <td>{{ $cloturees->firstItem() + $key }}</td>
 
                                         <td>{{ $demande->objet }}</td>
 
@@ -994,6 +994,11 @@
 
                         </table>
 
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mt-2" data-pagination="cloturees">
+                        <small class="text-muted">{{ $cloturees->total() }} demande(s)@if ($cloturees->total() > 0) — {{ $cloturees->firstItem() }} à {{ $cloturees->lastItem() }}@endif</small>
+                        {{ $cloturees->links() }}
                     </div>
 
                 </div>

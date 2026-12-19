@@ -93,12 +93,12 @@ class ServiceController extends Controller
      * Lot J (E-03, A-22) : archivage contrôlé (plus aucune suppression
      * physique) ; refus motivé tant que des comptes actifs y sont rattachés.
      */
-    public function destroy($id)
+    public function destroy(\Illuminate\Http\Request $request, $id)
     {
         $service = Service::findOrFail($id);
 
         try {
-            app(\App\Parametrage\ArchivageReferentiels::class)->archiverService($service, auth()->user());
+            app(\App\Parametrage\ArchivageReferentiels::class)->archiverService($service, $request->input('motif_archivage'), auth()->user());
         } catch (\App\Parametrage\RefusArchivage $e) {
             return back()->with('error', $e->getMessage());
         }
