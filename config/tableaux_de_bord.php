@@ -36,6 +36,13 @@ return [
     | Jours fériés, chômés et payés du Burkina Faso
     |--------------------------------------------------------------------------
     |
+    | Lot JF (JF-5) : cette liste n'est plus lue par l'application. Elle est la
+    | REPRISE INITIALE recopiée en base par la migration
+    | 2026_12_19_000001_creer_le_parametrage_des_jours_feries ; les jours fériés
+    | se gèrent ensuite dans l'écran « Jours fériés » (Admin et SuperAdmin), qui
+    | est la seule source de vérité. Modifier cette liste après la migration
+    | n'a aucun effet.
+    |
     | Liste ANNUELLE, tenue À LA MAIN à partir des dates officiellement
     | publiées. Aucune date n'est calculée par l'application : les fêtes
     | mobiles (Ascension, Aïd el-Fitr, Tabaski, Maouloud) sont ajoutées

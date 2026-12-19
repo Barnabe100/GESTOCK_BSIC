@@ -10,6 +10,9 @@ use Illuminate\View\View;
 
 class PasswordResetLinkController extends Controller
 {
+    public const MESSAGE_NEUTRE = 'Si un compte correspond à cette adresse, un lien de réinitialisation vient de lui être envoyé. Il est valable '
+        .'pendant une durée limitée et ne peut servir qu’une fois.';
+
     /**
      * Display the password reset link request view.
      */
@@ -27,18 +30,17 @@ class PasswordResetLinkController extends Controller
     {
         $request->validate([
             'email' => ['required', 'email'],
+        ], [
+            'email.required' => 'L\'adresse e-mail est obligatoire.',
+            'email.email' => 'L\'adresse e-mail est invalide.',
         ]);
 
-        // We will send the password reset link to this user. Once we have attempted
-        // to send the link, we will examine the response then see the message we
-        // need to show to the user. Finally, we'll send out a proper response.
-        $status = Password::sendResetLink(
-            $request->only('email')
-        );
+        // Lot U (C4) : réponse NEUTRE, identique que le compte existe ou non,
+        // et que la demande soit acceptée ou retardée par le délai par compte :
+        // elle ne révèle jamais l'existence d'une adresse. Le lien envoyé est
+        // temporaire et à usage unique (courtier de réinitialisation).
+        Password::sendResetLink($request->only('email'));
 
-        return $status == Password::RESET_LINK_SENT
-                    ? back()->with('status', __($status))
-                    : back()->withInput($request->only('email'))
-                            ->withErrors(['email' => __($status)]);
+        return back()->with('status', self::MESSAGE_NEUTRE);
     }
 }

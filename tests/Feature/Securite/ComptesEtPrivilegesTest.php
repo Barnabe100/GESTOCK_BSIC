@@ -130,7 +130,7 @@ class ComptesEtPrivilegesTest extends TestCase
         $admin = $this->compte('Admin');
 
         $this->actingAs($admin)->post(route('users.store'), ['name' => 'N', 'prenom' => 'P', 'email' => 'nouveau@ex.test',
-            'password' => 'Provisoire1', 'password_confirmation' => 'Provisoire1'])->assertRedirect(route('users.index'));
+            'password' => 'Provisoire#2026', 'password_confirmation' => 'Provisoire#2026'])->assertRedirect(route('users.index'));
         $nouveau = User::where('email', 'nouveau@ex.test')->firstOrFail();
         $this->assertSame(['Demandeur'], $nouveau->getRoleNames()->all());
 
@@ -144,8 +144,10 @@ class ComptesEtPrivilegesTest extends TestCase
         $admin = $this->compte('Admin');
         $u = $this->compte('Gestionnaire', ['agence_id' => Agence::factory()->create()->id]);
 
+        // Formulaire réel : section des habilitations transmise (marqueur), aucune
+        // case de rôle cochée, case « supérieur » cochée (lot U, C8).
         $this->actingAs($admin)->put(route('users.update', $u), ['name' => 'A', 'prenom' => 'B', 'email' => $u->email,
-            'agence_id' => $u->agence_id, 'superieur' => 1])->assertRedirect(route('users.index'));
+            'agence_id' => $u->agence_id, 'superieur' => 1, 'habilitations_envoyees' => 1])->assertRedirect(route('users.index'));
 
         $u->refresh();
         $this->assertTrue((bool) $u->superieur);
@@ -185,7 +187,7 @@ class ComptesEtPrivilegesTest extends TestCase
         $premier = $this->compte(['Demandeur', 'Superieur'], ['agence_id' => $agence->id, 'superieur' => 1]);
         $second = $this->compte(['Demandeur', 'Superieur'], ['agence_id' => $agence->id, 'superieur' => 1]);
         $formulaire = ['name' => 'N', 'prenom' => 'P', 'email' => 'remplacant@ex.test',
-            'password' => 'Provisoire1', 'password_confirmation' => 'Provisoire1', 'agence_id' => $agence->id, 'superieur' => 1];
+            'password' => 'Provisoire#2026', 'password_confirmation' => 'Provisoire#2026', 'agence_id' => $agence->id, 'superieur' => 1];
 
         // Deux supérieurs en fonction : sans remplacé désigné, refus et aucun compte créé.
         $this->actingAs($admin)->from(route('users.create'))->post(route('users.store'), $formulaire)

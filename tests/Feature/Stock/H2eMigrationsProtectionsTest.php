@@ -66,10 +66,18 @@ class H2eMigrationsProtectionsTest extends TestCase
         return DB::table('migrations')->where('migration', self::MIGRATION)->exists();
     }
 
+    /**
+     * Retour arrière de la SEULE migration H2e, par la commande de la procédure
+     * de mise à jour (§ 4 bis : migrate:rollback --path). Lot JF : une migration
+     * plus récente existe désormais ; elle doit rester en place.
+     */
     private function revenirAvantH2e(): void
     {
-        $this->assertSame(0, Artisan::call('migrate:rollback', ['--step' => 1]));
-        $this->assertFalse($this->migrationEnregistree(), 'La migration H2e est la dernière : le retour arrière d’une étape ne touche qu’elle.');
+        $avant = DB::table('migrations')->pluck('migration')->all();
+        $this->assertSame(0, Artisan::call('migrate:rollback', ['--path' => 'database/migrations/'.self::MIGRATION.'.php']));
+        $this->assertFalse($this->migrationEnregistree(), 'Le retour arrière ciblé retire la migration H2e.');
+        $this->assertSame(array_values(array_diff($avant, [self::MIGRATION])), DB::table('migrations')->pluck('migration')->all(),
+            'Le retour arrière ciblé ne touche qu’à la migration H2e.');
     }
 
     private function rebuter(int $articleId, int $q): void

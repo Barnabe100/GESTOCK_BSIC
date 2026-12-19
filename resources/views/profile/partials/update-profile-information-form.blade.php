@@ -25,8 +25,9 @@
 
         <div>
             <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" name="email" type="email" class="mt-1 block w-full" :value="old('email', $user->email)" required autocomplete="username" />
-            <x-input-error class="mt-2" :messages="$errors->get('email')" />
+            {{-- Lot U (U-5) : affichage seul ; l'adresse est modifiée par un administrateur. --}}
+            <x-text-input id="email" type="email" class="mt-1 block w-full" :value="$user->email" disabled />
+            <p class="text-sm mt-1 text-gray-600">L’adresse e-mail ne peut être modifiée que par un administrateur.</p>
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
                 <div>

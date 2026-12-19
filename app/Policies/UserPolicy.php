@@ -3,11 +3,8 @@
 namespace App\Policies;
 
 use App\Autorisation\Capacites;
-use App\Models\Commande;
-use App\Models\Demande;
-use App\Models\ReceptionCommande;
-use App\Models\MouvementStock;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -130,22 +127,61 @@ class UserPolicy
             ->exists();
     }
 
-    /** Compte référencé par une demande, un mouvement de stock, une commande ou une réception. */
+    /**
+     * Lot U (C5, décision U-8) : toutes les colonnes qui désignent un compte
+     * dans une trace historique (auteur, demandeur, valideur, compteur,
+     * titulaire, journal). Leurs clés étrangères effaceraient ou mettraient à
+     * vide la trace si le compte était supprimé physiquement. La liste est
+     * contrôlée par un test : toute clé étrangère vers users doit y figurer.
+     *
+     * @var array<string, list<string>>
+     */
+    public const REFERENCES_HISTORIQUES = [
+        'demandes' => ['user_id', 'superieur_id', 'gestionnaire_id', 'validateur_final_id', 'reception_par'],
+        'mouvement_stocks' => ['user_id'],
+        'commandes' => ['soumise_par', 'validee_par'],
+        'receptions_commandes' => ['user_id'],
+        'interims_validation' => ['user_id', 'remplace_id', 'designe_par', 'revoque_par'],
+        'inventaires' => ['cree_par', 'soumis_par', 'valide_par', 'abandonne_par'],
+        'inventaire_lignes' => ['compte_par'],
+        'historique_inventaires' => ['effectue_par'],
+        'historique_demandes' => ['effectue_par'],
+        'historique_commandes' => ['effectue_par'],
+        'historique_roles' => ['user_id', 'effectue_par'],
+        'historique_superieurs' => ['ancien_superieur_id', 'nouveau_superieur_id', 'designe_par'],
+        'historique_entites' => ['effectue_par'],
+        'corrections_cout_stock_initial' => ['effectue_par'],
+        'regularisations_stock_initial' => ['effectue_par'],
+        'users' => ['desactive_par'],
+        // Lot JF : paramétrage des jours fériés et son journal.
+        'jours_feries' => ['cree_par', 'desactive_par'],
+        'historique_jours_feries' => ['effectue_par'],
+    ];
+
+    /**
+     * Le compte porte-t-il une trace historique (au sens de U-8) ? Si oui, il
+     * n'est jamais supprimé physiquement : il est désactivé (Q9).
+     */
     public static function porteUnHistorique(User $cible): bool
     {
-        $id = $cible->id;
+        $id = (int) $cible->id;
 
-        return Demande::where('user_id', $id)
-            ->orWhere('superieur_id', $id)
-            ->orWhere('gestionnaire_id', $id)
-            ->orWhere('validateur_final_id', $id)
-            ->orWhere('reception_par', $id)
-            ->exists()
-            || MouvementStock::where('user_id', $id)->exists()
-            || Commande::where('soumise_par', $id)->orWhere('validee_par', $id)->exists()
-            || ReceptionCommande::where('user_id', $id)->exists()
-            // Remplacements temporaires : historique à conserver.
-            || \App\Models\InterimValidation::where('user_id', $id)->orWhere('remplace_id', $id)->exists();
+        foreach (self::REFERENCES_HISTORIQUES as $table => $colonnes) {
+            $existe = DB::table($table)
+                ->where(function ($q) use ($colonnes, $id) {
+                    foreach ($colonnes as $colonne) {
+                        $q->orWhere($colonne, $id);
+                    }
+                })
+                ->when($table === 'users', fn ($q) => $q->where('id', '!=', $id))
+                ->exists();
+
+            if ($existe) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Noms de rôles existants (contrôle des valeurs reçues). */

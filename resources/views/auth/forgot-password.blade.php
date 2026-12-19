@@ -1,25 +1,52 @@
-<x-guest-layout>
-    <div class="mb-4 text-sm text-gray-600">
-        {{ __('Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.') }}
-    </div>
+@extends('layouts.auth')
 
-    <!-- Session Status -->
-    <x-auth-session-status class="mb-4" :status="session('status')" />
+@section('title', 'Mot de passe oublié')
+
+@section('content')
+
+    {{-- Lot U (U-6) : réinitialisation par e-mail, en français ; réponse neutre. --}}
+    <h5 class="text-center mb-4">
+
+        Mot de passe oublié
+
+    </h5>
+
+    <p class="text-muted">
+        Indiquez l’adresse e-mail de votre compte : si elle correspond à un compte GESTOK, vous recevrez un lien pour
+        choisir un nouveau mot de passe. Ce lien est valable pendant une durée limitée et ne peut servir qu’une fois.
+    </p>
+
+    @if (session('status'))
+        <div class="alert alert-success">
+            {{ session('status') }}
+        </div>
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger">
+            {{ $errors->first() }}
+        </div>
+    @endif
 
     <form method="POST" action="{{ route('password.email') }}">
+
         @csrf
 
-        <!-- Email Address -->
-        <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+        <div class="mb-3">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" class="form-control" value="{{ old('email') }}" required autofocus>
         </div>
 
-        <div class="flex items-center justify-end mt-4">
-            <x-primary-button>
-                {{ __('Email Password Reset Link') }}
-            </x-primary-button>
-        </div>
+        <button class="btn btn-primary w-100 mt-3">
+
+            Recevoir le lien de réinitialisation
+
+        </button>
+
     </form>
-</x-guest-layout>
+
+    <div class="text-center mt-3">
+        <a href="{{ route('login') }}">Retour à la connexion</a>
+    </div>
+
+@endsection

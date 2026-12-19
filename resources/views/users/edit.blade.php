@@ -9,7 +9,7 @@
         <div class="card shadow-sm">
 
             <div class="card-header bg-primary text-white">
-                <h5>Modifier utilisateur</h5>
+                <h5>{{ $profilPersonnel ? 'Modifier mon profil' : 'Modifier utilisateur' }}</h5>
             </div>
 
             @error('superieur')
@@ -20,208 +20,135 @@
 
             <div class="card-body">
 
-                <form method="POST" action="{{ route('users.update', $user) }}">
+                <form method="POST" action="{{ route('users.update', $user) }}" autocomplete="off">
                     @csrf
                     @method('PUT')
 
-                    @php
-                        $profilPersonnel = auth()->id() == $user->id;
-                    @endphp
-
-                    @if ($profilPersonnel)
-                        {{-- <div class="alert alert-warning">
-
-                            <i class="fas fa-key"></i>
-
-                            Pour des raisons de sécurité,
-                            veuillez définir votre propre mot de passe.
-
-                        </div> --}}
-                    @else
-                        <div class="row">
-
-                            <div class="col-md-6 mb-3">
-                                <label>Nom</label>
-                                <input type="text" name="name" class="form-control" value="{{ $user->name }}">
-                            </div>
-
-                            <div class="col-md-6 mb-3">
-                                <label>Prénom</label>
-                                <input type="text" name="prenom" class="form-control" value="{{ $user->prenom }}">
-                            </div>
-
-                        </div>
-
-                        <div class="row">
-
-                            <div class="col-md-12 mb-3">
-                                <label>Email</label>
-
-                                <input type="email" name="email" class="form-control" value="{{ old('email', $user->email) }}">
-
-                                @error('email')
-                                    <div class="alert alert-danger mt-2">
-                                        {{ $message }}
-                                    </div>
-                                @enderror
-                            </div>
-
-                        </div>
-                    @endif
-
-                    {{-- Mot de passe visible pour tous --}}
-
-                    @if ($profilPersonnel)
-                        <div class="alert alert-info">
-
-                            <i class="fas fa-info-circle"></i>
-
-                            Le mot de passe doit contenir :
-
-                            <ul class="mb-0 mt-2">
-
-                                <li>Au moins 12 caractères</li>
-
-                                <li>Une majuscule</li>
-
-                                <li>Une minuscule</li>
-
-                                <li>Un chiffre</li>
-
-                                <li>Un caractère spécial</li>
-
-                            </ul>
-
-                        </div>
-                    @endif
+                    {{-- Lot U (U-1) : sur sa propre fiche, seuls le nom et le prénom (et son
+                         mot de passe) sont modifiables ; e-mail, rattachement et rôles non. --}}
                     <div class="row">
 
                         <div class="col-md-6 mb-3">
-
-                            <label>
-                                Nouveau mot de passe
-                            </label>
-
-                            <div class="input-group">
-
-                                <input type="password" name="password" id="password" class="form-control"
-                                    minlength="{{ $profilPersonnel ? 12 : 8 }}">
-
-                                <button type="button" class="btn btn-outline-secondary"
-                                    onclick="togglePassword('password','eyeIcon1')">
-
-                                    <i class="fas fa-eye" id="eyeIcon1"></i>
-
-                                </button>
-
-                            </div>
-
-
+                            <label for="name">Nom</label>
+                            <input type="text" name="name" id="name" class="form-control" value="{{ old('name', $user->name) }}" required>
+                            @error('name')
+                                <div class="alert alert-danger mt-2">{{ $message }}</div>
+                            @enderror
                         </div>
 
                         <div class="col-md-6 mb-3">
-
-                            <label>
-                                Confirmation du mot de passe
-                            </label>
-
-                            <div class="input-group">
-
-                                <input type="password" name="password_confirmation" id="password_confirmation"
-                                    class="form-control" minlength="{{ $profilPersonnel ? 12 : 8 }}">
-
-                                <button type="button" class="btn btn-outline-secondary"
-                                    onclick="togglePassword('password_confirmation','eyeIcon2')">
-
-                                    <i class="fas fa-eye" id="eyeIcon2"></i>
-
-                                </button>
-
-                            </div>
-
+                            <label for="prenom">Prénom</label>
+                            <input type="text" name="prenom" id="prenom" class="form-control" value="{{ old('prenom', $user->prenom) }}" required>
+                            @error('prenom')
+                                <div class="alert alert-danger mt-2">{{ $message }}</div>
+                            @enderror
                         </div>
 
-                        @error('password')
-                            <div class="alert alert-danger mt-2">
+                    </div>
 
-                                {{ $message }}
+                    <div class="row">
 
-                            </div>
-                        @enderror
+                        <div class="col-md-12 mb-3">
+                            <label for="email">Email</label>
+
+                            @if ($profilPersonnel)
+                                {{-- Affichage seul : l'adresse est modifiée par un administrateur. --}}
+                                <input type="email" id="email" class="form-control" value="{{ $user->email }}" disabled>
+                            @else
+                                <input type="email" name="email" id="email" class="form-control" value="{{ old('email', $user->email) }}" required>
+                            @endif
+
+                            @error('email')
+                                <div class="alert alert-danger mt-2">
+                                    {{ $message }}
+                                </div>
+                            @enderror
+                        </div>
 
                     </div>
 
                     @if (!$profilPersonnel)
 
+                        {{-- Lot U (U-7, C2) : option vide (aucun rattachement) et listes
+                             dépendantes ; la valeur actuelle est toujours proposée. --}}
                         <div class="row">
 
                             <div class="col-md-4 mb-3">
 
-                                <label>Agence</label>
+                                <label for="agence_id">Agence</label>
 
                                 <select id="agence_id" name="agence_id" class="form-control select2">
-
+                                    <option value=""></option>
                                     @foreach ($agences as $agence)
                                         <option value="{{ $agence->id }}"
-                                            {{ $user->agence_id == $agence->id ? 'selected' : '' }}>
-
+                                            {{ (string) old('agence_id', $user->agence_id) === (string) $agence->id ? 'selected' : '' }}>
                                             {{ $agence->nom }}
-
                                         </option>
                                     @endforeach
-
                                 </select>
+
+                                @error('agence_id')
+                                    <div class="alert alert-danger mt-2">{{ $message }}</div>
+                                @enderror
 
                             </div>
 
                             <div class="col-md-4 mb-3">
 
-                                <label>Département</label>
+                                <label for="departement_id">Département</label>
 
                                 <select id="departement_id" name="departement_id" class="form-control select2">
-
+                                    <option value=""></option>
                                     @foreach ($departements as $dep)
                                         <option value="{{ $dep->id }}"
-                                            {{ $user->departement_id == $dep->id ? 'selected' : '' }}>
-
+                                            {{ (string) old('departement_id', $user->departement_id) === (string) $dep->id ? 'selected' : '' }}>
                                             {{ $dep->nom }}
-
                                         </option>
                                     @endforeach
-
                                 </select>
+
+                                @error('departement_id')
+                                    <div class="alert alert-danger mt-2">{{ $message }}</div>
+                                @enderror
 
                             </div>
 
                             <div class="col-md-4 mb-3">
 
-                                <label>Service</label>
+                                <label for="service_id">Service</label>
 
                                 <select id="service_id" name="service_id" class="form-control select2">
-
+                                    <option value=""></option>
                                     @foreach ($services as $service)
                                         <option value="{{ $service->id }}"
-                                            {{ $user->service_id == $service->id ? 'selected' : '' }}>
-
+                                            {{ (string) old('service_id', $user->service_id) === (string) $service->id ? 'selected' : '' }}>
                                             {{ $service->nom }}
-
                                         </option>
                                     @endforeach
-
                                 </select>
+
+                                @error('service_id')
+                                    <div class="alert alert-danger mt-2">{{ $message }}</div>
+                                @enderror
 
                             </div>
 
                         </div>
 
-                        @if (auth()->user()->hasAnyRole(['Admin', 'SuperAdmin']))
+                        {{-- Lot U (C8) : affichée selon la capacité qui autorise réellement
+                             l'attribution (gerer-utilisateurs). Le marqueur indique que la
+                             section est transmise : sans lui, rôles et fonction de
+                             supérieur sont conservés. --}}
+                        @if ($peutGererHabilitations)
+
+                            <input type="hidden" name="habilitations_envoyees" value="1">
 
                             <div class="form-check mt-3">
 
-                                <input class="form-check-input" type="checkbox" name="superieur" value="1"
+                                <input class="form-check-input" type="checkbox" name="superieur" value="1" id="superieur"
                                     {{ old('superieur', $user->superieur ?? false) ? 'checked' : '' }}>
 
-                                <label class="form-check-label">
+                                <label class="form-check-label" for="superieur">
 
                                     Directeur / Supérieur hiérarchique
 
@@ -271,20 +198,110 @@
 
                     @endif
 
+                    {{-- Lot U (U-3) : le mot de passe n'est modifié que si la case est
+                         cochée ; les champs restent désactivés sinon (aucun remplissage
+                         automatique transmis par le navigateur). --}}
+                    <div class="form-check mt-3 mb-2">
+                        <input class="form-check-input" type="checkbox" name="changer_mot_de_passe" value="1" id="changer_mot_de_passe"
+                            {{ old('changer_mot_de_passe') ? 'checked' : '' }}>
+                        <label class="form-check-label" for="changer_mot_de_passe">
+                            {{ $profilPersonnel ? 'Changer mon mot de passe' : 'Définir un nouveau mot de passe (changement imposé à la prochaine connexion)' }}
+                        </label>
+                    </div>
+
+                    <div id="bloc_mot_de_passe">
+
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle"></i>
+                            {{ \App\Comptes\PolitiqueMotDePasse::description() }}
+                        </div>
+
+                        <div class="row">
+
+                            <div class="col-md-6 mb-3">
+
+                                <label for="password">
+                                    Nouveau mot de passe
+                                </label>
+
+                                <div class="input-group">
+
+                                    <input type="password" name="password" id="password" class="form-control champ-mot-de-passe"
+                                        minlength="{{ \App\Comptes\PolitiqueMotDePasse::LONGUEUR_MINIMALE }}" autocomplete="new-password">
+
+                                    <button type="button" class="btn btn-outline-secondary"
+                                        onclick="togglePassword('password','eyeIcon1')">
+
+                                        <i class="fas fa-eye" id="eyeIcon1"></i>
+
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+
+                                <label for="password_confirmation">
+                                    Confirmation du mot de passe
+                                </label>
+
+                                <div class="input-group">
+
+                                    <input type="password" name="password_confirmation" id="password_confirmation"
+                                        class="form-control champ-mot-de-passe" minlength="{{ \App\Comptes\PolitiqueMotDePasse::LONGUEUR_MINIMALE }}"
+                                        autocomplete="new-password">
+
+                                    <button type="button" class="btn btn-outline-secondary"
+                                        onclick="togglePassword('password_confirmation','eyeIcon2')">
+
+                                        <i class="fas fa-eye" id="eyeIcon2"></i>
+
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        @error('password')
+                            <div class="alert alert-danger mt-2">
+
+                                {{ $message }}
+
+                            </div>
+                        @enderror
+
+                    </div>
+
                     {{-- Lot G : boutons regroupés et homogènes. --}}
                     <x-actions-formulaire :retour="$profilPersonnel ? route('mon.profil') : route('users.index')" />
 
                 </form>
-
             </div>
-
         </div>
-
     </div>
-
 @endsection
-
 @push('scripts')
     <script src="{{ asset('assets/js/users.js') }}"></script>
     <script src="{{ asset('assets/js/passeyes.js') }}"></script>
+    <script>
+        // Lot U (U-3) : champs du mot de passe actifs seulement si la case est cochée.
+        (function () {
+            var caseMdp = document.getElementById('changer_mot_de_passe');
+            var bloc = document.getElementById('bloc_mot_de_passe');
+            function appliquer() {
+                var actif = caseMdp.checked;
+                bloc.style.display = actif ? '' : 'none';
+                document.querySelectorAll('.champ-mot-de-passe').forEach(function (champ) {
+                    champ.disabled = !actif;
+                    champ.required = actif;
+                    if (!actif) { champ.value = ''; }
+                });
+            }
+            caseMdp.addEventListener('change', appliquer);
+            appliquer();
+        })();
+    </script>
 @endpush

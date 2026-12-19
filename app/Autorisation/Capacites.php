@@ -72,6 +72,9 @@ final class Capacites
         // Fournisseurs : menu hasAnyRole(['SuperAdmin', 'Gestionnaire'])
         'gerer-fournisseurs' => ['permissions' => [], 'roles' => ['SuperAdmin', 'Gestionnaire']],
 
+        // Lot JF (JF-1, décision validée) : paramétrage des jours fériés, Admin et SuperAdmin.
+        'gerer-jours-feries' => ['permissions' => [], 'roles' => ['Admin', 'SuperAdmin']],
+
         // Lecture du module Commandes (liste, fiche) : rôles du module, ou
         // Consultant (permission consulter-commandes-receptionnees : commandes
         // réceptionnées seulement, filtre appliqué par CommandeController).

@@ -54,16 +54,20 @@
                     <div class="row">
 
 
+                        {{-- Lot U (U-2, C7) : politique unique ; changement imposé à la première connexion. --}}
                         <div class="col-md-6 mb-3">
                             <label>Mot de passe</label>
                             <span class="text-danger">*</span>
-                            <input type="password" name="password" class="form-control" required>
+                            <input type="password" name="password" class="form-control" required
+                                minlength="{{ \App\Comptes\PolitiqueMotDePasse::LONGUEUR_MINIMALE }}" autocomplete="new-password">
+                            <small class="text-muted">{{ \App\Comptes\PolitiqueMotDePasse::description() }}</small>
                         </div>
 
                         <div class="col-md-6 mb-3">
                             <label>Confirmation du mot de passe</label>
                             <span class="text-danger">*</span>
-                            <input type="password" name="password_confirmation" class="form-control">
+                            <input type="password" name="password_confirmation" class="form-control" required
+                                minlength="{{ \App\Comptes\PolitiqueMotDePasse::LONGUEUR_MINIMALE }}" autocomplete="new-password">
                         </div>
 
                         @error('password')
@@ -83,9 +87,12 @@
                             <select id="agence_id" name="agence_id" class="form-control select2">
                                 <option value=""></option>
                                 @foreach ($agences as $agence)
-                                    <option value="{{ $agence->id }}">{{ $agence->nom }}</option>
+                                    <option value="{{ $agence->id }}" {{ (string) old('agence_id') === (string) $agence->id ? 'selected' : '' }}>{{ $agence->nom }}</option>
                                 @endforeach
                             </select>
+                            @error('agence_id')
+                                <div class="alert alert-danger mt-2">{{ $message }}</div>
+                            @enderror
                         </div>
 
                         <div class="col-md-4 mb-3">
@@ -94,9 +101,12 @@
                             <select id="departement_id" name="departement_id" class="form-control select2">
                                 <option value=""></option>
                                 @foreach ($departements as $dep)
-                                    <option value="{{ $dep->id }}">{{ $dep->nom }}</option>
+                                    <option value="{{ $dep->id }}" {{ (string) old('departement_id') === (string) $dep->id ? 'selected' : '' }}>{{ $dep->nom }}</option>
                                 @endforeach
                             </select>
+                            @error('departement_id')
+                                <div class="alert alert-danger mt-2">{{ $message }}</div>
+                            @enderror
                         </div>
 
                         <div class="col-md-4 mb-3">
@@ -105,9 +115,12 @@
                             <select id="service_id" name="service_id" class="form-control select2">
                                 <option value=""></option>
                                 @foreach ($services as $service)
-                                    <option value="{{ $service->id }}">{{ $service->nom }}</option>
+                                    <option value="{{ $service->id }}" {{ (string) old('service_id') === (string) $service->id ? 'selected' : '' }}>{{ $service->nom }}</option>
                                 @endforeach
                             </select>
+                            @error('service_id')
+                                <div class="alert alert-danger mt-2">{{ $message }}</div>
+                            @enderror
                         </div>
 
                     </div>

@@ -44,6 +44,14 @@
 
             </a>
         @endcan
+        {{-- Lot JF : paramétrage des jours fériés (Admin et SuperAdmin). --}}
+        @can('gerer-jours-feries')
+            <a class="list-group-item list-group-item-action p-3 bg-info-subtle" href="{{ route('jours-feries.index') }}">
+
+                Jours fériés
+
+            </a>
+        @endcan
 
 
         <a class="list-group-item list-group-item-action p-3 bg-info-subtle" href="{{ route('mes.demandes') }}">

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Comptes\PolitiqueMotDePasse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
@@ -18,31 +19,10 @@ class ForcePasswordController extends Controller
 
     public function update(Request $request)
     {
+        // Lot U (C7) : politique unique des mots de passe.
         $request->validate(
-            [
-                'password' => [
-                    'required',
-                    'confirmed',
-                    'min:12',
-                    'regex:/[A-Z]/',
-                    'regex:/[a-z]/',
-                    'regex:/[0-9]/',
-                    'regex:/[@$!%*#?&]/',
-                ]
-            ],
-            [
-                'password.required' =>
-                'Le mot de passe est obligatoire.',
-
-                'password.confirmed' =>
-                'Les mots de passe ne correspondent pas.',
-
-                'password.min' =>
-                'Le mot de passe doit contenir au moins 12 caractères.',
-
-                'password.regex' =>
-                'Le mot de passe doit contenir une majuscule, une minuscule, un chiffre et un caractère spécial.'
-            ]
+            ['password' => PolitiqueMotDePasse::regles()],
+            PolitiqueMotDePasse::messages()
         );
 
         if (

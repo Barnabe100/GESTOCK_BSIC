@@ -29,7 +29,7 @@ class EmailDoublonTest extends TestCase
     {
         return $this->actingAs($this->admin)->from(route('users.create'))->post(route('users.store'), [
             'name' => 'NOUVEAU', 'prenom' => 'Compte', 'email' => $email,
-            'password' => 'Provisoire1', 'password_confirmation' => 'Provisoire1',
+            'password' => 'Provisoire#2026', 'password_confirmation' => 'Provisoire#2026',
         ]);
     }
 
@@ -86,7 +86,7 @@ class EmailDoublonTest extends TestCase
         $demandeur->assignRole('Demandeur');
 
         $this->actingAs($demandeur)->post(route('users.store'), ['name' => 'X', 'prenom' => 'Y', 'email' => 'x@ex.test',
-            'password' => 'Provisoire1', 'password_confirmation' => 'Provisoire1'])->assertForbidden();
+            'password' => 'Provisoire#2026', 'password_confirmation' => 'Provisoire#2026'])->assertForbidden();
         $this->assertNull(User::where('email', 'x@ex.test')->first());
     }
 }

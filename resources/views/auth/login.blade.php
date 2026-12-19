@@ -10,6 +10,15 @@
 
     </h3>
 
+    {{-- Lot U (U-6) : confirmation après une réinitialisation du mot de passe. --}}
+    @if (session('status'))
+        <div class="alert alert-success">
+
+            {{ session('status') }}
+
+        </div>
+    @endif
+
     @if ($errors->any())
         <div class="alert alert-danger">
 
@@ -58,5 +67,10 @@
         </button>
 
     </form>
+
+    {{-- Lot U (U-6) : réinitialisation par e-mail. --}}
+    <div class="text-center mt-3">
+        <a href="{{ route('password.request') }}">Mot de passe oublié ?</a>
+    </div>
 
 @endsection

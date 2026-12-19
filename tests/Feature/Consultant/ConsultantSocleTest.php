@@ -163,7 +163,7 @@ class ConsultantSocleTest extends TestCase
         $admin = $this->compte(['Admin']);
 
         $this->actingAs($admin)->post(route('users.store'), ['name' => 'N', 'prenom' => 'P', 'email' => 'nouveau@ex.test',
-            'password' => 'Provisoire1', 'password_confirmation' => 'Provisoire1'])->assertRedirect(route('users.index'));
+            'password' => 'Provisoire#2026', 'password_confirmation' => 'Provisoire#2026'])->assertRedirect(route('users.index'));
         $this->assertSame(['Demandeur'], User::where('email', 'nouveau@ex.test')->firstOrFail()->getRoleNames()->all());
 
         $entete = "name,prenom,email,agence_id,departement_id,service_id,superieur,roles\n";

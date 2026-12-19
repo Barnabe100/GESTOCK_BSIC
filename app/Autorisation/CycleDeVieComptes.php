@@ -27,11 +27,13 @@ class CycleDeVieComptes
 
     public function bloquer(User $cible): void
     {
+        // Point d'intégration C6 (lot L1) : journal des opérations sensibles (blocage).
         $cible->forceFill(['bloque' => true, 'remember_token' => Str::random(60)])->save();
     }
 
     public function debloquer(User $cible): void
     {
+        // Point d'intégration C6 (lot L1) : journal des opérations sensibles (déblocage).
         $cible->forceFill(['bloque' => false])->save();
     }
 
@@ -58,6 +60,7 @@ class CycleDeVieComptes
 
     public function reactiver(User $cible): void
     {
+        // Point d'intégration C6 (lot L1) : journal des opérations sensibles (réactivation).
         $cible->forceFill(['desactive_le' => null, 'desactive_par' => null])->save();
     }
 }

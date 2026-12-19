@@ -27,6 +27,8 @@ class MenusSuperAdminTest extends TestCase
         'voir-tableau-de-bord-global', 'voir-tableau-de-bord-consultation', 'archiver-demandes',
         // Q5 (tableaux de bord, version 4) : lecture du montant des commandes.
         'voir-montant-commandes',
+        // Lot JF (JF-1, décision validée) : paramétrage des jours fériés.
+        'gerer-jours-feries',
     ];
 
     private function superAdmin(): User

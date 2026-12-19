@@ -267,6 +267,18 @@ Route::middleware([
         ->name('interims.revoquer')
         ->middleware('can:gerer-utilisateurs');
 
+    // Lot JF : paramétrage des jours fériés (Admin et SuperAdmin, JF-1).
+    Route::middleware('can:gerer-jours-feries')->prefix('jours-feries')->name('jours-feries.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\JourFerieController::class, 'index'])->name('index');
+        Route::get('/creer', [\App\Http\Controllers\JourFerieController::class, 'create'])->name('create');
+        Route::post('/', [\App\Http\Controllers\JourFerieController::class, 'store'])->name('store');
+        Route::get('/{jourFerie}/modifier', [\App\Http\Controllers\JourFerieController::class, 'edit'])->name('edit')->whereNumber('jourFerie');
+        Route::put('/{jourFerie}', [\App\Http\Controllers\JourFerieController::class, 'update'])->name('update')->whereNumber('jourFerie');
+        Route::patch('/{jourFerie}/desactiver', [\App\Http\Controllers\JourFerieController::class, 'desactiver'])->name('desactiver')->whereNumber('jourFerie');
+        Route::patch('/{jourFerie}/reactiver', [\App\Http\Controllers\JourFerieController::class, 'reactiver'])->name('reactiver')->whereNumber('jourFerie');
+        Route::patch('/annees/{annee}', [\App\Http\Controllers\JourFerieController::class, 'annee'])->name('annee')->whereNumber('annee');
+    });
+
     //Artcile demande
     Route::post('article-demande', [ArticleDemandeController::class, 'store'])
         ->name('article_demande.store');

@@ -17,6 +17,8 @@ use App\Services\DesignationSuperieur;
 use App\Autorisation\CycleDeVieComptes;
 use App\Autorisation\JournalRoles;
 use App\Organisation\RefusOrganisation;
+use App\Organisation\RattachementCompte;
+use App\Comptes\PolitiqueMotDePasse;
 use App\Policies\UserPolicy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -75,42 +77,26 @@ class UserController extends Controller
                 // la base reste la garantie finale (créations simultanées).
                 'email' => 'required|email|unique:users,email',
 
-                'password' => [
-                    'required',
-                    'confirmed',
-                    'min:8'
-                ],
-
-                //'departement_id' => 'required',
-                //'service_id' => 'required',
+                // Lot U (U-2, C7) : politique unique ; changement imposé à la
+                // première connexion (force_password_change ci-dessous).
+                'password' => PolitiqueMotDePasse::regles(),
             ],
-            [
-                'password.required' =>
-                'Le mot de passe est obligatoire.',
-
-                'password.confirmed' =>
-                'Les mots de passe ne correspondent pas.',
-
-                'password.min' =>
-                'Le mot de passe doit contenir au moins 8 caractères.',
-
-            ] + self::MESSAGES_EMAIL
+            PolitiqueMotDePasse::messages() + self::MESSAGES_EMAIL
         );
 
+        // Lot U (U-7, C2) : rattachement cohérent, contrôlé avant l'écriture.
+        $rattachement = RattachementCompte::valider(RattachementCompte::valeurs($request));
 
         try {
-            DB::transaction(function () use ($request) {
+            DB::transaction(function () use ($request, $rattachement) {
                 $user = User::create([
                     'name' => $request->name,
                     'prenom' => $request->prenom,
                     'email' => $request->email,
                     'password' => Hash::make($request->password),
                     'force_password_change' => true,
-                    'agence_id' => $request->agence_id,
-                    'departement_id' => $request->departement_id,
-                    'service_id' => $request->service_id,
                     'superieur' => false,
-                ]);
+                ] + $rattachement);
 
                 // Rôle par défaut, tracé dans l'historique des rôles.
                 app(JournalRoles::class)->attribuer($user, 'Demandeur', auth()->user(), 'creation');
@@ -155,181 +141,144 @@ class UserController extends Controller
             return $redirection;
         }
 
+        $profilPersonnel = (int) auth()->id() === (int) $user->id;
+        // Lot U (C8) : la section des habilitations suit la capacité qui
+        // autorise réellement l'attribution (gerer-utilisateurs), pas le nom
+        // des rôles de l'acteur ; jamais sur sa propre fiche.
+        $peutGererHabilitations = ! $profilPersonnel && Gate::allows('gerer-utilisateurs');
+
         $roles = Role::all();
-        $agences = Agence::all();
-        $departements = Departement::all();
-        $services = Service::all();
+        $agences = Agence::orderBy('nom')->get();
+        // Lot U (U-7, C2) : listes filtrées par le rattachement actuel ; la
+        // valeur actuelle reste toujours proposée (jamais remplacée en silence).
+        $departements = Departement::where('agence_id', $user->agence_id)
+            ->orWhere('id', $user->departement_id)->orderBy('nom')->get();
+        $services = Service::where('departement_id', $user->departement_id)
+            ->orWhere('id', $user->service_id)->orderBy('nom')->get();
         $entite = $user->entiteDeValidation();
         $superieursRemplacables = $entite
             ? DesignationSuperieur::titulaires($entite, $user->id)
             : collect();
 
-        return view('users.edit', compact('user', 'roles', 'agences', 'departements', 'services', 'superieursRemplacables'));
+        return view('users.edit', compact('user', 'roles', 'agences', 'departements', 'services', 'superieursRemplacables',
+            'profilPersonnel', 'peutGererHabilitations'));
     }
 
+    /**
+     * Lot U (C1, U-1, U-3, C8) : modification d'un compte.
+     *
+     * - TOUTES les validations (informations, rattachement, rôles, mot de
+     *   passe) sont faites avant la moindre écriture ; les écritures se font
+     *   ensuite dans UNE transaction : un refus ne laisse jamais d'écriture
+     *   partielle.
+     * - Mot de passe modifié seulement si la case « changer_mot_de_passe » est
+     *   cochée (sinon un mot de passe transmis est ignoré).
+     * - Sa propre fiche : nom et prénom (et son mot de passe) uniquement ;
+     *   e-mail, rattachement, rôles et fonction de supérieur ignorés.
+     * - Rôles : modifiés seulement si la section des habilitations est
+     *   transmise (champ « roles » ou marqueur « habilitations_envoyees ») ;
+     *   sinon les rôles existants sont conservés.
+     */
     public function update(Request $request, $id)
     {
         $user = $this->trouverParIdentifiantPublic(User::class, $id);
 
         $this->authorize('update', $user);
 
-        $profilPersonnel = auth()->id() == $user->id;
+        $profilPersonnel = (int) auth()->id() === (int) $user->id;
+        $changerMotDePasse = $request->boolean('changer_mot_de_passe');
 
         /*
-    |--------------------------------------------------------------------------
-    | Validation des données générales
-    |--------------------------------------------------------------------------
-    */
-        if (!$profilPersonnel) {
-
-            $request->validate([
-                'name' => 'required',
-                'prenom' => 'required',
-                'email' => 'required|email|unique:users,email,'.$user->id,
+        |----------------------------------------------------------------------
+        | 1. Validations, sans aucune écriture
+        |----------------------------------------------------------------------
+        */
+        $regles = [
+            'name' => 'required|string|max:255',
+            'prenom' => 'required|string|max:255',
+        ];
+        if (! $profilPersonnel) {
+            $regles += [
+                'email' => 'required|email|max:255|unique:users,email,'.$user->id,
                 'roles' => 'nullable|array',
                 'roles.*' => 'string|exists:roles,name',
-            ], self::MESSAGES_EMAIL);
+            ];
+        }
+        if ($changerMotDePasse) {
+            $regles['password'] = PolitiqueMotDePasse::regles();
+        }
+        $request->validate($regles, PolitiqueMotDePasse::messages() + self::MESSAGES_EMAIL);
 
-            // Socle des droits : aucun rôle hors de ce que l'acteur peut
-            // attribuer (SuperAdmin réservé au SuperAdmin, jamais ses propres
-            // rôles, jamais le retrait du dernier SuperAdmin).
-            $rolesDemandes = array_values(array_unique($request->input('roles', [])));
-            Gate::authorize('attribuerRoles', [$user, $rolesDemandes]);
+        if ($changerMotDePasse && $profilPersonnel && Hash::check($request->password, $user->password)) {
+            return back()->withErrors(['password' => 'Le nouveau mot de passe doit être différent du mot de passe actuel.'])->withInput();
+        }
 
-            // Vérification du supérieur hiérarchique : remplacée par la
-            // désignation d'un remplaçant (décision validée, voir plus bas).
+        $rattachement = null;
+        $rolesDemandes = null;
+        $habilitationsEnvoyees = false;
+        if (! $profilPersonnel) {
+            $rattachement = RattachementCompte::valider(RattachementCompte::valeurs($request, $user), $user);
 
-            /*
-        |--------------------------------------------------------------------------
-        | Informations, rôles, puis fonction de supérieur, en une transaction
-        |--------------------------------------------------------------------------
+            // C8 : section des habilitations transmise ? Sinon, rôles et
+            // fonction de supérieur conservés (aucun retrait implicite).
+            $habilitationsEnvoyees = $request->has('roles') || $request->boolean('habilitations_envoyees');
+            if ($habilitationsEnvoyees) {
+                $rolesDemandes = array_values(array_unique($request->input('roles', [])));
+                // Socle des droits : aucun rôle hors de ce que l'acteur peut
+                // attribuer (SuperAdmin réservé au SuperAdmin, jamais ses
+                // propres rôles, jamais le retrait du dernier SuperAdmin).
+                Gate::authorize('attribuerRoles', [$user, $rolesDemandes]);
+            }
+        }
+
+        /*
+        |----------------------------------------------------------------------
+        | 2. Écritures, en une seule transaction
+        |----------------------------------------------------------------------
         | Le rôle Superieur suit la case « supérieur » (DesignationSuperieur) :
         | il n'est ni attribué ni retiré par les cases de rôles. Chaque
         | changement de rôle est enregistré (JournalRoles).
         */
-            try {
-                DB::transaction(function () use ($user, $request, $rolesDemandes) {
-                    $user->update([
-                        'name' => $request->name,
-                        'prenom' => $request->prenom,
-                        'email' => $request->email,
-                        'agence_id' => $request->agence_id,
-                        'departement_id' => $request->departement_id,
-                        'service_id' => $request->service_id,
-                    ]);
+        try {
+            DB::transaction(function () use ($user, $request, $profilPersonnel, $changerMotDePasse, $rattachement, $rolesDemandes, $habilitationsEnvoyees) {
+                // Point d'intégration C6 (lot L1) : journal des modifications
+                // d'informations d'un compte (valeurs avant / après).
+                $user->update(['name' => $request->name, 'prenom' => $request->prenom]
+                    + ($profilPersonnel ? [] : ['email' => $request->email] + $rattachement));
 
-                    app(JournalRoles::class)->synchroniser($user, $rolesDemandes, auth()->user(), 'formulaire', ['Superieur']);
+                if (! $profilPersonnel) {
+                    if ($rolesDemandes !== null) {
+                        app(JournalRoles::class)->synchroniser($user, $rolesDemandes, auth()->user(), 'formulaire', ['Superieur']);
+                    }
 
                     if ($request->has('superieur')) {
                         app(DesignationSuperieur::class)->designer($user->fresh(), auth()->user(), $this->superieurRemplace($request));
-                    } elseif ($user->superieur || $user->hasRole('Superieur')) {
+                    } elseif ($habilitationsEnvoyees && ($user->superieur || $user->hasRole('Superieur'))) {
                         app(DesignationSuperieur::class)->retirer($user->fresh(), auth()->user());
                     }
-                });
-            } catch (RefusOrganisation $e) {
-                return back()->withInput()->with('error', $e->getMessage());
-            } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
-                return back()->withInput()->withErrors(['email' => self::MESSAGES_EMAIL['email.unique']]);
-            }
+                }
+
+                if ($changerMotDePasse) {
+                    // Point d'intégration C6 (lot L1) : journal des
+                    // réinitialisations (auteur, compte ; jamais le mot de passe).
+                    // Mot de passe fixé par un administrateur : changement
+                    // imposé à la prochaine connexion (U-2) ; choisi par
+                    // l'utilisateur lui-même : obligation levée.
+                    $user->update([
+                        'password' => Hash::make($request->password),
+                        'force_password_change' => ! $profilPersonnel,
+                    ]);
+                }
+            });
+        } catch (RefusOrganisation $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+            return back()->withInput()->withErrors(['email' => self::MESSAGES_EMAIL['email.unique']]);
         }
-
-
-        /*
-    |--------------------------------------------------------------------------
-    | Gestion du mot de passe
-    |--------------------------------------------------------------------------
-    */
 
         if ($profilPersonnel) {
-
-            // Son propre mot de passe est obligatoire
-            $request->validate(
-                [
-                    'password' => [
-                        'required',
-                        'confirmed',
-                        'min:12',
-                        'regex:/[A-Z]/',
-                        'regex:/[a-z]/',
-                        'regex:/[0-9]/',
-                        'regex:/[@$!%*#?&]/'
-                    ]
-                ],
-                [
-                    'password.required' =>
-                    'Veuillez saisir un nouveau mot de passe.',
-
-                    'password.confirmed' =>
-                    'Les mots de passe ne correspondent pas.',
-
-                    'password.min' =>
-                    'Le mot de passe doit contenir au moins 12 caractères.',
-
-                    'password.regex' =>
-                    'Le mot de passe doit contenir une majuscule, une minuscule, un chiffre et un caractère spécial.'
-                ]
-            );
-
-
-            // Vérifier que le nouveau mot de passe est différent
-            if (Hash::check($request->password, $user->password)) {
-
-                return back()
-                    ->withErrors([
-                        'password' =>
-                        'Le nouveau mot de passe doit être différent du mot de passe actuel.'
-                    ])
-                    ->withInput();
-            }
-
-
-            // Modifier le mot de passe
-            $user->update([
-                'password' => Hash::make($request->password),
-                'force_password_change' => false,
-            ]);
-
-
-            return redirect()
-                ->route('mon.profil')
-                ->with(
-                    'success',
-                    'Mot de passe modifié avec succès'
-                );
+            return redirect()->route('mon.profil')->with('success', $changerMotDePasse ? 'Profil et mot de passe modifiés avec succès' : 'Profil modifié avec succès');
         }
-
-
-        /*
-    |--------------------------------------------------------------------------
-    | Admin : mot de passe facultatif
-    |--------------------------------------------------------------------------
-    */
-
-        if ($request->filled('password')) {
-
-            $request->validate(
-                [
-                    'password' => [
-                        'confirmed',
-                        'min:8'
-                    ]
-                ],
-                [
-                    'password.confirmed' =>
-                    'Les mots de passe ne correspondent pas.',
-
-                    'password.min' =>
-                    'Le mot de passe doit contenir au moins 8 caractères.'
-                ]
-            );
-
-
-            $user->update([
-                'password' => Hash::make($request->password),
-                'force_password_change' => true,
-            ]);
-        }
-
 
         return redirect()
             ->route('users.index')

@@ -6,15 +6,19 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Jours fériés du Burkina Faso (décision validée du 30/11/2026), lus dans
- * config/tableaux_de_bord.php, clé « jours_feries ».
+ * Jours fériés du Burkina Faso (décision validée du 30/11/2026).
  *
- * - Aucune date n'est calculée : la liste annuelle est tenue à la main à
- *   partir des dates officiellement publiées.
- * - Une entrée mal formée (date invalide, ou date d'une autre année que
- *   celle sous laquelle elle est rangée) est ignorée et signalée.
- * - Une année absente, ou marquée incomplète, est signalée dans le journal de
- *   l'application ; seules les dates présentes sont alors exclues.
+ * Lot JF (JF-5) : la liste est lue dans la BASE (paramétrage des jours fériés,
+ * réservé à l'Admin et au SuperAdmin), source de vérité unique, par
+ * LectureJoursFeries. La configuration n'en est plus que la reprise initiale.
+ *
+ * - Aucune date n'est calculée : la liste est tenue à partir des dates
+ *   officiellement publiées. Seuls les jours fériés actifs comptent ; un jour
+ *   désactivé est conservé mais n'est plus exclu des délais.
+ * - Une année absente, ou non déclarée complète, est signalée dans le journal
+ *   de l'application ; seules les dates présentes sont alors exclues.
+ * - Les dates sont contrôlées à la saisie (date réelle, unique) : plus aucune
+ *   entrée mal formée n'est possible.
  */
 final class JoursFeries
 {
@@ -22,19 +26,24 @@ final class JoursFeries
     private static array $signalees = [];
 
     /**
-     * Dates fériées valides de la configuration.
+     * Dates fériées actives.
      *
      * @return array<string, string> « AAAA-MM-JJ » => libellé
      */
     public static function dates(): array
     {
-        return self::lire()['dates'];
+        return app(LectureJoursFeries::class)->dates();
     }
 
-    /** @return list<string> entrées ignorées, décrites */
+    /**
+     * Entrées ignorées : plus aucune depuis la base (dates contrôlées à la
+     * saisie). Conservé pour les appelants existants.
+     *
+     * @return list<string>
+     */
     public static function anomalies(): array
     {
-        return self::lire()['anomalies'];
+        return [];
     }
 
     public static function estFerie(CarbonInterface $jour): bool
@@ -42,32 +51,23 @@ final class JoursFeries
         return isset(self::dates()[$jour->format('Y-m-d')]);
     }
 
-    /** L'année est-elle configurée ET déclarée complète ? */
+    /** L'année est-elle paramétrée ET déclarée complète ? */
     public static function calendrierComplet(int $annee): bool
     {
-        $annees = config('tableaux_de_bord.jours_feries', []);
-
-        return is_array($annees) && isset($annees[$annee]) && is_array($annees[$annee]) && ($annees[$annee]['complet'] ?? false) === true;
+        return app(LectureJoursFeries::class)->calendrierComplet($annee);
     }
 
     /**
      * Signale (journal de l'application, niveau avertissement) chaque année
-     * de la période dont le calendrier est absent ou incomplet, et les
-     * entrées ignorées. Aucune interruption du calcul.
+     * de la période dont le calendrier est absent ou incomplet. Aucune
+     * interruption du calcul.
      */
     public static function signalerLesLacunes(CarbonInterface $debut, CarbonInterface $fin): void
     {
         for ($annee = (int) $debut->format('Y'); $annee <= (int) $fin->format('Y'); $annee++) {
             if (! self::calendrierComplet($annee) && ! isset(self::$signalees[$annee])) {
                 self::$signalees[$annee] = true;
-                Log::warning("Calendrier des jours fériés {$annee} absent ou incomplet (config/tableaux_de_bord.php) : seules les dates configurées sont exclues des délais.");
-            }
-        }
-
-        foreach (self::anomalies() as $anomalie) {
-            if (! isset(self::$signalees[$anomalie])) {
-                self::$signalees[$anomalie] = true;
-                Log::warning("Jour férié ignoré (config/tableaux_de_bord.php) : {$anomalie}.");
+                Log::warning("Calendrier des jours fériés {$annee} absent ou incomplet (paramétrage des jours fériés) : seules les dates enregistrées sont exclues des délais.");
             }
         }
     }
@@ -76,32 +76,5 @@ final class JoursFeries
     public static function oublierLesSignalements(): void
     {
         self::$signalees = [];
-    }
-
-    /** @return array{dates: array<string, string>, anomalies: list<string>} */
-    private static function lire(): array
-    {
-        $dates = [];
-        $anomalies = [];
-        $annees = config('tableaux_de_bord.jours_feries', []);
-
-        foreach (is_array($annees) ? $annees : [] as $annee => $definition) {
-            $liste = is_array($definition) ? ($definition['dates'] ?? []) : [];
-
-            foreach (is_array($liste) ? $liste : [] as $date => $libelle) {
-                $date = (string) $date;
-                $valide = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) === 1
-                    && checkdate((int) $m[2], (int) $m[3], (int) $m[1])
-                    && (int) $m[1] === (int) $annee;
-
-                if ($valide) {
-                    $dates[$date] = (string) $libelle;
-                } else {
-                    $anomalies[] = "« {$date} » rangée sous {$annee}";
-                }
-            }
-        }
-
-        return ['dates' => $dates, 'anomalies' => $anomalies];
     }
 }

@@ -6,6 +6,12 @@ use App\Demandes\JournalDemandes as J;
 use App\TableauxDeBord\DelaisDemandes;
 use App\TableauxDeBord\JoursFeries;
 use App\TableauxDeBord\JoursOuvres;
+use App\TableauxDeBord\LectureJoursFeries;
+use App\Models\CalendrierJoursFeries;
+use App\Models\JourFerie;
+use App\Parametrage\GestionJoursFeries;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -13,7 +19,7 @@ use Tests\TestCase;
 
 /**
  * Décision validée du 30/11/2026 : les jours fériés du Burkina Faso
- * configurés (config/tableaux_de_bord.php) sont exclus du calcul des délais
+ * enregistrés (lot JF : paramétrage en base, repris de la configuration) sont exclus du calcul des délais
  * de retard des demandes, en plus des samedis et dimanches.
  */
 class JoursFeriesTest extends TestCase
@@ -88,20 +94,31 @@ class JoursFeriesTest extends TestCase
         // 8 mars 2026 : dimanche.
         $this->assertSame(1, $this->jours('2026-03-06 09:00', '2026-03-09 09:00'));
 
-        // Même date déclarée deux fois (libellés différents) : une seule exclusion.
-        config(['tableaux_de_bord.jours_feries.2026.dates' => array_merge(config('tableaux_de_bord.jours_feries.2026.dates'), ['2026-11-25' => 'A'])]);
-        config(['tableaux_de_bord.jours_feries.2026.dates.2026-11-25' => 'B']);
+        // Même date déclarée deux fois (libellés différents) : la seconde est refusée
+        // à la saisie (lot JF, date unique) ; une seule exclusion.
+        $admin = \App\Models\User::factory()->create();
+        $gestion = app(GestionJoursFeries::class);
+        $gestion->creer($admin, '2026-11-25', 'A', 'Test');
+        $this->assertThrows(fn () => $gestion->creer($admin, '2026-11-25', 'B', 'Test'), ValidationException::class);
+        $this->assertSame(1, JourFerie::whereDate('date', '2026-11-25')->count());
         $this->assertSame(3, $this->jours('2026-11-23 09:00', '2026-11-27 09:00'));
     }
 
+    /**
+     * Lot JF : le calendrier est lu en base (source de vérité). Année absente
+     * ou non déclarée complète : signalée ; saisies invalides : refusées à la
+     * saisie (elles ne peuvent plus être enregistrées, donc plus ignorées en
+     * silence) ; aucun jour férié enregistré : seuls les week-ends comptent.
+     */
     public function test_annee_sans_calendrier_ou_configuration_incomplete(): void
     {
         Log::spy();
 
         // Sans calendrier 2026 : seuls les samedis et dimanches sont exclus, et la lacune est signalée.
-        $calendrier = config('tableaux_de_bord.jours_feries');
-        unset($calendrier[2026]);
-        config(['tableaux_de_bord.jours_feries' => $calendrier]);
+        JourFerie::whereYear('date', 2026)->get()->each(fn ($j) => DB::table('historique_jours_feries')->where('jour_ferie_id', $j->id)->delete());
+        JourFerie::whereYear('date', 2026)->delete();
+        CalendrierJoursFeries::where('annee', 2026)->delete();
+        app(LectureJoursFeries::class)->oublier();
         $this->assertSame(3, $this->jours('2026-05-13 09:00', '2026-05-18 09:00'));
         Log::shouldHaveReceived('warning')->withArgs(fn ($m) => str_contains($m, 'Calendrier des jours fériés 2026 absent ou incomplet'))->once();
 
@@ -110,16 +127,22 @@ class JoursFeriesTest extends TestCase
         $this->assertSame(1, $this->jours('2026-12-31 09:00', '2027-01-04 09:00'));
         Log::shouldHaveReceived('warning')->withArgs(fn ($m) => str_contains($m, '2027 absent ou incomplet'))->once();
 
-        // Entrées mal formées : ignorées et signalées, sans interrompre le calcul.
-        config(['tableaux_de_bord.jours_feries' => [2026 => ['complet' => true, 'dates' => [
-            '2026-02-30' => 'date impossible', 'abc' => 'illisible', '2027-11-24' => 'mauvaise année', '2026-11-25' => 'valide']]]]);
-        $this->assertSame(['2026-11-25' => 'valide'], JoursFeries::dates());
-        $this->assertCount(3, JoursFeries::anomalies());
-        $this->assertSame(3, $this->jours('2026-11-23 09:00', '2026-11-27 09:00'));
-        Log::shouldHaveReceived('warning')->withArgs(fn ($m) => str_contains($m, 'Jour férié ignoré'))->times(3);
+        // Saisies invalides : refusées, rien n'est enregistré, le calcul est inchangé.
+        $admin = \App\Models\User::factory()->create();
+        foreach (['2026-02-30', 'abc', ''] as $date) {
+            $this->assertThrows(fn () => app(GestionJoursFeries::class)->creer($admin, $date, 'invalide', 'Test'), ValidationException::class);
+        }
+        $this->assertSame([], JoursFeries::anomalies());
+        $this->assertSame(4, $this->jours('2026-11-23 09:00', '2026-11-27 17:00'));
 
-        // Configuration absente ou non conforme : aucun jour férié, aucune erreur.
-        config(['tableaux_de_bord.jours_feries' => null]);
+        // La configuration n'est plus lue : la modifier est sans effet.
+        config(['tableaux_de_bord.jours_feries' => [2026 => ['complet' => true, 'dates' => ['2026-11-25' => 'config']]]]);
+        $this->assertFalse(JoursFeries::estFerie(Carbon::parse('2026-11-25')));
+
+        // Aucun jour férié en base : aucune exclusion, aucune erreur.
+        DB::table('historique_jours_feries')->whereNotNull('jour_ferie_id')->delete();
+        JourFerie::query()->delete();
+        app(LectureJoursFeries::class)->oublier();
         $this->assertSame([], JoursFeries::dates());
         $this->assertSame(4, $this->jours('2026-11-23 09:00', '2026-11-27 17:00'));
     }

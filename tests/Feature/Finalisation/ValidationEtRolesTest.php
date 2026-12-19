@@ -224,7 +224,7 @@ class ValidationEtRolesTest extends TestCase
         $admin = $this->compte('Admin');
 
         $this->actingAs($admin)->post(route('users.store'), ['name' => 'N', 'prenom' => 'P', 'email' => 'nouveau@ex.test',
-            'password' => 'Provisoire1', 'password_confirmation' => 'Provisoire1', 'agence_id' => $this->agence->id, 'superieur' => 1])
+            'password' => 'Provisoire#2026', 'password_confirmation' => 'Provisoire#2026', 'agence_id' => $this->agence->id, 'superieur' => 1])
             ->assertRedirect(route('users.index'));
 
         $nouveau = User::where('email', 'nouveau@ex.test')->firstOrFail();

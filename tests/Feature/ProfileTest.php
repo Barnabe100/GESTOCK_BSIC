@@ -21,9 +21,15 @@ class ProfileTest extends TestCase
         $response->assertOk();
     }
 
+    /**
+     * Lot U (U-5) : le profil personnel ne modifie que le nom ; une adresse
+     * e-mail transmise (requête construite) est ignorée. Remplace le test
+     * Breeze d'origine, qui attendait le changement d'adresse.
+     */
     public function test_profile_information_can_be_updated(): void
     {
         $user = User::factory()->create();
+        $adresse = $user->email;
 
         $response = $this
             ->actingAs($user)
@@ -39,8 +45,8 @@ class ProfileTest extends TestCase
         $user->refresh();
 
         $this->assertSame('Test User', $user->name);
-        $this->assertSame('test@example.com', $user->email);
-        $this->assertNull($user->email_verified_at);
+        $this->assertSame($adresse, $user->email);
+        $this->assertNotNull($user->email_verified_at);
     }
 
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void
