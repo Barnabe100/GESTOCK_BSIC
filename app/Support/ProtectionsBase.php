@@ -29,6 +29,9 @@ use RuntimeException;
  * `articles.categorie_id`, `articles.type_article_id`. Les suppressions en
  * cascade n'exécutent pas les déclencheurs : sans M-2, la suppression d'un
  * article (ou de sa catégorie, ou de son type) effacerait ses mouvements.
+ * Les types des colonnes liées sont contrôlés avant toute modification
+ * (exigerTypesCompatibles) : une incompatibilité interrompt la migration sans
+ * qu'aucune clé ait été touchée.
  *
  * Limites (documentées) :
  * - créer un déclencheur exige le privilège TRIGGER ; avec la journalisation
@@ -255,10 +258,83 @@ SQL,
             .'corrigées automatiquement : les analyser et les traiter avant de relancer la migration. '.implode(' | ', $details));
     }
 
-    /** Pose RESTRICT sur les trois clés (idempotent : une clé déjà en RESTRICT ou NO ACTION n'est pas touchée). */
+    /**
+     * Pose RESTRICT sur les trois clés (idempotent : une clé déjà en RESTRICT ou NO ACTION n'est pas touchée).
+     *
+     * Les types des colonnes liées sont contrôlés AVANT toute instruction DDL :
+     * sous MySQL, chaque ALTER TABLE est validé immédiatement ; sans ce
+     * contrôle, une incompatibilité sur la troisième clé laissait les deux
+     * premières déjà modifiées (échec partiel constaté, erreur MySQL 3780).
+     */
     public static function appliquerRestrict(): void
     {
+        self::exigerTypesCompatibles();
         self::changerRegle('restrict');
+    }
+
+    /**
+     * Type comparable d'une colonne : type de base et signe (« bigint unsigned »,
+     * « bigint »), sans la largeur d'affichage ; null si la colonne est absente.
+     */
+    public static function typeColonne(string $table, string $colonne): ?string
+    {
+        $c = DB::table('information_schema.COLUMNS')
+            ->where('TABLE_SCHEMA', DB::connection()->getDatabaseName())
+            ->where('TABLE_NAME', $table)->where('COLUMN_NAME', $colonne)
+            ->first(['DATA_TYPE', 'COLUMN_TYPE']);
+        if ($c === null) {
+            return null;
+        }
+
+        return strtolower((string) $c->DATA_TYPE).(str_contains(strtolower((string) $c->COLUMN_TYPE), 'unsigned') ? ' unsigned' : '');
+    }
+
+    /**
+     * Incompatibilité de type entre une colonne et la clé primaire `id` de la
+     * table qu'elle référence (une clé étrangère exige le même type et le même
+     * signe des deux côtés), ou null si les deux colonnes sont compatibles.
+     */
+    public static function incompatibiliteDeType(string $table, string $colonne, string $reference): ?string
+    {
+        $enfant = self::typeColonne($table, $colonne);
+        $parent = self::typeColonne($reference, 'id');
+        if ($enfant !== null && $enfant === $parent) {
+            return null;
+        }
+
+        return "{$table}.{$colonne} (".($enfant ?? 'colonne absente').") incompatible avec {$reference}.id (".($parent ?? 'colonne absente').')';
+    }
+
+    /** @return list<string> incompatibilités de type des trois clés M-2 (vide si toutes sont compatibles) */
+    public static function incompatibilitesDeTypes(): array
+    {
+        $ecarts = [];
+        foreach (self::CLES_RESTRICT as [$table, $colonne, $reference]) {
+            $ecart = self::incompatibiliteDeType($table, $colonne, $reference);
+            if ($ecart !== null) {
+                $ecarts[] = $ecart;
+            }
+        }
+
+        return $ecarts;
+    }
+
+    /**
+     * Interrompt (exception), sans AUCUNE modification de structure, si une
+     * colonne liée par l'une des trois clés M-2 n'a pas le type et le signe de
+     * la clé primaire qu'elle référence. Lecture seule.
+     */
+    public static function exigerTypesCompatibles(): void
+    {
+        $ecarts = self::incompatibilitesDeTypes();
+        if ($ecarts === []) {
+            return;
+        }
+
+        throw new RuntimeException('GESTOK H2e : types incompatibles entre colonnes liées, aucune contrainte modifiée : '
+            .implode(' | ', $ecarts).'. Une clé étrangère exige le même type et le même signe des deux côtés. '
+            .'Pour articles.type_article_id, appliquer d’abord la migration 2026_12_17_000004_aligner_le_type_de_articles_type_article_id ; '
+            .'pour toute autre colonne, analyser la structure avant de relancer. Voir docs/PROCEDURE_MISE_A_JOUR_GESTOK.md.');
     }
 
     /** Rétablit CASCADE sur les trois clés (retour arrière de la migration H2e). */
@@ -437,13 +513,16 @@ SQL,
         foreach (self::CLES_RESTRICT as [$table, $colonne, $reference]) {
             $libelle = "Clé étrangère {$table}.{$colonne} → {$reference}";
             $cle = self::lireCle($table, $colonne, $reference);
+            $incompatibilite = self::incompatibiliteDeType($table, $colonne, $reference);
+            $types = $incompatibilite === null ? '' : " ; types incompatibles : {$incompatibilite}";
             $controles[] = $cle === null
-                ? ['controle' => $libelle, 'conforme' => false, 'detail' => 'ABSENTE']
+                ? ['controle' => $libelle, 'conforme' => false, 'detail' => 'ABSENTE'.$types]
                 : [
                     'controle' => $libelle,
-                    'conforme' => in_array($cle->DELETE_RULE, self::REGLES_RESTRICT, true),
+                    'conforme' => in_array($cle->DELETE_RULE, self::REGLES_RESTRICT, true) && $incompatibilite === null,
                     'detail' => "{$cle->CONSTRAINT_NAME}, ON DELETE {$cle->DELETE_RULE}"
-                        .(in_array($cle->DELETE_RULE, self::REGLES_RESTRICT, true) ? ' (conforme)' : ' : RESTRICT attendu'),
+                        .(in_array($cle->DELETE_RULE, self::REGLES_RESTRICT, true) ? ($types === '' ? ' (conforme)' : '') : ' : RESTRICT attendu')
+                        .$types,
                 ];
         }
 

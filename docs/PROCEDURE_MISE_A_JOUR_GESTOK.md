@@ -69,7 +69,17 @@ La migration `2026_12_18_000001_proteger_les_mouvements_de_stock_en_base` instal
 - trois clés étrangères passées de `CASCADE` à `RESTRICT` : `mouvement_stocks.article_id`, `articles.categorie_id`, `articles.type_article_id` ; un article, une catégorie ou un type encore référencé ne peut plus être supprimé, et aucune cascade n'efface le journal des mouvements ;
 - elle recrée aussi les deux déclencheurs historiques (`mouvements_origine_immuable`, `demandes_interdire_suppression_si_mouvements`) s'ils sont absents ou non conformes.
 
-**Contrairement à la migration historique de 2026-11-30, elle ne tolère aucun échec** : moteur trop ancien, références orphelines, privilège manquant ou protection non conforme après installation interrompent `php artisan migrate` avec un message explicite, et la migration n'est pas enregistrée. GESTOK ne modifie jamais les variables du serveur ni les privilèges.
+**Contrairement à la migration historique de 2026-11-30, elle ne tolère aucun échec** : moteur trop ancien, références orphelines, **types de colonnes incompatibles**, privilège manquant ou protection non conforme après installation interrompent `php artisan migrate` avec un message explicite, et la migration n'est pas enregistrée. GESTOK ne modifie jamais les variables du serveur ni les privilèges.
+
+**Migration préalable d'alignement** `2026_12_17_000004_aligner_le_type_de_articles_type_article_id`, exécutée avant H2e :
+- sur les bases installées avant le 31/07/2026, la colonne `articles.type_article_id` a pu être créée hors des migrations, en `BIGINT` **signé**, alors que `type_articles.id` est en `BIGINT UNSIGNED` ; la clé étrangère H2e est alors impossible (erreur MySQL 3780) ;
+- la migration aligne la colonne en `BIGINT UNSIGNED NULL DEFAULT NULL`, en conservant toutes les valeurs (NULL compris), et le vérifie après coup : type obtenu, puis **comparaison exacte, article par article**, de l'association « identifiant => valeur ou NULL » lue avant et après la modification ; la moindre différence interrompt la migration en citant les articles concernés ;
+- elle ne fait **rien** sur une base déjà conforme (installation neuve notamment) ;
+- elle **refuse sans rien modifier** toute structure inattendue : colonne absente, type non entier, NULL interdit, valeur par défaut non nulle, clé étrangère déjà posée, `type_articles.id` non conforme, ou valeurs négatives (jamais corrigées automatiquement) ;
+- son retour arrière est volontairement sans effet (revenir au type signé recréerait le défaut) ;
+- l'opération est écrite dans le journal Laravel (`storage/logs`).
+
+H2e contrôle elle-même les types des trois clés **avant toute modification** : une incompatibilité l'interrompt sans qu'aucune clé ait été touchée.
 
 ### Étapes
 
@@ -111,6 +121,23 @@ La migration `2026_12_18_000001_proteger_les_mouvements_de_stock_en_base` instal
 
    GESTOK ne les corrige jamais automatiquement : la migration s'arrête et les liste. Elles se traitent par décision de l'exploitant, après analyse. Sur une base neuve, ces contrôles réussissent naturellement.
 
+5 bis. **Contrôler les types des colonnes liées** (lecture seule). Chaque colonne doit avoir le même type et le même signe que la clé primaire qu'elle référence (`bigint unsigned` partout) :
+
+   ```sql
+   SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT
+   FROM information_schema.COLUMNS
+   WHERE TABLE_SCHEMA = DATABASE()
+     AND ((TABLE_NAME = 'articles' AND COLUMN_NAME IN ('id', 'categorie_id', 'type_article_id'))
+       OR (TABLE_NAME IN ('categories', 'type_articles') AND COLUMN_NAME = 'id')
+       OR (TABLE_NAME = 'mouvement_stocks' AND COLUMN_NAME = 'article_id'))
+   ORDER BY TABLE_NAME, COLUMN_NAME;
+   SELECT COUNT(*) AS articles, COUNT(type_article_id) AS renseignees, MIN(type_article_id) AS minimum,
+          MAX(type_article_id) AS maximum, SUM(type_article_id) AS somme, SUM(type_article_id < 0) AS negatives
+   FROM articles;
+   ```
+
+   Si `articles.type_article_id` est en `bigint` sans `unsigned`, la migration d'alignement la corrigera ; noter le résultat de la seconde requête pour le comparer après l'alignement. Tout autre écart (type, NULL interdit, valeurs négatives) se traite par analyse avant de continuer.
+
 6. **Exécuter les migrations** (après autorisation) :
 
    ```bash
@@ -149,7 +176,44 @@ La migration `2026_12_18_000001_proteger_les_mouvements_de_stock_en_base` instal
 
          L'option `--path` limite le retour arrière à ce seul fichier : toute autre migration est ignorée.
 
-    > **Avertissement :** ne **jamais** exécuter cette procédure de retour arrière si la migration H2e a échoué ou n'a pas été enregistrée dans la table des migrations (`migrate:status` ne l'indique pas comme **Ran**). Dans ce cas, ne lancer **aucun** retour arrière, ni général ni ciblé : un retour arrière général annulerait la dernière migration enregistrée, par exemple `2026_12_17_000003`, qui supprime les rôles ControleurStock et ValidateurInventaire et leurs permissions. Diagnostiquer l'état de la base (`php artisan gestok:verifier-protections-base`, messages de la migration), puis suivre la reprise décrite au premier point : corriger la condition manquante et relancer `php artisan migrate --force`.
+    > **Avertissement :** ne **jamais** exécuter cette procédure de retour arrière si la migration H2e a échoué ou n'a pas été enregistrée dans la table des migrations (`migrate:status` ne l'indique pas comme **Ran**). Dans ce cas, ne lancer **aucun** retour arrière, ni général ni ciblé : un retour arrière général annulerait le dernier **lot** enregistré, par exemple `2026_12_17_000003`, qui supprime les rôles ControleurStock et ValidateurInventaire et leurs permissions, ou `2026_12_19_000001` (jours fériés), qui supprime les tables des jours fériés et leur contenu. Diagnostiquer l'état de la base (`php artisan gestok:verifier-protections-base`, messages de la migration), puis suivre la reprise décrite au premier point : corriger la condition manquante et relancer la migration.
+
+### Reprise après un échec partiel de H2e (erreur MySQL 3780)
+
+Cas constaté sur une base installée avant le 31/07/2026, avec une version de H2e antérieure au contrôle préalable des types : `articles.type_article_id` en `BIGINT` signé ; la migration H2e a échoué sur la troisième clé (erreur 3780), après avoir déjà passé `mouvement_stocks.article_id` et `articles.categorie_id` en `RESTRICT` (sous MySQL, chaque `ALTER TABLE` est validé immédiatement). La clé vers `type_articles` est absente, les déclencheurs H2e aussi ; seuls les deux déclencheurs historiques sont présents ; H2e est **Pending**.
+
+Cet état n'est pas dangereux pour les données (les cascades sont supprimées, les gardes applicatives restent actives), mais il est **non conforme** : toute exécution de `php artisan migrate` rejouerait H2e et échouerait de nouveau, bloquant les migrations suivantes.
+
+**Interdits :** aucun `migrate:rollback` (ni général, ni ciblé : H2e n'est pas enregistrée), aucun `migrate:fresh` ou `migrate:refresh`, aucun `ALTER TABLE`, `DROP TRIGGER` ou `CREATE TRIGGER` manuel. Toutes les modifications passent par les deux migrations ; elles restent ainsi tracées dans la table `migrations`.
+
+**Reprise**, après autorisation, application en maintenance :
+
+1. **Contrôles préalables** (lecture seule) : étapes 1 à 3 et 5 bis ci-dessus, exécutées **par la connexion de Laravel** pour vérifier le compte réellement utilisé :
+
+   ```bash
+   php artisan tinker --execute="print_r(DB::selectOne('SELECT CURRENT_USER() u, DATABASE() d, VERSION() v, @@log_bin b, @@log_bin_trust_function_creators t')); foreach (DB::select('SHOW GRANTS') as \$g) echo implode('', (array) \$g), PHP_EOL;"
+   ```
+
+   puis `php artisan gestok:verifier-protections-base`. Résultat attendu : déclencheurs historiques `[OK]`, déclencheurs H2e `ABSENT`, clé `articles.type_article_id` « ABSENTE ; types incompatibles », deux autres clés conformes. Un déclencheur historique non conforme sera recréé par H2e (avec le compte de migration pour propriétaire). Contrôler aussi `php artisan migrate:status` : seules la migration d'alignement et H2e doivent être en attente.
+2. `php artisan down`, puis **sauvegarde** (étape 4) et vérification du fichier (dernière ligne « Dump completed », présence des deux `CREATE … TRIGGER`).
+3. **Alignement seul** :
+
+   ```bash
+   php artisan migrate --path=database/migrations/2026_12_17_000004_aligner_le_type_de_articles_type_article_id.php --force
+   ```
+
+   Vérifier : `articles.type_article_id` en `bigint unsigned`, NULL autorisé ; la seconde requête de l'étape 5 bis donne exactement les mêmes nombres et la même somme qu'avant ; `migrate:status` indique l'alignement **Ran** et H2e **Pending**.
+4. **H2e seule** (si nécessaire, condition de journalisation binaire de l'étape 3 réunie juste avant) :
+
+   ```bash
+   php artisan migrate --path=database/migrations/2026_12_18_000001_proteger_les_mouvements_de_stock_en_base.php --force
+   ```
+
+   Les deux clés déjà en `RESTRICT` ne sont pas retouchées ; la troisième est posée ; les déclencheurs historiques conformes sont conservés ; les deux déclencheurs H2e sont créés.
+5. **Vérifications** : `php artisan gestok:verifier-protections-base` et `php artisan gestok:verifier-prerequis` renvoient le code 0 ; quatre déclencheurs et trois clés `RESTRICT` (étape 8) ; rétablir `log_bin_trust_function_creators` s'il a été modifié.
+6. `php artisan up`, puis contrôle en consultation (articles, stock, demandes, états, jours fériés).
+
+Exécuter les deux migrations **séparément** leur donne deux lots distincts : un éventuel retour arrière de H2e (procédure ci-dessus, H2e **Ran** et seule dans le dernier lot) ne toucherait pas l'alignement. En cas d'échec à l'étape 3 ou 4 : aucune modification partielle (alignement atomique, contrôle des types avant toute clé), lire le message, corriger la condition, relancer la même commande. La restauration de la sauvegarde reste le dernier recours. Une répétition préalable sur une copie restaurée de la base est recommandée.
 
 **Limites connues** : `TRUNCATE` et les cascades SQL n'exécutent pas les déclencheurs ; `article_commande.article_id` et `article_demande.article_id` restent en `CASCADE`, `mouvement_stocks.user_id` en `SET NULL` (un compte porteur de mouvements n'est jamais supprimé : règle applicative).
 
