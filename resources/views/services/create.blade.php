@@ -36,7 +36,7 @@
                         <div class="col-md-12 mb-3">
                             <label class="form-label">Département</label>
                             <span class="text-danger">*</span>
-                            <select name="departement_id" class="form-control select2" required data-placeholder="Sélectionner un département...">
+                            <select name="departement_id" class="form-control select2" required data-placeholder="Sélectionner un département..." data-recherche="toujours">
                                 <option value=""></option>
                                 @foreach ($departements as $dep)
                                     <option value="{{ $dep->id }}" {{ old('departement_id') == $dep->id ? 'selected' : '' }}>{{ $dep->nom }}</option>

@@ -3,13 +3,12 @@
 namespace Tests\Feature\Finalisation2026;
 
 use App\Audit\JournalAudit;
-use App\Autorisation\AccesJournalAudit;
 use App\Autorisation\Capacites;
-use App\Http\Controllers\AccesJournalAuditController;
-use App\Models\HistoriqueCompte;
+use App\Models\HistoriqueRole;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -17,10 +16,12 @@ use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 /**
- * Accès au journal d'audit : permission Spatie « consulter-journal-audit »
- * héritée d'un rôle ou attribuée directement à un utilisateur par un
- * administrateur habilité ; attribution et retrait journalisés ; contrôle
- * côté serveur sur toutes les routes.
+ * Journal d'audit : rôle métier « JournalAudit ».
+ *
+ * Par défaut, personne ne consulte le journal (Admin et SuperAdmin compris).
+ * L'accès est accordé par l'attribution explicite du rôle JournalAudit, dans
+ * la gestion des utilisateurs, par un administrateur habilité ; attributions
+ * et retraits tracés dans l'historique des rôles ; contrôle côté serveur.
  */
 class G3AccesJournalAuditTest extends TestCase
 {
@@ -48,154 +49,141 @@ class G3AccesJournalAuditTest extends TestCase
         return $this->actingAs($u->fresh())->get(route('journal-audit.index'))->status() === 200;
     }
 
-    public function test_roles_portant_la_permission_par_configuration(): void
+    /** Formulaire de la fiche (valeurs actuelles) avec la liste de rôles donnée. */
+    private function fiche(User $u, array $roles): array
     {
-        $this->assertSame(['Admin', 'Gestionnaire', 'SuperAdmin'], AccesJournalAudit::rolesAutorises());
-        foreach (['SuperAdmin', 'Admin', 'Gestionnaire'] as $role) {
-            $u = $this->compte([$role]);
-            $this->assertTrue($this->accede($u), "$role : accès hérité du rôle");
-            $this->assertSame(['roles' => [$role], 'directe' => false, 'effectif' => true], AccesJournalAudit::etat($u));
-        }
+        return ['name' => $u->name, 'prenom' => $u->prenom, 'email' => $u->email, 'agence_id' => $u->agence_id,
+            'departement_id' => $u->departement_id, 'service_id' => $u->service_id, 'roles' => $roles, 'habilitations_envoyees' => 1];
     }
 
-    public function test_roles_sans_la_permission_refuses_cote_serveur_et_sans_menu(): void
+    public function test_aucun_acces_par_defaut_meme_pour_les_administrateurs(): void
     {
-        foreach (['Demandeur', 'ValidateurCommande', 'ValidateurDemande', 'Consultant', 'ControleurStock'] as $role) {
+        foreach (['SuperAdmin', 'Admin', 'Gestionnaire', 'Consultant', 'Demandeur', 'ValidateurCommande', 'ValidateurDemande',
+            'ControleurStock', 'ValidateurInventaire', 'Superieur'] as $role) {
             $u = $this->compte([$role]);
             $this->actingAs($u)->get(route('journal-audit.index'))->assertForbidden();
-            $this->actingAs($u)->get(route('journal-audit.index', ['domaine' => 'comptes', 'page' => 2]))->assertForbidden();
             $this->assertFalse(Capacites::autorise($u, 'consulter-journal-audit'), $role);
+            $this->assertSame([], JournalAudit::domainesAutorises($u), $role);
         }
-        $this->actingAs($this->compte(['Demandeur']))->get(route('dashboard'))->assertDontSee(route('journal-audit.index'), false);
+        $this->actingAs($this->compte(['SuperAdmin']))->get(route('dashboard'))->assertDontSee(route('journal-audit.index'), false);
     }
 
-    public function test_attribution_individuelle_puis_retrait_journalises(): void
+    public function test_le_role_journal_audit_donne_l_acces_seul_ou_cumule(): void
     {
-        $validateur = $this->compte(['ValidateurCommande']);
-
-        $this->actingAs($this->admin)->from(route('users.edit', $validateur))->post(route('users.acces-journal-audit.accorder', $validateur))
-            ->assertRedirect(route('users.edit', $validateur))->assertSessionHas('success', AccesJournalAuditController::MESSAGE_ACCORDE);
-        $this->assertSame(['roles' => [], 'directe' => true, 'effectif' => true], AccesJournalAudit::etat($validateur->fresh()));
-        $this->assertTrue($this->accede($validateur));
-        // Périmètre : domaines de son rôle (commandes) seulement.
-        $this->assertSame(['commandes'], JournalAudit::domainesAutorises($validateur->fresh()));
-        $this->actingAs($validateur->fresh())->get(route('journal-audit.index', ['domaine' => 'comptes']))->assertSessionHasErrors('domaine');
-
-        // Second envoi : rien de plus (aucune nouvelle trace).
-        $this->actingAs($this->admin)->post(route('users.acces-journal-audit.accorder', $validateur))
-            ->assertSessionHas('info', AccesJournalAuditController::MESSAGE_DEJA_ACCORDE);
-
-        $this->actingAs($this->admin)->delete(route('users.acces-journal-audit.retirer', $validateur))
-            ->assertSessionHas('success', AccesJournalAuditController::MESSAGE_RETIRE);
-        $this->assertFalse($this->accede($validateur));
-
-        $traces = HistoriqueCompte::where('user_id', $validateur->id)->orderBy('id')->get();
-        $this->assertSame(['attribution_permission', 'retrait_permission'], $traces->pluck('action')->all());
-        $this->assertSame([(int) $this->admin->id, (int) $this->admin->id], $traces->pluck('effectue_par')->map(fn ($v) => (int) $v)->all());
-        $this->assertSame('consulter-journal-audit', $traces[0]->donnees['permission']);
-        $this->assertSame('Attribution d’une permission individuelle', $traces[0]->libelleAction());
+        foreach ([['JournalAudit'], ['Gestionnaire', 'JournalAudit'], ['Admin', 'JournalAudit'], ['Consultant', 'JournalAudit']] as $roles) {
+            $u = $this->compte($roles);
+            $this->assertTrue($this->accede($u), implode('+', $roles));
+            $this->assertSame(array_keys(JournalAudit::DOMAINES), JournalAudit::domainesAutorises($u));
+        }
+        // Un titulaire du seul rôle JournalAudit dispose d'un tableau de bord (sans espace) et du lien.
+        $seul = $this->compte(['JournalAudit']);
+        $this->actingAs($seul)->get(route('dashboard'))->assertOk()->assertSee(route('journal-audit.index'), false);
     }
 
-    public function test_utilisateur_sans_role_d_audit_obtient_le_perimetre_metier(): void
-    {
-        $demandeur = $this->compte(['Demandeur']);
-        $this->actingAs($this->admin)->post(route('users.acces-journal-audit.accorder', $demandeur))->assertSessionHas('success');
-
-        $this->assertSame(JournalAudit::PERIMETRE_PAR_DEFAUT, JournalAudit::domainesAutorises($demandeur->fresh()));
-        $this->assertNotContains('comptes', JournalAudit::domainesAutorises($demandeur->fresh()));
-        $this->actingAs($demandeur->fresh())->get(route('dashboard'))->assertSee(route('journal-audit.index'), false);
-    }
-
-    public function test_retrait_individuel_conserve_l_acces_herite_du_role(): void
+    public function test_attribution_et_retrait_par_un_administrateur_habilite_traces(): void
     {
         $gestionnaire = $this->compte(['Gestionnaire']);
-        $this->actingAs($this->admin)->post(route('users.acces-journal-audit.accorder', $gestionnaire));
-        $this->assertSame(['roles' => ['Gestionnaire'], 'directe' => true, 'effectif' => true], AccesJournalAudit::etat($gestionnaire->fresh()));
+        $this->assertFalse($this->accede($gestionnaire));
 
-        $this->actingAs($this->admin)->delete(route('users.acces-journal-audit.retirer', $gestionnaire))
-            ->assertSessionHas('success', 'Accès individuel retiré ; l’accès reste accordé par le rôle : Gestionnaire.');
-        $this->assertSame(['roles' => ['Gestionnaire'], 'directe' => false, 'effectif' => true], AccesJournalAudit::etat($gestionnaire->fresh()));
-        $this->assertTrue($this->accede($gestionnaire));
-        $this->assertTrue(Role::findByName('Gestionnaire')->hasPermissionTo('consulter-journal-audit'), 'Le rôle n’est pas modifié.');
+        $this->actingAs($this->admin)->put(route('users.update', $gestionnaire), $this->fiche($gestionnaire, ['Gestionnaire', 'JournalAudit']))
+            ->assertRedirect(route('users.index'));
+        $this->assertTrue($this->accede($gestionnaire), 'Attribution : accès immédiat.');
 
-        $this->actingAs($this->admin)->delete(route('users.acces-journal-audit.retirer', $gestionnaire))
-            ->assertSessionHas('info', AccesJournalAuditController::MESSAGE_AUCUN_INDIVIDUEL);
+        $this->actingAs($this->admin)->put(route('users.update', $gestionnaire), $this->fiche($gestionnaire->fresh(), ['Gestionnaire']))
+            ->assertRedirect(route('users.index'));
+        $this->assertFalse($this->accede($gestionnaire), 'Retrait : accès immédiatement refusé.');
+        $this->assertTrue($gestionnaire->fresh()->hasRole('Gestionnaire'), 'Les autres rôles sont conservés.');
+
+        $traces = HistoriqueRole::where('user_id', $gestionnaire->id)->where('role', 'JournalAudit')->orderBy('id')->get();
+        $this->assertSame(['attribue', 'retire'], $traces->pluck('action')->all());
+        $this->assertSame([(int) $this->admin->id, (int) $this->admin->id], $traces->pluck('effectue_par')->map(fn ($v) => (int) $v)->all());
     }
 
-    public function test_seuls_les_administrateurs_habilites_gerent_l_acces(): void
+    public function test_attribution_refusee_aux_non_habilites_et_a_soi_meme(): void
     {
         $cible = $this->compte(['Demandeur']);
-        $superAdmin = $this->compte(['SuperAdmin']);
-
-        // Sans gerer-utilisateurs : refus, même avec l'accès au journal.
-        foreach ([['Gestionnaire'], ['Consultant'], ['ValidateurCommande']] as $roles) {
-            $u = $this->compte($roles);
-            $this->actingAs($u)->post(route('users.acces-journal-audit.accorder', $cible))->assertForbidden();
-            $this->actingAs($u)->delete(route('users.acces-journal-audit.retirer', $cible))->assertForbidden();
-            $this->actingAs($u)->get(route('acces-journal-audit.index'))->assertForbidden();
+        foreach ([['Gestionnaire'], ['Consultant'], ['ValidateurCommande'], ['Demandeur']] as $roles) {
+            $this->actingAs($this->compte($roles))->put(route('users.update', $cible), $this->fiche($cible, ['Demandeur', 'JournalAudit']))->assertForbidden();
         }
-        // Jamais à soi-même.
-        $this->actingAs($this->admin)->post(route('users.acces-journal-audit.accorder', $this->admin))->assertForbidden();
-        $gestionnaireAdmin = $this->compte(['Gestionnaire', 'Admin']);
-        $this->actingAs($gestionnaireAdmin)->delete(route('users.acces-journal-audit.retirer', $gestionnaireAdmin))->assertForbidden();
-        // Un Admin n'agit pas sur un SuperAdmin ; un SuperAdmin le peut.
-        $autreSuperAdmin = $this->compte(['SuperAdmin']);
-        $this->actingAs($this->admin)->post(route('users.acces-journal-audit.accorder', $autreSuperAdmin))->assertForbidden();
-        $this->actingAs($superAdmin)->post(route('users.acces-journal-audit.accorder', $autreSuperAdmin))->assertSessionHas('success');
+        // Un administrateur ne s'attribue pas lui-même le rôle (sa fiche n'écrit rien).
+        $this->actingAs($this->admin)->put(route('users.update', $this->admin), $this->fiche($this->admin, ['Admin', 'JournalAudit']))
+            ->assertRedirect(route('mon.profil'));
+        $this->assertFalse($this->admin->fresh()->hasRole('JournalAudit'));
+        // Un Admin n'agit pas sur un SuperAdmin.
+        $superAdmin = $this->compte(['SuperAdmin']);
+        $this->compte(['SuperAdmin']);
+        $this->actingAs($this->admin)->put(route('users.update', $superAdmin), $this->fiche($superAdmin, ['SuperAdmin', 'JournalAudit']))->assertForbidden();
 
-        $this->assertFalse($cible->fresh()->hasDirectPermission('consulter-journal-audit'));
-        $this->assertSame(1, HistoriqueCompte::where('action', 'attribution_permission')->count());
-        \Illuminate\Support\Facades\Auth::logout();
-        $this->post(route('users.acces-journal-audit.accorder', $cible))->assertRedirect('/login');
+        $this->assertFalse($cible->fresh()->hasRole('JournalAudit'));
+        $this->assertSame(0, HistoriqueRole::where('role', 'JournalAudit')->count());
     }
 
-    public function test_fiche_utilisateur_distingue_heritage_et_attribution_individuelle(): void
+    public function test_une_permission_directe_sans_le_role_ne_donne_aucun_acces(): void
     {
-        $gestionnaire = $this->compte(['Gestionnaire']);
-        $page = $this->actingAs($this->admin)->get(route('users.edit', $gestionnaire))->assertOk();
-        $page->assertSee('id="acces-journal-audit"', false)->assertSee('data-action="accorder-acces-audit"', false);
-        $this->assertMatchesRegularExpression('#data-acces="role">\s*Oui — <span class="badge bg-primary me-1">Gestionnaire</span>#', $page->getContent());
+        $u = $this->compte(['Gestionnaire']);
+        $u->givePermissionTo('consulter-journal-audit');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->actingAs($this->admin)->post(route('users.acces-journal-audit.accorder', $gestionnaire));
-        $page = $this->actingAs($this->admin)->get(route('users.edit', $gestionnaire))->assertOk();
-        $page->assertSee('Accordé à titre individuel')->assertSee('data-action="retirer-acces-audit"', false)->assertSee('L’accès hérité du rôle sera conservé.');
+        $this->assertFalse($this->accede($u));
+    }
 
-        $synthese = $this->actingAs($this->admin)->get(route('acces-journal-audit.index'))->assertOk();
-        $synthese->assertSee('data-role-autorise="Gestionnaire"', false)->assertSee('data-individuel="'.$gestionnaire->id.'"', false);
+    public function test_configuration_permission_reservee_au_role_et_aucune_attribution_automatique(): void
+    {
+        $this->assertSame(['JournalAudit'], Permission::findByName('consulter-journal-audit')->roles()->pluck('name')->all());
+        $this->assertFalse(Role::findByName('SuperAdmin')->hasPermissionTo('consulter-journal-audit'));
+        $this->assertFalse(Role::findByName('Admin')->hasPermissionTo('consulter-journal-audit'));
+        $this->assertSame(0, User::role('JournalAudit')->count(), 'Le rôle n’est attribué à personne par défaut.');
+        // Le seeder relancé ne change rien.
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $this->assertSame(['JournalAudit'], Permission::findByName('consulter-journal-audit')->roles()->pluck('name')->all());
+    }
+
+    public function test_les_autres_roles_et_permissions_ne_sont_pas_affectes(): void
+    {
+        $this->assertTrue(Role::findByName('SuperAdmin')->hasPermissionTo('gerer-utilisateurs'));
+        $this->assertTrue(Role::findByName('Admin')->hasPermissionTo('gerer-utilisateurs'));
+        $this->assertTrue(Role::findByName('Gestionnaire')->hasPermissionTo('gerer-stock'));
+        $this->assertSame(['consulter-commandes-receptionnees', 'consulter-etats', 'consulter-mouvements'],
+            Role::findByName('Consultant')->permissions->pluck('name')->sort()->values()->all());
+        $this->assertSame(['consulter-journal-audit'], Role::findByName('JournalAudit')->permissions->pluck('name')->all(),
+            'Le rôle JournalAudit ne donne que la consultation du journal.');
+        $auditeur = $this->compte(['JournalAudit']);
+        foreach (['gerer-stock', 'gerer-utilisateurs', 'voir-commandes', 'voir-etats', 'consulter-toutes-demandes'] as $capacite) {
+            $this->assertFalse(Capacites::autorise($auditeur, $capacite), $capacite);
+        }
     }
 
     public function test_toutes_les_routes_du_journal_sont_controlees_cote_serveur(): void
     {
         $routes = collect(Route::getRoutes())->filter(fn ($r) => str_contains($r->uri(), 'journal-audit'));
-        $this->assertSame(['acces-journal-audit', 'journal-audit', 'users/{user}/acces-journal-audit'], $routes->map->uri()->unique()->sort()->values()->all(),
-            'Aucune autre route (export, API) n’expose le journal.');
+        $this->assertSame(['journal-audit'], $routes->map->uri()->unique()->values()->all(), 'Aucune autre route (export, API, gestion parallèle).');
         foreach ($routes as $r) {
-            $mw = $r->gatherMiddleware();
-            $this->assertContains('auth', $mw, $r->uri());
-            $this->assertTrue(in_array('can:consulter-journal-audit', $mw, true) || in_array('can:gerer-utilisateurs', $mw, true), $r->uri());
+            $this->assertContains('auth', $r->gatherMiddleware());
+            $this->assertContains('can:consulter-journal-audit', $r->gatherMiddleware());
         }
+        \Illuminate\Support\Facades\Auth::logout();
+        $this->get(route('journal-audit.index'))->assertRedirect('/login');
     }
 
-    public function test_aucune_attribution_automatique_et_consultant_inchange(): void
+    public function test_migration_idempotente_supprime_tout_acces_implicite(): void
     {
-        $this->compte(['Demandeur']);
-        $consultant = $this->compte(['Consultant']);
-        $this->assertSame(0, User::permission('consulter-journal-audit')->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', ['SuperAdmin', 'Admin', 'Gestionnaire']))->count());
-        $this->assertSame(['consulter-commandes-receptionnees', 'consulter-etats', 'consulter-mouvements'],
-            $consultant->getAllPermissions()->pluck('name')->sort()->values()->all(), 'Droits du Consultant inchangés.');
-    }
-
-    public function test_migration_idempotente_conserve_l_acces_des_roles_actuels(): void
-    {
-        Permission::where('name', 'consulter-journal-audit')->delete();
+        // Situation d'une version précédente : permission accordée à des rôles et à un utilisateur.
+        $ancien = $this->compte(['Demandeur']);
+        $permission = Permission::findByName('consulter-journal-audit');
+        Role::findByName('Admin')->givePermissionTo($permission);
+        Role::findByName('Gestionnaire')->givePermissionTo($permission);
+        $ancien->givePermissionTo($permission);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $migration = require database_path('migrations/2026_12_20_000005_creer_la_permission_consulter_journal_audit.php');
 
+        $migration = require database_path('migrations/2026_12_20_000005_creer_le_role_journal_audit.php');
         $migration->up();
         $migration->up();
 
-        $this->assertSame(1, Permission::where('name', 'consulter-journal-audit')->count());
-        $this->assertSame(['Admin', 'Gestionnaire', 'SuperAdmin'], AccesJournalAudit::rolesAutorises());
-        $this->assertSame(0, \DB::table('model_has_permissions')->count(), 'Aucune attribution individuelle automatique.');
+        $this->assertSame(1, Role::where('name', 'JournalAudit')->count());
+        $this->assertSame(['JournalAudit'], Permission::findByName('consulter-journal-audit')->roles()->pluck('name')->all());
+        $this->assertSame(0, DB::table('model_has_permissions')->where('permission_id', $permission->id)->count());
+        $this->assertSame(0, User::role('JournalAudit')->count(), 'Aucune attribution automatique du rôle.');
+        $this->assertFalse($this->accede($ancien));
+        $this->assertFalse($this->accede($this->compte(['Admin'])));
     }
 }

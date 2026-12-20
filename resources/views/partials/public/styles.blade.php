@@ -185,4 +185,76 @@
         line-height: calc(1.5em + .5rem);
         height: calc(1.5em + .5rem);
     }
+
+    /* Colonnes « Actions » (assets/js/gestok-interface.js) : boutons alignés,
+       espacés régulièrement, retour à la ligne propre sans débordement. */
+    td.colonne-actions {
+        white-space: normal !important;
+        vertical-align: middle;
+    }
+    .cellule-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: .35rem;
+        min-width: 2rem;
+    }
+    .cellule-actions > form,
+    .cellule-actions > div:not(.modal) {
+        display: inline-flex;
+        margin: 0;
+    }
+    .cellule-actions .btn-sm {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 2rem;
+        min-height: 2rem;
+        margin: 0;
+    }
+
+    /* Gabarit : la zone de travail (à droite de la barre latérale) occupe au
+       moins toute la hauteur ; le footer y est placé en dernier, sous le
+       contenu, et suit donc la barre latérale (ouverte, réduite, mobile). */
+    #page-content-wrapper {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+    }
+    #page-content-wrapper > .zone-contenu {
+        flex: 1 0 auto;
+    }
+    .pied-de-page {
+        flex-shrink: 0;
+        margin-top: 2rem;
+        background-color: #3f4fbf;
+        color: #fff;
+        border-top: 4px solid #6993e0;
+        font-size: .875rem;
+    }
+    .pied-de-page .pied-de-page-corps {
+        padding: 1.25rem 1.5rem;
+    }
+    .pied-de-page .pied-de-page-titre {
+        font-weight: 600;
+        letter-spacing: .02em;
+    }
+    .pied-de-page .pied-de-page-sous-titre {
+        opacity: .85;
+    }
+    .pied-de-page .pied-de-page-bas {
+        border-top: 1px solid rgba(255, 255, 255, .2);
+        padding: .6rem 1.5rem;
+        font-size: .8rem;
+        opacity: .9;
+    }
+    @media (max-width: 767.98px) {
+        .pied-de-page .pied-de-page-corps,
+        .pied-de-page .pied-de-page-bas {
+            padding-left: 1rem;
+            padding-right: 1rem;
+            text-align: center;
+        }
+    }
 </style>

@@ -107,7 +107,9 @@ class F1MotifArchivageReferentielsTest extends TestCase
         $this->assertSame(['archiver' => 0], $trace->avant);
         $this->assertSame(1, $trace->apres['archiver']);
 
-        $this->actingAs($this->admin)->get(route('journal-audit.index'))->assertOk()->assertSee('Référentiel remplacé par un nouveau');
+        $auditeur = User::factory()->create();
+        $auditeur->assignRole('JournalAudit');
+        $this->actingAs($auditeur)->get(route('journal-audit.index'))->assertOk()->assertSee('Référentiel remplacé par un nouveau');
     }
 
     #[DataProvider('referentiels')]

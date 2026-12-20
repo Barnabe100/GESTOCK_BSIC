@@ -149,7 +149,7 @@
 
                                     <div class="form-control bg-light">
 
-                                        @dateHeure($demande->date_validation_superieur)
+                                        @dateHeure($demande->horodatage('date_validation_superieur'))
 
                                     </div>
 
@@ -178,7 +178,7 @@
 
                                         <div class="form-control bg-light">
 
-                                            @dateHeure($demande->date_validation_gestionnaire)
+                                            @dateHeure($demande->horodatage('date_validation_gestionnaire'))
 
                                         </div>
 
@@ -209,7 +209,7 @@
 
                                         <div class="form-control bg-light">
 
-                                            @dateHeure($demande->date_validation_finale)
+                                            @dateHeure($demande->horodatage('date_validation_finale'))
 
                                         </div>
 
@@ -268,7 +268,7 @@
                         </div>
 
                         <div class="col-md-8">
-                            @dateHeure($demande->date_reception)
+                            @dateHeure($demande->horodatage('date_reception'))
                         </div>
                     </div>
 

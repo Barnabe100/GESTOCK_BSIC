@@ -74,7 +74,7 @@
                             <span class="text-danger">*</span>
 
                             <select name="categorie_id"
-                                class="form-control select2 @error('categorie_id') is-invalid @enderror" data-placeholder="Sélectionner une catégorie..." required>
+                                class="form-control select2 @error('categorie_id') is-invalid @enderror" data-placeholder="Sélectionner une catégorie..." required data-recherche="toujours">
 
                                 @foreach ($categories as $categorie)
                                     <option value="{{ $categorie->id }}"
@@ -104,7 +104,7 @@
                             <span class="text-danger">*</span>
 
                             <select name="type_article_id"
-                                class="form-control select2 @error('type_article_id') is-invalid @enderror" data-placeholder="Sélectionner un type d’article..." required>
+                                class="form-control select2 @error('type_article_id') is-invalid @enderror" data-placeholder="Sélectionner un type d’article..." required data-recherche="toujours">
 
                                 @foreach ($typeArticles as $typeArticle)
                                     <option value="{{ $typeArticle->id }}" data-code="{{ $typeArticle->code }}"

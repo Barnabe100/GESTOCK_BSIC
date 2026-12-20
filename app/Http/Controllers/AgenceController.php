@@ -32,11 +32,13 @@ class AgenceController extends Controller
             'code' => 'required',
             'nom' => 'required',
             'lieu' => 'nullable',
-            'type' => ['required', Rule::in(Agence::TYPES)],
+            // « Agence » par défaut si le type est absent ; « Siège » sur choix
+            // explicite (un seul siège actif, garanti par la base).
+            'type' => ['nullable', Rule::in(Agence::TYPES)],
         ]);
 
-        // N03 : le type est explicite ; un seul siège actif (garanti par la
-        // base, message clair en cas de refus).
+        // N03 : un seul siège actif (garanti par la base, message clair en
+        // cas de refus).
         try {
             app(StructureOrganisationnelle::class)->creer($request->only('code', 'nom', 'lieu', 'type'), auth()->user());
         } catch (RefusOrganisation $e) {

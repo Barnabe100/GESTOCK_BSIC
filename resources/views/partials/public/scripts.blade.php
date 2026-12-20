@@ -40,6 +40,8 @@
 <script src="{{ asset('assets/js/select2.min.js') }}"></script>
 <!-- configuration commune des listes de sélection avec recherche -->
 <script src="{{ asset('assets/js/gestok-select.js') }}"></script>
+<!-- présentation commune des tableaux (colonnes Actions) -->
+<script src="{{ asset('assets/js/gestok-interface.js') }}"></script>
 <!-- graphiques-->
 {{-- <script src="{{ asset('assets/js/chart.js') }}></script> --}}
 <script>

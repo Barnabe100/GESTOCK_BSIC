@@ -77,7 +77,7 @@
 
                                 <label for="agence_id">Agence</label>
 
-                                <select id="agence_id" name="agence_id" class="form-control select2" data-placeholder="Sélectionner une agence...">
+                                <select id="agence_id" name="agence_id" class="form-control select2" data-placeholder="Sélectionner une agence..." data-recherche="toujours">
                                     <option value=""></option>
                                     @foreach ($agences as $agence)
                                         <option value="{{ $agence->id }}"
@@ -97,7 +97,7 @@
 
                                 <label for="departement_id">Département</label>
 
-                                <select id="departement_id" name="departement_id" class="form-control select2" data-placeholder="Sélectionner un département...">
+                                <select id="departement_id" name="departement_id" class="form-control select2" data-placeholder="Sélectionner un département..." data-recherche="toujours">
                                     <option value=""></option>
                                     @foreach ($departements as $dep)
                                         <option value="{{ $dep->id }}"
@@ -117,7 +117,7 @@
 
                                 <label for="service_id">Service</label>
 
-                                <select id="service_id" name="service_id" class="form-control select2" data-placeholder="Sélectionner un service...">
+                                <select id="service_id" name="service_id" class="form-control select2" data-placeholder="Sélectionner un service..." data-recherche="toujours">
                                     <option value=""></option>
                                     @foreach ($services as $service)
                                         <option value="{{ $service->id }}"
@@ -172,27 +172,11 @@
                                 </div>
                             @endif
 
-                            <div class="mb-3">
-
-                                <label>Rôles</label>
-
-                                @foreach ($roles as $role)
-                                    <div class="form-check">
-
-                                        <input class="form-check-input" type="checkbox" name="roles[]"
-                                            value="{{ $role->name }}"
-                                            {{ $user->hasRole($role->name) ? 'checked' : '' }}>
-
-                                        <label class="form-check-label">
-
-                                            {{ $role->name }}
-
-                                        </label>
-
-                                    </div>
-                                @endforeach
-
-                            </div>
+                            @include('users.partials.roles', [
+                                'roles' => $roles,
+                                'selection' => old('roles', $user->getRoleNames()->all()),
+                                'creation' => false,
+                            ])
 
                         @endif
 
@@ -282,64 +266,6 @@
             </div>
         </div>
 
-        {{-- Accès au journal d'audit : hérité d'un rôle ou attribué à titre individuel
-             (administrateur habilité, jamais sur son propre compte, journalisé). --}}
-        @can('gererAccesJournalAudit', $user)
-            @php($acces = \App\Autorisation\AccesJournalAudit::etat($user))
-            <div class="card shadow-sm mt-3" id="acces-journal-audit">
-                <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0"><i class="fas fa-clipboard-list me-2"></i>Accès au journal d’audit</h5>
-                    <a href="{{ route('acces-journal-audit.index') }}" class="btn btn-outline-secondary btn-sm">Vue d’ensemble</a>
-                </div>
-                <div class="card-body">
-                    <dl class="row mb-3">
-                        <dt class="col-sm-4">Accès hérité d’un rôle</dt>
-                        <dd class="col-sm-8" data-acces="role">
-                            @if ($acces['roles'] !== [])
-                                Oui — @foreach ($acces['roles'] as $r)<span class="badge bg-primary me-1">{{ $r }}</span>@endforeach
-                            @else
-                                <span class="text-muted">Non</span>
-                            @endif
-                        </dd>
-                        <dt class="col-sm-4">Accès individuel</dt>
-                        <dd class="col-sm-8" data-acces="individuel">
-                            @if ($acces['directe'])
-                                <span class="badge bg-warning text-dark">Accordé à titre individuel</span>
-                            @else
-                                <span class="text-muted">Non</span>
-                            @endif
-                        </dd>
-                        <dt class="col-sm-4">Accès effectif</dt>
-                        <dd class="col-sm-8">{{ $acces['effectif'] ? 'Oui' : 'Non' }}</dd>
-                    </dl>
-
-                    @if ($acces['directe'])
-                        <form method="POST" action="{{ route('users.acces-journal-audit.retirer', $user) }}"
-                            onsubmit="return confirm('Retirer l’accès individuel au journal d’audit ?');">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-outline-danger" data-action="retirer-acces-audit">
-                                <i class="fas fa-user-minus me-1"></i>Retirer l’accès individuel
-                            </button>
-                            @if ($acces['roles'] !== [])
-                                <div class="form-text">L’accès hérité du rôle sera conservé.</div>
-                            @endif
-                        </form>
-                    @else
-                        <form method="POST" action="{{ route('users.acces-journal-audit.accorder', $user) }}">
-                            @csrf
-                            <button type="submit" class="btn btn-outline-primary" data-action="accorder-acces-audit">
-                                <i class="fas fa-user-plus me-1"></i>Accorder l’accès à titre individuel
-                            </button>
-                            <div class="form-text">
-                                Domaines consultables : ceux des rôles de l’utilisateur ; à défaut, demandes, commandes,
-                                inventaires et référentiels. Attribution journalisée.
-                            </div>
-                        </form>
-                    @endif
-                </div>
-            </div>
-        @endcan
     </div>
 @endsection
 @push('scripts')

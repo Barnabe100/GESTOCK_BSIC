@@ -142,10 +142,10 @@ Chaque migration est lancée **seule**, avec `--path`, pour obtenir un lot disti
    php artisan migrate --path=database/migrations/2026_12_20_000004_creer_la_table_des_notifications.php
    ```
 
-   Permission d'accès au journal d'audit (`consulter-journal-audit`), accordée aux seuls rôles qui consultaient déjà le journal (SuperAdmin, Admin, Gestionnaire) ; aucune attribution individuelle :
+   Rôle `JournalAudit` (journal d'audit) : le rôle est créé avec la permission `consulter-journal-audit`, retirée de tout autre rôle et de toute attribution individuelle. **Après cette migration, personne ne consulte le journal d'audit, pas même l'Admin ou le SuperAdmin** : un administrateur habilité attribue ensuite le rôle `JournalAudit` aux seules personnes désignées, dans la gestion des utilisateurs (attribution tracée dans l'historique des rôles) :
 
    ```bash
-   php artisan migrate --path=database/migrations/2026_12_20_000005_creer_la_permission_consulter_journal_audit.php
+   php artisan migrate --path=database/migrations/2026_12_20_000005_creer_le_role_journal_audit.php
    ```
 
 7. Contrôle : `php artisan migrate:status` ne doit plus afficher aucune migration **Pending**.
@@ -183,6 +183,10 @@ php artisan gestok:continuite
 ```
 
 ```bash
+php artisan gestok:diagnostic-horodatage
+```
+
+```bash
 php artisan gestok:relances --simulation
 ```
 
@@ -193,6 +197,8 @@ php artisan gestok:stock:diagnostic-coherence --csv=diagnostic_coherence.csv --m
 - `gestok:verifier-protections-base` : code **0** exigé.
 - `gestok:continuite` : code 1 si un rôle de décision n'a aucun titulaire actif ; attribuer les rôles manquants avant la remise en service (au moins deux Gestionnaires actifs recommandés, un contrôleur et un validateur d'inventaire distincts).
 - `gestok:relances --simulation` : n'envoie rien ; vérifie que la commande s'exécute.
+- `gestok:diagnostic-horodatage` (lecture seule) : types réels des colonnes de dates ; code 1 si une colonne censée contenir une heure (par exemple `demandes.date_reception`) est de type `DATE` dans la base. L'affichage reste juste (heure lue dans le journal de l'opération, jamais d'heure fabriquée), mais l'heure n'est pas conservée dans la colonne : correction du type à planifier et valider, jamais automatique.
+- Attribuer le rôle `JournalAudit` aux personnes désignées (aucun accès au journal sinon).
 - Diagnostic de cohérence : comparer avec le résultat antérieur ; aucun nouvel écart ne doit apparaître.
 
 Contrôles fonctionnels avec un compte de test habilité :

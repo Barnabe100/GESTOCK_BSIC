@@ -54,8 +54,7 @@ class RolesAndPermissionsSeeder extends Seeder
             // UTILISATEURS
             'gerer-utilisateurs',
 
-            // JOURNAL D'AUDIT : permission attribuable à un rôle ou, à titre
-            // individuel, à un utilisateur (fiche utilisateur, journalisé)
+            // JOURNAL D'AUDIT : permission du seul rôle JournalAudit
             'consulter-journal-audit',
 
             // ETATS
@@ -136,6 +135,11 @@ class RolesAndPermissionsSeeder extends Seeder
         $validateurInventaire = Role::firstOrCreate([
             'name' => 'ValidateurInventaire'
         ]);
+        // Journal d'audit : rôle dédié, attribué explicitement (jamais par
+        // défaut, ni à l'Admin ni au SuperAdmin).
+        $journalAudit = Role::firstOrCreate([
+            'name' => 'JournalAudit'
+        ]);
 
 
 
@@ -145,11 +149,17 @@ class RolesAndPermissionsSeeder extends Seeder
         |--------------------------------------------------------------------------
         */
 
+        // JOURNAL D'AUDIT : permission réservée au rôle JournalAudit (retirée
+        // de tout autre rôle si une version précédente l'avait accordée).
+        Permission::findByName('consulter-journal-audit', 'web')->roles()->sync([$journalAudit->id]);
+
         // 🔥 SUPER ADMIN
         // Module Inventaire : les permissions d'inventaire ne sont pas
         // accordées automatiquement au SuperAdmin (attribution explicite).
+        // Journal d'audit : la permission n'est pas accordée au SuperAdmin
+        // (rôle JournalAudit requis).
         $superAdmin->givePermissionTo(
-            Permission::whereNotIn('name', self::PERMISSIONS_INVENTAIRE)->get()
+            Permission::whereNotIn('name', [...self::PERMISSIONS_INVENTAIRE, 'consulter-journal-audit'])->get()
         );
 
 
@@ -160,7 +170,6 @@ class RolesAndPermissionsSeeder extends Seeder
             'gerer-departement',
             'gerer-agence',
             'gerer-utilisateurs',
-            'consulter-journal-audit',
         ]);
         //GESTIONNAIRE
         $gestionnaire->givePermissionTo([
@@ -174,7 +183,6 @@ class RolesAndPermissionsSeeder extends Seeder
             'livrer-commande',
             'lister-commande',
             'gerer-type-article',
-            'consulter-journal-audit',
         ]);
 
         // 🔥 DEMANDEUR

@@ -30,7 +30,9 @@ class StructureOrganisationnelle
 
     public function creer(array $donnees, ?User $par): Agence
     {
-        $type = $donnees['type'] ?? Agence::TYPE_AGENCE;
+        // « Agence » par défaut (type absent ou vide) ; « Siège » seulement
+        // s'il est demandé explicitement ; toute autre valeur est refusée.
+        $type = self::typeDepuisSaisie($donnees['type'] ?? null);
         $this->verifierType($type);
 
         return $this->ecrire(function () use ($donnees, $type, $par) {
@@ -156,6 +158,28 @@ class StructureOrganisationnelle
 
             return $agence;
         });
+    }
+
+    /**
+     * Type d'une entité à partir d'une saisie (formulaire, import) : vide ou
+     * absent → « Agence » ; « Agence » / « Siège » acceptés quels que soient
+     * la casse et les accents ; toute autre valeur est REFUSÉE (jamais
+     * convertie silencieusement, en particulier jamais en siège).
+     */
+    public static function typeDepuisSaisie(mixed $valeur): string
+    {
+        $saisie = is_string($valeur) ? trim($valeur) : $valeur;
+        if ($saisie === null || $saisie === '') {
+            return Agence::TYPE_AGENCE;
+        }
+        $normalise = is_string($saisie)
+            ? strtoupper(strtr($saisie, ['è' => 'e', 'È' => 'E', 'é' => 'e', 'É' => 'E']))
+            : null;
+        if (in_array($normalise, Agence::TYPES, true)) {
+            return $normalise;
+        }
+
+        throw new RefusOrganisation('Type d’entité inconnu « '.(is_scalar($saisie) ? $saisie : '?').' » : valeurs admises « Agence » (par défaut) ou « Siège ».');
     }
 
     private function verifierType(?string $type): void

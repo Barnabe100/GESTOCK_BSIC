@@ -275,16 +275,6 @@ Route::middleware([
         ->name('journal-audit.index')
         ->middleware('can:consulter-journal-audit');
 
-    // Accès au journal d'audit : vue d'ensemble et attributions individuelles
-    // (administrateurs habilités ; règle fine dans UserPolicy).
-    Route::middleware('can:gerer-utilisateurs')->group(function () {
-        Route::get('/acces-journal-audit', [\App\Http\Controllers\AccesJournalAuditController::class, 'index'])
-            ->name('acces-journal-audit.index');
-        Route::post('/users/{user}/acces-journal-audit', [\App\Http\Controllers\AccesJournalAuditController::class, 'accorder'])
-            ->name('users.acces-journal-audit.accorder');
-        Route::delete('/users/{user}/acces-journal-audit', [\App\Http\Controllers\AccesJournalAuditController::class, 'retirer'])
-            ->name('users.acces-journal-audit.retirer');
-    });
 
     // Lot K (E-04) : alertes de continuité (administration des comptes).
     Route::get('/continuite', [\App\Http\Controllers\ContinuiteController::class, 'index'])

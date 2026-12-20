@@ -50,17 +50,6 @@ class UserPolicy
         return (int) $acteur->id === (int) $cible->id || $this->gere($acteur);
     }
 
-    /**
-     * Attribution ou retrait de l'accès INDIVIDUEL au journal d'audit :
-     * administrateur habilité à gérer les comptes (gerer-utilisateurs), sur
-     * un compte qu'il peut gérer (un SuperAdmin seulement par un SuperAdmin),
-     * jamais sur son propre compte.
-     */
-    public function gererAccesJournalAudit(User $acteur, User $cible): bool
-    {
-        return (int) $acteur->id !== (int) $cible->id && $this->gere($acteur) && $this->peutAgirSur($acteur, $cible);
-    }
-
     /** Son propre compte (mot de passe), ou un compte géré. */
     public function update(User $acteur, User $cible): bool
     {

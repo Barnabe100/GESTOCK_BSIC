@@ -57,7 +57,7 @@
                         <div class="col-md-6 mb-3">
                             <label>Fournisseur</label>
                             <span class="text-danger">*</span>
-                            <select name="fournisseur_id" class="form-control select2" required data-placeholder="Sélectionner un fournisseur...">
+                            <select name="fournisseur_id" class="form-control select2" required data-placeholder="Sélectionner un fournisseur..." data-recherche="toujours">
                                 <option value=""></option>
                                 @foreach ($fournisseurs as $f)
                                     <option value="{{ $f->id }}">{{ $f->nom }}</option>

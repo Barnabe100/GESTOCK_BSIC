@@ -55,18 +55,19 @@ class E7TracabiliteTest extends TestCase
         $this->assertSame(['libelle' => 'Papeterie et fournitures'], HistoriqueReferentiel::where('objet_type', 'categorie')->sole()->apres);
     }
 
-    public function test_vue_d_audit_cloisonnee_par_role(): void
+    public function test_vue_d_audit_reservee_au_role_journal_audit(): void
     {
-        $this->assertSame(array_keys(JournalAudit::DOMAINES), JournalAudit::domainesAutorises($this->compte(['SuperAdmin'])));
-        $this->assertSame(['comptes', 'organisation', 'jours_feries'], JournalAudit::domainesAutorises($this->compte(['Admin'])));
-        $this->assertSame(['demandes', 'commandes', 'inventaires', 'referentiels'], JournalAudit::domainesAutorises($this->compte(['Gestionnaire'])));
-
-        foreach ([['Consultant'], ['Demandeur'], ['ValidateurCommande'], ['ValidateurDemande']] as $roles) {
-            $this->actingAs($this->compte($roles))->get(route('journal-audit.index'))->assertForbidden();
+        // Aucun accès par défaut, y compris pour les rôles administratifs.
+        foreach ([['SuperAdmin'], ['Admin'], ['Gestionnaire'], ['Consultant'], ['Demandeur'], ['ValidateurCommande'], ['ValidateurDemande']] as $roles) {
+            $u = $this->compte($roles);
+            $this->assertSame([], JournalAudit::domainesAutorises($u), implode(',', $roles));
+            $this->actingAs($u)->get(route('journal-audit.index'))->assertForbidden();
         }
 
-        // L'Admin ne peut pas forcer un domaine hors de son périmètre.
-        $this->actingAs($this->compte(['Admin']))->get(route('journal-audit.index', ['domaine' => 'demandes']))->assertSessionHasErrors('domaine');
+        // Rôle JournalAudit : lecture de tous les domaines.
+        $auditeur = $this->compte(['JournalAudit']);
+        $this->assertSame(array_keys(JournalAudit::DOMAINES), JournalAudit::domainesAutorises($auditeur));
+        $this->actingAs($auditeur)->get(route('journal-audit.index', ['domaine' => 'inconnu']))->assertSessionHasErrors('domaine');
     }
 
     public function test_evenements_de_plusieurs_domaines_et_menu(): void
@@ -79,19 +80,18 @@ class E7TracabiliteTest extends TestCase
         $categorie = Categorie::factory()->create(['libelle' => 'Mobilier']);
         $this->actingAs($gestionnaire)->delete(route('categories.destroy', $categorie->id), ['motif_archivage' => 'Catégorie fusionnée'])->assertSessionHas('success');
 
-        $pageAdmin = $this->actingAs($admin)->get(route('journal-audit.index'))->assertOk();
-        $pageAdmin->assertSee('Blocage du compte')->assertDontSee('Catégorie Mobilier');
-        // Domaines de l'Admin seulement (la reprise initiale des jours fériés y figure aussi).
-        $domainesVus = collect($pageAdmin->viewData('evenements')->items())->pluck('domaine')->unique()->values()->all();
+        // L'auditeur voit les événements de tous les domaines.
+        $auditeur = $this->compte(['Gestionnaire', 'JournalAudit']);
+        $page = $this->actingAs($auditeur)->get(route('journal-audit.index'))->assertOk();
+        $page->assertSee('Blocage du compte')->assertSee('Catégorie Mobilier')->assertSee('Archivage');
+        $domainesVus = collect($page->viewData('evenements')->items())->pluck('domaine')->unique()->values()->all();
         $this->assertContains('Comptes et rôles', $domainesVus);
-        $this->assertEmpty(array_diff($domainesVus, ['Comptes et rôles', 'Organisation', 'Jours fériés']));
+        $this->assertContains('Référentiels', $domainesVus);
+        $this->assertGreaterThanOrEqual(2, $page->viewData('evenements')->total());
 
-        $pageGestionnaire = $this->actingAs($gestionnaire)->get(route('journal-audit.index'))->assertOk();
-        $pageGestionnaire->assertSee('Catégorie Mobilier')->assertSee('Archivage')->assertDontSee('Blocage du compte');
-
-        $superAdmin = $this->compte(['SuperAdmin']);
-        $tout = $this->actingAs($superAdmin)->get(route('journal-audit.index'))->assertOk()->viewData('evenements');
-        $this->assertGreaterThanOrEqual(2, $tout->total());
-        $this->actingAs($superAdmin)->get(route('dashboard'))->assertSee(route('journal-audit.index'), false);
+        // Menu : présent pour l'auditeur, absent pour l'Admin et le SuperAdmin sans le rôle.
+        $this->actingAs($auditeur)->get(route('dashboard'))->assertSee(route('journal-audit.index'), false);
+        $this->actingAs($admin)->get(route('dashboard'))->assertDontSee(route('journal-audit.index'), false);
+        $this->actingAs($this->compte(['SuperAdmin']))->get(route('dashboard'))->assertDontSee(route('journal-audit.index'), false);
     }
 }

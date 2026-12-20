@@ -15,11 +15,13 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Lot L1 (A-29) : vue d'audit unifiée, en lecture seule, qui regroupe les
- * journaux par domaine sans les dupliquer. Cloisonnement par rôle :
- * - SuperAdmin : tous les domaines ;
- * - Admin : comptes, organisation, jours fériés ;
- * - Gestionnaire : demandes, commandes, inventaires, référentiels.
- * Aucun autre rôle n'y accède (capacité consulter-journal-audit).
+ * journaux par domaine sans les dupliquer.
+ *
+ * Accès réservé aux titulaires du rôle JournalAudit (capacité
+ * consulter-journal-audit : rôle ET permission), attribué explicitement par un
+ * administrateur habilité. Ce rôle d'audit est transverse : il donne la
+ * lecture de tous les domaines. Aucun autre rôle n'y accède, Admin et
+ * SuperAdmin compris.
  */
 final class JournalAudit
 {
@@ -38,43 +40,10 @@ final class JournalAudit
         'jours_feries' => 'Jours fériés',
     ];
 
-    private const PAR_ROLE = [
-        'SuperAdmin' => ['demandes', 'commandes', 'inventaires', 'referentiels', 'comptes', 'organisation', 'jours_feries'],
-        'Admin' => ['comptes', 'organisation', 'jours_feries'],
-        'Gestionnaire' => ['demandes', 'commandes', 'inventaires', 'referentiels'],
-        // Rôles qui n'ont pas la permission par défaut : périmètre appliqué
-        // si un administrateur leur accorde l'accès à titre individuel.
-        'ValidateurDemande' => ['demandes'],
-        'ValidateurCommande' => ['commandes'],
-        'ControleurStock' => ['inventaires'],
-        'ValidateurInventaire' => ['inventaires'],
-    ];
-
-    /**
-     * Accès individuel d'un utilisateur dont aucun rôle n'a de périmètre
-     * d'audit (Demandeur, Supérieur, Consultant…) : domaines métier
-     * seulement. Les comptes, l'organisation et les jours fériés restent
-     * réservés aux rôles d'administration.
-     */
-    public const PERIMETRE_PAR_DEFAUT = ['demandes', 'commandes', 'inventaires', 'referentiels'];
-
     /** @return list<string> domaines consultables par l'utilisateur */
     public static function domainesAutorises(User $u): array
     {
-        if (! Capacites::autorise($u, 'consulter-journal-audit')) {
-            return [];
-        }
-        $domaines = [];
-        foreach (self::PAR_ROLE as $role => $liste) {
-            if ($u->hasRole($role)) {
-                $domaines = array_merge($domaines, $liste);
-            }
-        }
-        if ($domaines === []) {
-            $domaines = self::PERIMETRE_PAR_DEFAUT;
-        }
-
-        return array_values(array_intersect(array_keys(self::DOMAINES), array_unique($domaines)));
+        return Capacites::autorise($u, 'consulter-journal-audit') ? array_keys(self::DOMAINES) : [];
     }
 
     public function evenements(User $u, ?string $domaine, Carbon $du, Carbon $au, int $page = 1): LengthAwarePaginator

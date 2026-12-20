@@ -35,7 +35,7 @@
                     <div class="row">
                         <div class="col-md-12 mb-3">
                             <label class="form-label">Département</label>
-                            <select name="departement_id" class="form-control select2">
+                            <select name="departement_id" class="form-control select2" data-recherche="toujours">
                                 @foreach ($departements as $dep)
                                     <option value="{{ $dep->id }}"
                                         {{ $dep->id == $service->departement_id ? 'selected' : '' }}>

@@ -50,7 +50,7 @@
                     <div class="row">
                         <div class="col-md-12 mb-3">
                             <label class="form-label">Agence</label>
-                            <select name="agence_id" class="form-control select2">
+                            <select name="agence_id" class="form-control select2" data-recherche="toujours">
                                 @foreach ($agences as $ag)
                                     <option value="{{ $ag->id }}"
                                         {{ $ag->id == $departement->agence_id ? 'selected' : '' }}>

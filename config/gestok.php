@@ -31,6 +31,12 @@ return [
     | automatique de rôle (régularisation E11). Décision humaine, jamais
     | déduite.
     */
+    /*
+    | Version officielle de l'application, affichée dans le pied de page
+    | (rien n'est affiché si elle n'est pas définie).
+    */
+    'version' => env('GESTOK_VERSION'),
+
     'comptes_techniques' => array_values(array_filter(array_map('trim', explode(',', (string) env('GESTOK_COMPTES_TECHNIQUES', ''))))),
 
 

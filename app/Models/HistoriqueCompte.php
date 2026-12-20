@@ -32,8 +32,6 @@ class HistoriqueCompte extends Model
         'reinitialisation_par_courriel' => 'Réinitialisation du mot de passe par lien de courriel',
         'modification' => 'Modification des informations du compte',
         'changement_mot_de_passe' => 'Changement du mot de passe par son titulaire',
-        'attribution_permission' => 'Attribution d’une permission individuelle',
-        'retrait_permission' => 'Retrait d’une permission individuelle',
     ];
 
     protected static function booted(): void

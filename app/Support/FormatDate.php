@@ -60,11 +60,26 @@ final class FormatDate
         return $date ? (float) \PhpOffice\PhpSpreadsheet\Shared\Date::PHPToExcel($date->copy()->startOfDay()) : null;
     }
 
-    /** jj-mm-aaaa HH:mm ; $vide si la date est absente ou invalide. */
+    /**
+     * jj-mm-aaaa HH:mm ; $vide si la date est absente ou invalide.
+     *
+     * Une valeur SANS heure (date seule « AAAA-MM-JJ », par exemple une
+     * colonne de type DATE) est affichée sans heure : aucune heure n'est
+     * jamais fabriquée (auparavant « 00:00 »).
+     */
     public static function jourHeure($valeur, string $vide = '—'): string
     {
+        if (self::estDateSeule($valeur)) {
+            return self::jour($valeur, $vide);
+        }
         $date = self::carbon($valeur);
 
         return $date ? $date->format(self::JOUR_HEURE) : $vide;
+    }
+
+    /** Valeur textuelle « AAAA-MM-JJ » sans composante horaire. */
+    public static function estDateSeule($valeur): bool
+    {
+        return is_string($valeur) && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($valeur)) === 1;
     }
 }

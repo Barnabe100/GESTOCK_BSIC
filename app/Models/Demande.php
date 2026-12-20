@@ -171,6 +171,38 @@ class Demande extends Model
         return $this->hasMany(HistoriqueDemande::class)->orderBy('id');
     }
 
+    /** Colonnes d'horodatage d'une étape et événement du journal qui les accompagne. */
+    public const HORODATAGES = [
+        'date_validation_superieur' => \App\Demandes\JournalDemandes::VALIDATION_SUPERIEUR,
+        'date_validation_gestionnaire' => \App\Demandes\JournalDemandes::VALIDATION_GESTIONNAIRE,
+        'date_validation_finale' => \App\Demandes\JournalDemandes::VALIDATION_FINALE,
+        'date_reception' => \App\Demandes\JournalDemandes::RECEPTION,
+    ];
+
+    /**
+     * Horodatage réel d'une étape, pour l'affichage : instant de l'événement
+     * correspondant du journal (écrit dans la même transaction, toujours avec
+     * l'heure), s'il porte le même jour que la colonne ; sinon la valeur de la
+     * colonne telle qu'enregistrée (une date seule reste une date seule).
+     * Aucune heure n'est fabriquée ; null si l'étape n'a pas eu lieu.
+     */
+    public function horodatage(string $colonne): mixed
+    {
+        $valeur = $this->getAttribute($colonne);
+        if ($valeur === null || $valeur === '' || ! isset(self::HORODATAGES[$colonne])) {
+            return $valeur === '' ? null : $valeur;
+        }
+        $jour = \App\Support\FormatDate::carbon($valeur)?->toDateString();
+        $evenements = $this->relationLoaded('historique') ? $this->historique : $this->historique()->get();
+        $evenement = $evenements->where('action', self::HORODATAGES[$colonne])->sortByDesc('id')->first();
+
+        if ($evenement && $jour !== null && \Illuminate\Support\Carbon::parse($evenement->created_at)->toDateString() === $jour) {
+            return \Illuminate\Support\Carbon::parse($evenement->created_at);
+        }
+
+        return $valeur;
+    }
+
     /**
      * Anomalie C : demandes ACTUELLEMENT rejetées à un niveau donné, c'est-à-dire
      * renvoyées pour correction (en préparation, ou au gestionnaire après un

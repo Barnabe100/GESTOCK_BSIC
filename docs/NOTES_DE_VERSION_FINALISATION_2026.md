@@ -52,7 +52,7 @@ Branche `feature/gestok-finalisation-globale-dec2026`, partie de `23ef22e`. Proc
 ## Traçabilité — L1 (E7)
 
 - Modifications sensibles des articles (code, libellé, rattachements, prix, seuil, stock initial), catégories, types, fournisseurs, départements et services journalisées (avant / après).
-- Journal d'audit consolidé (SuperAdmin : tout ; Admin : comptes, organisation, jours fériés ; Gestionnaire : demandes, commandes, inventaires, référentiels).
+- Journal d'audit consolidé, en lecture seule (accès : rôle `JournalAudit`, voir plus bas).
 
 ## Notifications — L2 (E8)
 
@@ -72,8 +72,16 @@ Branche `feature/gestok-finalisation-globale-dec2026`, partie de `23ef22e`. Proc
 
 - **Mon profil** (prénom, nom ; e-mail, rattachement et rôles en lecture seule) et **Mon compte** (changement du mot de passe uniquement, mot de passe actuel exigé, nouveau mot de passe différent de l'actuel) sont séparés ; la fiche personnelle (`users.edit`) ne permet plus aucune modification et renvoie vers ces deux rubriques ; changements journalisés (historique des comptes).
 - **Ajout d'un article** à une demande ou à une commande : aucun article présélectionné (« Sélectionner un article... ») ; quantité, prix et bouton « Ajouter » actifs seulement après le choix ; une ligne sans article est refusée par le serveur avec un message.
-- **Journal d'audit** : permission Spatie `consulter-journal-audit`, héritée d'un rôle (SuperAdmin, Admin, Gestionnaire par défaut) ou accordée à titre individuel depuis la fiche d'un utilisateur par un administrateur habilité (jamais à soi-même), retrait individuel sans effet sur l'accès hérité ; attribution et retrait journalisés ; page « Accès au journal d'audit ».
+- **Journal d'audit** : remplacé par le rôle `JournalAudit` (voir « Interface, horodatage, agences et rôles »).
 - **Listes de sélection** : configuration Select2 commune (`assets/js/gestok-select.js`) : textes indicatifs, recherche insensible aux accents, textes en français, curseur dans la recherche, style aligné sur les champs Bootstrap ; listes longues restées natives désormais avec recherche (fournisseur de la modification d'une commande, suppléance, filtre article des mouvements).
+
+## Interface, horodatage, agences et rôles
+
+- **Rôle `JournalAudit`** : seul accès au journal d'audit (lecture de tous les domaines). Par défaut, personne n'y accède, Admin et SuperAdmin compris ; attribution et retrait par un administrateur habilité, dans la gestion des utilisateurs (création comme modification), tracés dans l'historique des rôles. L'accès individuel par permission et la page « Accès au journal d'audit » de la version précédente sont supprimés.
+- **Création d'un utilisateur** : rôles affichés et attribués dès la création (« Demandeur » toujours attribué, décision E11 ; « SuperAdmin » par un SuperAdmin seulement), tracés.
+- **Horodatage** : une date seule n'est plus jamais affichée avec une heure fabriquée (« 00:00 ») ; les étapes d'une demande affichent l'heure exacte de l'opération lue dans le journal ; commande de diagnostic `gestok:diagnostic-horodatage` (lecture seule).
+- **Agences** : type « Agence » par défaut à la création, « Siège » sur choix explicite, valeur inconnue refusée ; entités existantes inchangées.
+- **Interface** : colonnes « Actions » alignées par un organiseur commun (`assets/js/gestok-interface.js`) ; pied de page professionnel dans la zone de travail (suit la barre latérale, responsive, version affichée seulement si `GESTOK_VERSION` est définie) ; recherche intégrée aux listes de référentiels (catégorie, type d'article, agence, département, service, fournisseur) ; scripts de page émis une seule fois (ils l'étaient aussi dans l'en-tête, avant jQuery).
 
 ## Nouvelles migrations
 
@@ -83,7 +91,7 @@ Branche `feature/gestok-finalisation-globale-dec2026`, partie de `23ef22e`. Proc
 | `2026_12_20_000002_creer_les_journaux_des_referentiels_et_des_comptes` | tables `historique_referentiels`, `historique_comptes` |
 | `2026_12_20_000003_proteger_les_rattachements_organisationnels` | clés organisationnelles en `RESTRICT` |
 | `2026_12_20_000004_creer_la_table_des_notifications` | table `notifications` |
-| `2026_12_20_000005_creer_la_permission_consulter_journal_audit` | permission du journal d'audit (rôles actuels seulement) |
+| `2026_12_20_000005_creer_le_role_journal_audit` | rôle `JournalAudit` et sa permission ; aucun accès implicite, aucune attribution automatique |
 
 ## Arbitrages conservateurs (à confirmer par le métier)
 

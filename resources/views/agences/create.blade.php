@@ -38,12 +38,13 @@
                         </div>
 
                         <div class="col-md-4 mb-3">
-                            <label class="form-label">Type</label>
-                            <span class="text-danger">*</span>
-                            <select name="type" class="form-control" required>
+                            <label class="form-label" for="type">Type</label>
+                            {{-- « Agence » par défaut ; « Siège » uniquement pour l'entité siège (un seul siège actif). --}}
+                            <select name="type" id="type" class="form-control">
                                 <option value="AGENCE" {{ old('type', 'AGENCE') === 'AGENCE' ? 'selected' : '' }}>Agence</option>
                                 <option value="SIEGE" {{ old('type') === 'SIEGE' ? 'selected' : '' }}>Siège</option>
                             </select>
+                            <div class="form-text">« Agence » par défaut ; choisir « Siège » uniquement pour le siège.</div>
                         </div>
                     </div>
 

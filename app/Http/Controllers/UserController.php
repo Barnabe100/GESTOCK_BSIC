@@ -58,8 +58,9 @@ class UserController extends Controller
         $departements = Departement::all();
         $services = Service::all();
         $superieursRemplacables = $this->superieursEnFonction();
+        $roles = Role::all();
 
-        return view('users.create', compact('agences', 'departements', 'services', 'superieursRemplacables'));
+        return view('users.create', compact('agences', 'departements', 'services', 'superieursRemplacables', 'roles'));
     }
 
     public function store(Request $request)
@@ -82,15 +83,27 @@ class UserController extends Controller
                 // Lot U (U-2, C7) : politique unique ; changement imposé à la
                 // première connexion (force_password_change ci-dessous).
                 'password' => PolitiqueMotDePasse::regles(),
+                'roles' => 'nullable|array',
+                'roles.*' => 'string|exists:roles,name',
             ],
             PolitiqueMotDePasse::messages() + self::MESSAGES_EMAIL
         );
+
+        // Rôles dès la création : « Demandeur » toujours attribué (décision
+        // E11, comme l'import), les rôles cochés s'y ajoutent ; « Superieur »
+        // suit la case de désignation. Mêmes contrôles que l'import et la
+        // modification : SuperAdmin attribué seulement par un SuperAdmin.
+        $roles = array_values(array_diff(
+            array_unique(array_merge(['Demandeur'], array_map('strval', (array) $request->input('roles', [])))),
+            ['Superieur']
+        ));
+        Gate::authorize('attribuerRolesALaCreation', [User::class, $roles]);
 
         // Lot U (U-7, C2) : rattachement cohérent, contrôlé avant l'écriture.
         $rattachement = RattachementCompte::valider(RattachementCompte::valeurs($request));
 
         try {
-            DB::transaction(function () use ($request, $rattachement) {
+            DB::transaction(function () use ($request, $rattachement, $roles) {
                 $user = User::create([
                     'name' => $request->name,
                     'prenom' => $request->prenom,
@@ -100,8 +113,8 @@ class UserController extends Controller
                     'superieur' => false,
                 ] + $rattachement);
 
-                // Rôle par défaut, tracé dans l'historique des rôles.
-                app(JournalRoles::class)->attribuer($user, 'Demandeur', auth()->user(), 'creation');
+                // Rôles tracés dans l'historique des rôles (origine « creation »).
+                app(JournalRoles::class)->attribuer($user, $roles, auth()->user(), 'creation');
 
                 if ($request->has('superieur')) {
                     app(DesignationSuperieur::class)->designer($user, auth()->user(), $this->superieurRemplace($request));
@@ -115,7 +128,7 @@ class UserController extends Controller
         }
 
         return redirect()->route('users.index')
-            ->with('success', 'Utilisateur créé avec rôle Demandeur');
+            ->with('success', (count($roles) > 1 ? 'Utilisateur créé avec les rôles : ' : 'Utilisateur créé avec le rôle : ').implode(', ', $roles));
     }
 
     public function show($id)

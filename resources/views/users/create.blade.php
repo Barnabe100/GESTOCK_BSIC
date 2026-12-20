@@ -84,7 +84,7 @@
                         <div class="col-md-4 mb-3">
                             <label>Agence</label>
                             <span class="text-danger">*</span>
-                            <select id="agence_id" name="agence_id" class="form-control select2" data-placeholder="Sélectionner une agence...">
+                            <select id="agence_id" name="agence_id" class="form-control select2" data-placeholder="Sélectionner une agence..." data-recherche="toujours">
                                 <option value=""></option>
                                 @foreach ($agences as $agence)
                                     <option value="{{ $agence->id }}" {{ (string) old('agence_id') === (string) $agence->id ? 'selected' : '' }}>{{ $agence->nom }}</option>
@@ -98,7 +98,7 @@
                         <div class="col-md-4 mb-3">
                             <label>Département</label>
 
-                            <select id="departement_id" name="departement_id" class="form-control select2" data-placeholder="Sélectionner un département...">
+                            <select id="departement_id" name="departement_id" class="form-control select2" data-placeholder="Sélectionner un département..." data-recherche="toujours">
                                 <option value=""></option>
                                 @foreach ($departements as $dep)
                                     <option value="{{ $dep->id }}" {{ (string) old('departement_id') === (string) $dep->id ? 'selected' : '' }}>{{ $dep->nom }}</option>
@@ -112,7 +112,7 @@
                         <div class="col-md-4 mb-3">
                             <label>Service</label>
 
-                            <select id="service_id" name="service_id" class="form-control select2" data-placeholder="Sélectionner un service...">
+                            <select id="service_id" name="service_id" class="form-control select2" data-placeholder="Sélectionner un service..." data-recherche="toujours">
                                 <option value=""></option>
                                 @foreach ($services as $service)
                                     <option value="{{ $service->id }}" {{ (string) old('service_id') === (string) $service->id ? 'selected' : '' }}>{{ $service->nom }}</option>
@@ -153,6 +153,13 @@
                             </select>
                         </div>
                     @endif
+
+                    {{-- Rôles attribués dès la création (mêmes règles que la modification). --}}
+                    @include('users.partials.roles', [
+                        'roles' => $roles,
+                        'selection' => old('roles', ['Demandeur']),
+                        'creation' => true,
+                    ])
 
                     {{-- Lot G : boutons regroupés et homogènes. --}}
                     <x-actions-formulaire :retour="route('users.index')" />

@@ -42,7 +42,7 @@
                         <div class="col-md-12 mb-3">
                             <label class="form-label">Agence</label>
                             <span class="text-danger">*</span>
-                            <select name="agence_id" class="form-control select2" required data-placeholder="Sélectionner une agence...">
+                            <select name="agence_id" class="form-control select2" required data-placeholder="Sélectionner une agence..." data-recherche="toujours">
                                 <option value=""></option>
                                 @foreach ($agences as $ag)
                                     <option value="{{ $ag->id }}" {{ old('agence_id') == $ag->id ? 'selected' : '' }}>{{ $ag->nom }}</option>

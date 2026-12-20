@@ -10,7 +10,9 @@
     <!-- Favicon-->
     @include('partials.public.styles')
     @stack('styles')
-    @stack('scripts')
+    {{-- Les scripts poussés (@push('scripts')) sont émis UNE seule fois, en bas
+         de page après jQuery (ils l'étaient aussi ici, avant jQuery : erreur
+         « $ is not defined » et double exécution). --}}
 </head>
 
 <body style="background-color: #edf4f4;">
@@ -24,7 +26,7 @@
             @include('partials.public.navbar')
 
             <!-- CONTENU PRINCIPAL -->
-            <div class="container-fluid">
+            <div class="container-fluid zone-contenu">
 
                 @if (session('error'))
                     <div class="alert alert-danger">
@@ -60,7 +62,8 @@
                 @yield('content')
             </div>
 
-            <!-- Page content-->
+            {{-- Pied de page commun : dans la zone de travail, sous le contenu. --}}
+            @include('partials.public.footer')
 
         </div>
     </div>
@@ -73,32 +76,10 @@
     {{-- Visionneuse PDF centralisée (tous les modules) --}}
     @include('partials.public.visionneuse-pdf')
 
-    <footer class="text-white text-center py-3 mt-4" style="background-color: #5060f1;">
-
-        <small>
-
-            © {{ date('Y') }}
-
-            GESTION DE STOCKS - BSIC BURKINA-SA
-
-            | Tous droits réservés
-
-        </small>
-
-    </footer>
 
 </body>
 
-{{-- <footer class="row-footer">
-    <div class="container">
-        <div class="row">
-            <div class="col-xs-12">
-                <p style="padding:10px;"></p>
-                <p align="center"><b>© Copyright 2026 BSIC BURKINA</b></p>
-            </div>
-        </div>
-    </div>
-</footer> --}}
+
 
 
 </html>

@@ -106,7 +106,7 @@ class G4ListesDeSelectionTest extends TestCase
         $c = Commande::forceCreate(['numero_bon_commande' => 'BC-'.Str::random(6), 'date' => '2026-11-20', 'montant' => 100,
             'fournisseur_id' => Fournisseur::factory()->create()->id, 'statut' => 'En préparation', 'validation' => 0, 'livraison' => 0, 'archiver' => 0]);
         $html = $this->actingAs($this->gestionnaire)->get(route('commandes.edit', $c))->assertOk()->getContent();
-        $this->assertStringContainsString('<select name="fournisseur_id" class="form-control select2" data-recherche>', $html);
+        $this->assertStringContainsString('<select name="fournisseur_id" class="form-control select2" data-recherche="toujours">', $html);
         // Valeur actuelle conservée (pas d'option vide : aucune perte de sélection).
         $this->assertMatchesRegularExpression('#<option value="'.$c->fournisseur_id.'"\s+selected#', $html);
     }
@@ -114,7 +114,8 @@ class G4ListesDeSelectionTest extends TestCase
     public function test_listes_courtes_et_tableaux_de_bord_restent_natives(): void
     {
         $html = $this->actingAs($this->superAdmin)->get(route('agences.create'))->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('#<select name="type" class="form-control" required>#', $html);
+        // Liste courte et fixe (Agence / Siège) : liste native, sans recherche.
+        $this->assertMatchesRegularExpression('#<select name="type" id="type" class="form-control">#', $html);
         $this->assertStringNotContainsString('data-recherche', file_get_contents(resource_path('views/tableaux-de-bord/consultant.blade.php')),
             'Tableaux de bord R-4 non modifiés.');
     }
