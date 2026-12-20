@@ -10,6 +10,7 @@ use Illuminate\Console\Command;
  * Contrôle explicite des prérequis de GESTOK (R-01 et audit global) :
  * - extensions PHP dont dépendent les états PDF et Excel ;
  * - migrations en attente (lecture seule : aucune migration n'est lancée) ;
+ * - rôles attendus présents (JournalAudit compris) ;
  * - protections en base obligatoires (H2e) : même contrôle, non facultatif,
  *   que gestok:verifier-protections-base.
  * Code retour non nul si un prérequis manque (procédure de mise à jour).
@@ -71,6 +72,19 @@ class VerifierPrerequis extends Command
             $this->line('  Détail : php artisan gestok:verifier-protections-base');
             $manquantes[] = 'protections en base';
         }
+        // Rôles attendus (seeder et migrations des rôles), dont JournalAudit :
+        // un rôle absent n'apparaît pas dans les formulaires des utilisateurs.
+        $rolesManquants = $this->rolesManquants();
+        if ($rolesManquants === null) {
+            $this->warn('Rôles : vérification impossible (table des rôles inaccessible).');
+        } elseif ($rolesManquants !== []) {
+            // Avertissement : sans effet sur les états et le stock, mais un rôle
+            // absent ne peut pas être attribué (formulaires des utilisateurs).
+            $this->warn('Rôles absents : '.implode(', ', $rolesManquants).' (appliquer les migrations puis le seeder RolesAndPermissionsSeeder).');
+        } else {
+            $this->info('Rôles : tous présents ('.count(self::ROLES).').');
+        }
+
         if ($manquantes !== []) {
             $this->error('Prérequis manquants : '.implode(', ', array_unique($manquantes)).'. Les états et opérations de stock ne sont pas garantis.');
 
@@ -82,6 +96,22 @@ class VerifierPrerequis extends Command
     }
 
     /** Migrations du projet non encore appliquées ; null si le statut est illisible. */
+    /** Rôles créés par le seeder et les migrations des rôles. */
+    public const ROLES = ['SuperAdmin', 'Admin', 'Gestionnaire', 'Demandeur', 'ValidateurDemande', 'ValidateurCommande',
+        'Superieur', 'Consultant', 'ControleurStock', 'ValidateurInventaire', 'JournalAudit'];
+
+    /** @return list<string>|null rôles absents, ou null si la vérification est impossible */
+    private function rolesManquants(): ?array
+    {
+        try {
+            $presents = \Spatie\Permission\Models\Role::pluck('name')->all();
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return array_values(array_diff(self::ROLES, $presents));
+    }
+
     private function migrationsEnAttente(): ?array
     {
         try {

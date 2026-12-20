@@ -1,8 +1,9 @@
 {{--
-    Pied de page commun (gabarit includes.master). Placé dans la zone de
-    travail, à droite de la barre latérale : il suit l'état de la barre
-    (ouverte, réduite, masquée sur mobile) et reste en bas de page quand le
-    contenu est court. Aucune coordonnée n'est affichée : seules des
+    Pied de page commun (gabarit includes.master). Placé après la barre
+    latérale et le contenu, sur toute la largeur de la fenêtre, dans le flux
+    normal de la page : en bas quand le contenu est court, après le contenu
+    quand il est long, quel que soit l'état de la barre latérale. Aucune
+    coordonnée n'est affichée : seules des
     informations officielles et vérifiables (raison sociale, application,
     version si elle est configurée, année courante).
 --}}
@@ -14,7 +15,7 @@
                 <div class="pied-de-page-sous-titre">Banque Sahélo-Saharienne pour l’Investissement et le Commerce</div>
             </div>
             <div class="col-md-5 text-md-end">
-                <div class="pied-de-page-titre">GESTOK — Gestion de Stocks</div>
+                <div class="pied-de-page-titre">GESTOCK — Gestion de Stocks</div>
                 @if (filled(config('gestok.version')))
                     <div class="pied-de-page-sous-titre">Version {{ config('gestok.version') }}</div>
                 @endif

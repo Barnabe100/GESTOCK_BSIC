@@ -15,7 +15,7 @@
          « $ is not defined » et double exécution). --}}
 </head>
 
-<body style="background-color: #edf4f4;">
+<body class="page-gestock" style="background-color: #edf4f4;">
     <div class="d-flex" id="wrapper">
         <!-- Sidebar-->
         @include('partials.public.sidebar')
@@ -62,11 +62,13 @@
                 @yield('content')
             </div>
 
-            {{-- Pied de page commun : dans la zone de travail, sous le contenu. --}}
-            @include('partials.public.footer')
-
         </div>
     </div>
+
+    {{-- Pied de page commun : après la barre latérale et le contenu, sur toute
+         la largeur de la fenêtre (jamais recouvert par la barre latérale). --}}
+    @include('partials.public.footer')
+
     <!-- Bootstrap core JS-->
 
     @include('partials.public.scripts')

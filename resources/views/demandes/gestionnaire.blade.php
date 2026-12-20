@@ -14,30 +14,25 @@
             <!-- HEADER -->
             <div class="card-header d-flex justify-content-between align-items-center bg-primary text-white">
                 <h5 class="mb-0">Liste des demandes</h5>
-                @if (auth()->user()->hasAnyRole(['SuperAdmin', 'Admin', 'Gestionnaire']))
-                    @if (!($estMesDemandes ?? false))
-                        <div class="d-flex gap-2">
-                            <!-- EXCEL -->
-                            <a href="{{ route('demandes.export.excel') }}" class="btn btn-success btn-sm">
+                {{-- Espace de traitement des demandes soumises au Gestionnaire : pas de
+                     bouton « Ajouter » ici ; la création d'une demande se fait depuis
+                     « Mes demandes » (route et droits de création inchangés). --}}
+                @if (auth()->user()->hasAnyRole(['SuperAdmin', 'Admin', 'Gestionnaire']) && !($estMesDemandes ?? false))
+                    <div class="d-flex gap-2" data-exports-demandes>
+                        <!-- EXCEL -->
+                        <a href="{{ route('demandes.export.excel') }}" class="btn btn-success btn-sm">
+                            <i class="fas fa-file-excel"></i>
+                            Excel
+                        </a>
 
-                                <i class="fas fa-file-excel"></i>
-                                Excel
-                            </a>
-
-                            <!-- CSV -->
-                            <a href="{{ route('demandes.export.csv') }}" class="btn btn-info btn-sm">
-
-                                <i class="fas fa-file-csv"></i>
-                                CSV
-                            </a>
-                    @endif
+                        <!-- CSV -->
+                        <a href="{{ route('demandes.export.csv') }}" class="btn btn-info btn-sm">
+                            <i class="fas fa-file-csv"></i>
+                            CSV
+                        </a>
+                    </div>
                 @endif
-
-                <a href="{{ route('demandes.create') }}" class="btn btn-light btn-sm">
-                    + Ajouter
-                </a>
             </div>
-        </div>
 
         <!-- BODY -->
         <div class="card-body">

@@ -214,20 +214,39 @@
         margin: 0;
     }
 
-    /* Gabarit : la zone de travail (à droite de la barre latérale) occupe au
-       moins toute la hauteur ; le footer y est placé en dernier, sous le
-       contenu, et suit donc la barre latérale (ouverte, réduite, mobile). */
-    #page-content-wrapper {
+    /* Gabarit : la page est une colonne (barre latérale + contenu, puis pied
+       de page). Le bloc #wrapper occupe toute la hauteur disponible : le pied
+       de page reste en bas quand le contenu est court, vient après le contenu
+       quand il est long, et s'étend sur toute la largeur de la fenêtre, sous
+       la barre latérale (qui ne le recouvre jamais). */
+    body.page-gestock {
         display: flex;
         flex-direction: column;
         min-height: 100vh;
+        margin: 0;
+    }
+    body.page-gestock > #wrapper {
+        flex: 1 0 auto;
+        width: 100%;
+    }
+    body.page-gestock #sidebar-wrapper {
+        /* La barre latérale suit la hauteur du bloc (étirement flex) au lieu
+           d'imposer 100vh, qui repoussait le pied de page hors de l'écran. */
+        min-height: 0;
+    }
+    #page-content-wrapper {
+        display: flex;
+        flex-direction: column;
     }
     #page-content-wrapper > .zone-contenu {
         flex: 1 0 auto;
+        padding-bottom: 1.5rem;
     }
     .pied-de-page {
         flex-shrink: 0;
-        margin-top: 2rem;
+        width: 100%;
+        position: relative;
+        z-index: 1;
         background-color: #3f4fbf;
         color: #fff;
         border-top: 4px solid #6993e0;

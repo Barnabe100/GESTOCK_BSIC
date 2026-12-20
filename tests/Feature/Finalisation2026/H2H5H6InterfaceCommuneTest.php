@@ -9,7 +9,7 @@ use Tests\TestCase;
 
 /**
  * Interface commune : colonnes « Actions » (organiseur partagé), pied de
- * page professionnel dans la zone de travail, recherche intégrée aux listes
+ * page professionnel pleine largeur après le contenu, recherche intégrée aux listes
  * de référentiels, scripts poussés émis une seule fois.
  */
 class H2H5H6InterfaceCommuneTest extends TestCase
@@ -41,21 +41,28 @@ class H2H5H6InterfaceCommuneTest extends TestCase
         }
     }
 
-    public function test_pied_de_page_dans_la_zone_de_travail_avec_mentions_officielles(): void
+    public function test_pied_de_page_pleine_largeur_apres_le_contenu_avec_mentions_officielles(): void
     {
         $html = $this->actingAs($this->superAdmin)->get(route('dashboard'))->assertOk()->getContent();
 
+        $barre = strpos($html, 'id="sidebar-wrapper"');
         $zone = strpos($html, 'id="page-content-wrapper"');
         $pied = strpos($html, '<footer class="pied-de-page"');
-        $finZone = strpos($html, 'partials.public.scripts') ?: strpos($html, 'assets/js/bootstrap.bundle.min.js');
+        $scripts = strpos($html, 'assets/js/bootstrap.bundle.min.js');
         $this->assertNotFalse($pied);
-        $this->assertGreaterThan($zone, $pied, 'Le pied de page est dans la zone de travail (à droite de la barre latérale).');
-        $this->assertLessThan($finZone, $pied);
+        $this->assertGreaterThan($zone, $pied);
+        $this->assertGreaterThan($barre, $pied);
+        $this->assertLessThan($scripts, $pied);
+        // Le pied de page est hors du bloc barre latérale + contenu (#wrapper) :
+        // tout ce qui précède est équilibré en <div>, il occupe toute la largeur.
+        $avant = substr($html, strpos($html, '<body'), $pied - strpos($html, '<body'));
+        $this->assertSame(substr_count($avant, '<div'), substr_count($avant, '</div>'), 'Pied de page en dehors de #wrapper.');
         $this->assertSame(1, substr_count($html, '<footer'), 'Un seul pied de page.');
+        $this->assertStringContainsString('<body class="page-gestock"', $html);
 
         $this->assertStringContainsString('BSIC Burkina Faso', $html);
         $this->assertStringContainsString('Banque Sahélo-Saharienne pour l’Investissement et le Commerce', $html);
-        $this->assertStringContainsString('GESTOK — Gestion de Stocks', $html);
+        $this->assertStringContainsString('GESTOCK — Gestion de Stocks', $html);
         $this->assertStringContainsString('© '.now()->year.' BSIC Burkina Faso — Tous droits réservés.', $html);
         $this->assertStringNotContainsString('Version', substr($html, $pied), 'Aucune version affichée sans version officielle configurée.');
         $this->assertDoesNotMatchRegularExpression('#(@[a-z0-9.-]+\.[a-z]{2,}|tel:|\+226)#i', substr($html, $pied, 1500), 'Aucune coordonnée inventée.');
@@ -70,8 +77,9 @@ class H2H5H6InterfaceCommuneTest extends TestCase
     public function test_style_du_gabarit_en_colonne_pour_le_pied_de_page(): void
     {
         $html = $this->actingAs($this->superAdmin)->get(route('dashboard'))->getContent();
-        $this->assertStringContainsString('#page-content-wrapper {', $html);
+        $this->assertStringContainsString('body.page-gestock {', $html);
         $this->assertStringContainsString('min-height: 100vh;', $html);
+        $this->assertStringContainsString('body.page-gestock > #wrapper {', $html);
         $this->assertStringContainsString('#page-content-wrapper > .zone-contenu', $html);
         $this->assertStringContainsString('class="container-fluid zone-contenu"', $html);
     }

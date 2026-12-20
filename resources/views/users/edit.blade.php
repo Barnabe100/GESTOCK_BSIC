@@ -153,6 +153,7 @@
                                     Directeur / Supérieur hiérarchique
 
                                 </label>
+                            <div class="form-text">Coché : le rôle « Superieur » est attribué automatiquement (désignation tracée) ; décoché : il n’est pas attribué ou il est retiré.</div>
 
                             </div>
 

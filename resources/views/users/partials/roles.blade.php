@@ -22,11 +22,16 @@
     ];
     $peutSuperAdmin = auth()->user()?->hasRole('SuperAdmin');
     $creation = $creation ?? false;
+    // « Superieur » est piloté par la case « Directeur / Supérieur
+    // hiérarchique » : jamais proposé ici (comparaison sans casse ni accent).
+    $estSuperieur = fn ($nom) => \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii((string) $nom)) === 'superieur';
+    $rolesProposes = $roles->reject(fn ($r) => $estSuperieur($r->name));
+    $journalAuditInstalle = $roles->contains(fn ($r) => $r->name === 'JournalAudit');
 @endphp
 <fieldset class="mb-3" id="roles-compte">
     <legend class="fs-6 fw-semibold mb-2">Rôles</legend>
     <div class="row g-2">
-        @foreach ($roles->reject(fn ($r) => $r->name === 'Superieur')->sortBy(fn ($r) => array_search($r->name, array_keys($descriptions)) === false ? 99 : array_search($r->name, array_keys($descriptions))) as $role)
+        @foreach ($rolesProposes->sortBy(fn ($r) => array_search($r->name, array_keys($descriptions)) === false ? 99 : array_search($r->name, array_keys($descriptions))) as $role)
             @php
                 $verrouille = $creation && $role->name === 'Demandeur';
                 $interdit = $role->name === 'SuperAdmin' && ! $peutSuperAdmin;
@@ -54,6 +59,13 @@
             </div>
         @endforeach
     </div>
+    @unless ($journalAuditInstalle)
+        <div class="alert alert-warning py-2 mt-2 mb-0" data-role-manquant="JournalAudit">
+            Le rôle « JournalAudit » (consultation du journal d’audit) n’est pas installé dans cette base :
+            appliquer la migration <code>2026_12_20_000005_creer_le_role_journal_audit</code> puis le seeder des rôles
+            (voir la procédure de déploiement).
+        </div>
+    @endunless
     @error('roles')
         <div class="text-danger small mt-1">{{ $message }}</div>
     @enderror

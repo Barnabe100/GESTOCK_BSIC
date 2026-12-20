@@ -127,14 +127,15 @@
 
                     <div class="form-check mt-3">
 
-                        <input class="form-check-input" type="checkbox" name="superieur" value="1"
+                        <input class="form-check-input" type="checkbox" name="superieur" value="1" id="superieur"
                             {{ old('superieur', $user->superieur ?? false) ? 'checked' : '' }}>
 
-                        <label class="form-check-label">
+                        <label class="form-check-label" for="superieur">
 
                             Directeur / Supérieur hiérarchique
 
                         </label>
+                            <div class="form-text">Coché : le rôle « Superieur » est attribué automatiquement (désignation tracée) ; décoché : il n’est pas attribué ou il est retiré.</div>
 
                     </div>
 
