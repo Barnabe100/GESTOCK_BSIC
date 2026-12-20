@@ -13,6 +13,12 @@ use Illuminate\Support\Facades\DB;
 
 class ArticleDemandeController extends Controller
 {
+    /** Messages des contrôles d'une ligne (article obligatoire, quantité). */
+    public const MESSAGES_LIGNE = [
+        'article_id.required' => 'Veuillez sélectionner un article.',
+        'article_id.integer' => 'Veuillez sélectionner un article.',
+    ];
+
     use Concerns\ResoutIdentifiantsPublics;
 
     public const MESSAGE_AJOUT = 'Article ajouté à la demande.';
@@ -53,9 +59,13 @@ class ArticleDemandeController extends Controller
                 return $refus;
             }
 
+            // Article choisi explicitement (aucune présélection côté écran) :
+            // une ligne SANS article est refusée avec un message ; un article
+            // inexistant reste une ressource introuvable (404, règle L1-4).
             $request->validate([
-                'quantite' => 'required|integer|min:1'
-            ]);
+                'article_id' => 'required|integer',
+                'quantite' => 'required|integer|min:1',
+            ], self::MESSAGES_LIGNE);
 
             $article = Article::findOrFail($request->article_id);
 

@@ -22,9 +22,8 @@ class ProfileTest extends TestCase
     }
 
     /**
-     * Lot U (U-5) : le profil personnel ne modifie que le nom ; une adresse
-     * e-mail transmise (requête construite) est ignorée. Remplace le test
-     * Breeze d'origine, qui attendait le changement d'adresse.
+     * « Mon profil » : prénom et nom modifiés et enregistrés ; une adresse
+     * e-mail transmise (requête construite) est ignorée (Lot U, U-5).
      */
     public function test_profile_information_can_be_updated(): void
     {
@@ -33,18 +32,19 @@ class ProfileTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->patch('/profile', [
+            ->patch('/mon-profil', [
+                'prenom' => 'Awa',
                 'name' => 'Test User',
                 'email' => 'test@example.com',
             ]);
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/profile');
+            ->assertRedirect('/mon-profil');
 
         $user->refresh();
 
-        $this->assertSame('Test User', $user->name);
+        $this->assertSame(['Awa', 'Test User'], [$user->prenom, $user->name]);
         $this->assertSame($adresse, $user->email);
         $this->assertNotNull($user->email_verified_at);
     }
@@ -55,16 +55,27 @@ class ProfileTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->patch('/profile', [
+            ->patch('/mon-profil', [
+                'prenom' => $user->prenom,
                 'name' => 'Test User',
                 'email' => $user->email,
             ]);
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/profile');
+            ->assertRedirect('/mon-profil');
 
         $this->assertNotNull($user->refresh()->email_verified_at);
+    }
+
+    /** L'ancienne route de modification du profil (PATCH /profile) n'existe plus. */
+    public function test_l_ancienne_route_de_modification_du_profil_est_retiree(): void
+    {
+        $user = User::factory()->create();
+        $nom = $user->name;
+
+        $this->actingAs($user)->patch('/profile', ['name' => 'Autre'])->assertStatus(405);
+        $this->assertSame($nom, $user->fresh()->name);
     }
 
     /**

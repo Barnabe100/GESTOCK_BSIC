@@ -54,6 +54,10 @@ class RolesAndPermissionsSeeder extends Seeder
             // UTILISATEURS
             'gerer-utilisateurs',
 
+            // JOURNAL D'AUDIT : permission attribuable à un rôle ou, à titre
+            // individuel, à un utilisateur (fiche utilisateur, journalisé)
+            'consulter-journal-audit',
+
             // ETATS
             'voir-etats',
             'exporter-etats',
@@ -156,8 +160,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'gerer-departement',
             'gerer-agence',
             'gerer-utilisateurs',
-
-
+            'consulter-journal-audit',
         ]);
         //GESTIONNAIRE
         $gestionnaire->givePermissionTo([
@@ -171,6 +174,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'livrer-commande',
             'lister-commande',
             'gerer-type-article',
+            'consulter-journal-audit',
         ]);
 
         // 🔥 DEMANDEUR

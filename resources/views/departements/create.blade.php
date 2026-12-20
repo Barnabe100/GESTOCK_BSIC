@@ -42,7 +42,7 @@
                         <div class="col-md-12 mb-3">
                             <label class="form-label">Agence</label>
                             <span class="text-danger">*</span>
-                            <select name="agence_id" class="form-control select2" required>
+                            <select name="agence_id" class="form-control select2" required data-placeholder="Sélectionner une agence...">
                                 <option value=""></option>
                                 @foreach ($agences as $ag)
                                     <option value="{{ $ag->id }}" {{ old('agence_id') == $ag->id ? 'selected' : '' }}>{{ $ag->nom }}</option>
@@ -60,17 +60,3 @@
     </div>
 
 @endsection
-
-@push('scripts')
-    <script>
-        $(document).ready(function() {
-
-            $('.select2').select2({
-                placeholder: 'Sélectionner ...',
-                allowClear: true,
-                width: '100%'
-            });
-
-        });
-    </script>
-@endpush

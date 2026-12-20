@@ -68,61 +68,89 @@ class LotUComptesUtilisateursTest extends TestCase
      | U-1 : sa propre fiche
      * ------------------------------------------------------------------ */
 
-    public function test_sa_propre_fiche_modifie_nom_et_prenom_seulement_meme_par_requete_construite(): void
+    public function test_mon_profil_modifie_nom_et_prenom_seulement_meme_par_requete_construite(): void
     {
         $agence = Agence::factory()->create();
         $moi = $this->compte(['Admin', 'Demandeur'], ['agence_id' => $agence->id]);
         $avant = $this->empreinte($moi);
 
-        $this->actingAs($moi)->put(route('users.update', $moi), [
+        // « Mon profil » : prénom et nom seulement ; e-mail, rattachement,
+        // rôles, supérieur et mot de passe transmis sont ignorés.
+        $this->actingAs($moi)->patch(route('mon.profil.update'), [
             'name' => 'Nouveau nom', 'prenom' => 'Nouveau prénom',
             'email' => 'pirate@ex.test', 'agence_id' => '', 'roles' => ['SuperAdmin'], 'superieur' => 1,
-            'habilitations_envoyees' => 1, 'password' => self::NOUVEAU, 'password_confirmation' => self::NOUVEAU,
-        ])->assertRedirect(route('mon.profil'))->assertSessionHas('success', 'Profil modifié avec succès');
+            'habilitations_envoyees' => 1, 'changer_mot_de_passe' => 1, 'password' => self::NOUVEAU, 'password_confirmation' => self::NOUVEAU,
+        ])->assertRedirect(route('mon.profil'))->assertSessionHas('success', \App\Http\Controllers\ProfileController::MESSAGE_PROFIL_ENREGISTRE);
 
         $apres = $this->empreinte($moi);
         $this->assertSame(['Nouveau nom', 'Nouveau prénom'], [$apres[0], $apres[1]]);
-        // E-mail, rattachement, mot de passe (case non cochée), rôles et supérieur inchangés.
+        // E-mail, rattachement, mot de passe, rôles et supérieur inchangés.
         $this->assertSame(array_slice($avant, 2), array_slice($apres, 2));
     }
 
-    public function test_sa_propre_fiche_change_son_mot_de_passe_seulement_si_la_case_est_cochee(): void
+    public function test_sa_propre_fiche_n_ecrit_plus_rien_et_renvoie_vers_mon_profil(): void
     {
-        // (Un compte soumis au changement imposé est d'abord redirigé vers
-        // l'écran dédié par le middleware : sa fiche n'est pas atteignable.)
         $moi = $this->compte('Demandeur');
+        $avant = $this->empreinte($moi);
 
-        // Case cochée, mot de passe trop faible : refus, rien d'écrit (nom compris).
-        $this->actingAs($moi)->from('/x')->put(route('users.update', $moi), ['name' => 'Autre', 'prenom' => $moi->prenom,
-            'changer_mot_de_passe' => 1, 'password' => 'faible12', 'password_confirmation' => 'faible12'])
-            ->assertRedirect('/x')->assertSessionHasErrors('password');
-        $this->assertNotSame('Autre', $moi->fresh()->name);
-
-        // Mot de passe identique à l'actuel : refusé.
-        $this->actingAs($moi)->from('/x')->put(route('users.update', $moi), ['name' => $moi->name, 'prenom' => $moi->prenom,
-            'changer_mot_de_passe' => 1, 'password' => self::ANCIEN, 'password_confirmation' => self::ANCIEN])
-            ->assertSessionHasErrors('password');
-
-        // Conforme : changé, obligation levée (mot de passe choisi par le titulaire).
-        $this->actingAs($moi)->put(route('users.update', $moi), ['name' => $moi->name, 'prenom' => $moi->prenom,
+        // Ni nom ni mot de passe par l'ancien chemin de la fiche personnelle.
+        $this->actingAs($moi)->put(route('users.update', $moi), ['name' => 'Autre', 'prenom' => 'Autre',
             'changer_mot_de_passe' => 1, 'password' => self::NOUVEAU, 'password_confirmation' => self::NOUVEAU])
-            ->assertRedirect(route('mon.profil'))->assertSessionHas('success', 'Profil et mot de passe modifiés avec succès');
-        $this->assertTrue(Hash::check(self::NOUVEAU, $moi->fresh()->password));
-        $this->assertFalse((bool) $moi->fresh()->force_password_change);
+            ->assertRedirect(route('mon.profil'))->assertSessionHas('error', \App\Http\Controllers\UserController::MESSAGE_FICHE_PERSONNELLE);
+        $this->assertSame($avant, $this->empreinte($moi));
+
+        $this->actingAs($moi)->get(route('users.edit', $moi))->assertRedirect(route('mon.profil'));
     }
 
-    public function test_formulaire_de_sa_propre_fiche_nom_prenom_et_email_en_lecture_seule(): void
+    public function test_mon_compte_change_le_mot_de_passe_selon_la_politique(): void
+    {
+        $moi = $this->compte('Demandeur', ['force_password_change' => 0]);
+
+        // Trop faible : refus, rien d'écrit.
+        $this->actingAs($moi)->from(route('profile.edit'))->put(route('password.update'), ['current_password' => self::ANCIEN,
+            'password' => 'faible12', 'password_confirmation' => 'faible12'])
+            ->assertRedirect(route('profile.edit'))->assertSessionHasErrorsIn('updatePassword', 'password');
+        $this->assertTrue(Hash::check(self::ANCIEN, $moi->fresh()->password));
+
+        // Mot de passe actuel erroné : refus.
+        $this->actingAs($moi)->from(route('profile.edit'))->put(route('password.update'), ['current_password' => 'Erreur#Motdp2026',
+            'password' => self::NOUVEAU, 'password_confirmation' => self::NOUVEAU])
+            ->assertSessionHasErrorsIn('updatePassword', 'current_password');
+
+        // Identique à l'actuel : refusé.
+        $this->actingAs($moi)->from(route('profile.edit'))->put(route('password.update'), ['current_password' => self::ANCIEN,
+            'password' => self::ANCIEN, 'password_confirmation' => self::ANCIEN])
+            ->assertSessionHasErrorsIn('updatePassword', ['password' => \App\Http\Controllers\Auth\PasswordController::MESSAGE_MOT_DE_PASSE_IDENTIQUE]);
+
+        // Conforme : changé, obligation levée, changement journalisé (jamais le mot de passe).
+        $this->actingAs($moi)->from(route('profile.edit'))->put(route('password.update'), ['current_password' => self::ANCIEN,
+            'password' => self::NOUVEAU, 'password_confirmation' => self::NOUVEAU])
+            ->assertRedirect(route('profile.edit'))->assertSessionHas('status', 'password-updated');
+        $this->assertTrue(Hash::check(self::NOUVEAU, $moi->fresh()->password));
+        $this->assertFalse((bool) $moi->fresh()->force_password_change);
+        $trace = \App\Models\HistoriqueCompte::where('user_id', $moi->id)->where('action', 'changement_mot_de_passe')->sole();
+        $this->assertSame((int) $moi->id, (int) $trace->effectue_par);
+        $this->assertStringNotContainsString(self::NOUVEAU, json_encode($trace->toArray()));
+    }
+
+    public function test_mon_profil_et_mon_compte_sans_fonction_redondante(): void
     {
         $moi = $this->compte(['Admin', 'Demandeur']);
-        $html = $this->actingAs($moi)->get(route('users.edit', $moi))->assertOk()->getContent();
 
-        $this->assertStringContainsString('name="name"', $html);
-        $this->assertStringContainsString('name="prenom"', $html);
-        $this->assertStringNotContainsString('name="email"', $html);
-        $this->assertStringNotContainsString('name="agence_id"', $html);
-        $this->assertStringNotContainsString('name="roles[]"', $html);
-        $this->assertStringContainsString('name="changer_mot_de_passe"', $html);
-        $this->assertStringContainsString('autocomplete="new-password"', $html);
+        $profil = $this->actingAs($moi)->get(route('mon.profil'))->assertOk()->getContent();
+        $this->assertStringContainsString('name="name"', $profil);
+        $this->assertStringContainsString('name="prenom"', $profil);
+        $this->assertStringNotContainsString('name="email"', $profil);
+        $this->assertStringNotContainsString('name="agence_id"', $profil);
+        $this->assertStringNotContainsString('name="roles[]"', $profil);
+        $this->assertStringNotContainsString('type="password"', $profil, 'Aucun changement de mot de passe dans Mon profil.');
+
+        $compte = $this->actingAs($moi)->get(route('profile.edit'))->assertOk()->getContent();
+        $this->assertStringContainsString('name="current_password"', $compte);
+        $this->assertStringContainsString('autocomplete="new-password"', $compte);
+        $this->assertStringNotContainsString('name="name"', $compte, 'Aucune information personnelle dans Mon compte.');
+        $this->assertStringNotContainsString('name="prenom"', $compte);
+        $this->assertStringNotContainsString('name="email"', $compte);
     }
 
     /* ------------------------------------------------------------------
@@ -337,20 +365,20 @@ class LotUComptesUtilisateursTest extends TestCase
     }
 
     /* ------------------------------------------------------------------
-     | U-5, C3 : profil Breeze
+     | U-5, C3 : Mon profil (l'e-mail reste réservé à l'administration)
      * ------------------------------------------------------------------ */
 
-    public function test_profil_breeze_ne_modifie_jamais_l_email(): void
+    public function test_mon_profil_ne_modifie_jamais_l_email(): void
     {
         $u = $this->compte('Demandeur');
         $adresse = $u->email;
 
-        $this->actingAs($u)->patch(route('profile.update'), ['name' => 'Nom profil', 'email' => 'autre@ex.test'])->assertSessionHasNoErrors();
-        $this->actingAs($u)->patchJson(route('profile.update'), ['name' => 'Nom profil', 'email' => 'json@ex.test']);
+        $this->actingAs($u)->patch(route('mon.profil.update'), ['name' => 'Nom profil', 'prenom' => $u->prenom, 'email' => 'autre@ex.test'])->assertSessionHasNoErrors();
+        $this->actingAs($u)->patchJson(route('mon.profil.update'), ['name' => 'Nom profil', 'prenom' => $u->prenom, 'email' => 'json@ex.test']);
 
         $this->assertSame(['Nom profil', $adresse], [$u->fresh()->name, $u->fresh()->email]);
-        $html = $this->actingAs($u)->get(route('profile.edit'))->assertOk()->getContent();
-        $this->assertStringNotContainsString('name="email"', $html);
+        $this->assertStringNotContainsString('name="email"', $this->actingAs($u)->get(route('profile.edit'))->assertOk()->getContent());
+        $this->assertStringNotContainsString('name="email"', $this->actingAs($u)->get(route('mon.profil'))->assertOk()->getContent());
     }
 
     /* ------------------------------------------------------------------

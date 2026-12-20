@@ -38,6 +38,8 @@
 {{-- <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script> --}}
 <!-- selection sur un champs-->
 <script src="{{ asset('assets/js/select2.min.js') }}"></script>
+<!-- configuration commune des listes de sélection avec recherche -->
+<script src="{{ asset('assets/js/gestok-select.js') }}"></script>
 <!-- graphiques-->
 {{-- <script src="{{ asset('assets/js/chart.js') }}></script> --}}
 <script>

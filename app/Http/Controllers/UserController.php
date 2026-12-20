@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\Gate;
 
 class UserController extends Controller
 {
+    public const MESSAGE_FICHE_PERSONNELLE = 'Vos informations personnelles se modifient dans « Mon profil » et votre mot de passe dans « Mon compte ».';
+
     use Concerns\ResoutIdentifiantsPublics;
 
     /** Messages de validation de l'adresse e-mail (création et modification). */
@@ -142,6 +144,11 @@ class UserController extends Controller
         }
 
         $profilPersonnel = (int) auth()->id() === (int) $user->id;
+        // Sa propre fiche : informations personnelles dans « Mon profil »,
+        // mot de passe dans « Mon compte » (plus de chemin redondant ici).
+        if ($profilPersonnel) {
+            return redirect()->route('mon.profil')->with('info', self::MESSAGE_FICHE_PERSONNELLE);
+        }
         // Lot U (C8) : la section des habilitations suit la capacité qui
         // autorise réellement l'attribution (gerer-utilisateurs), pas le nom
         // des rôles de l'acteur ; jamais sur sa propre fiche.
@@ -186,6 +193,11 @@ class UserController extends Controller
         $this->authorize('update', $user);
 
         $profilPersonnel = (int) auth()->id() === (int) $user->id;
+        // Sa propre fiche : aucune écriture par ce chemin (ni nom, ni mot de
+        // passe) ; « Mon profil » et « Mon compte » sont les seuls chemins.
+        if ($profilPersonnel) {
+            return redirect()->route('mon.profil')->with('error', self::MESSAGE_FICHE_PERSONNELLE);
+        }
         $changerMotDePasse = $request->boolean('changer_mot_de_passe');
 
         /*

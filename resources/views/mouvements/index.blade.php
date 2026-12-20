@@ -24,7 +24,7 @@
                 <form method="GET" action="{{ route('mouvements.index') }}" class="row g-2 align-items-end mb-3">
                     <div class="col-md-4">
                         <label for="filtre-article" class="form-label mb-0">Article</label>
-                        <select id="filtre-article" name="article_id" class="form-select form-select-sm">
+                        <select id="filtre-article" name="article_id" class="form-select form-select-sm" data-recherche>
                             <option value="">Tous les articles</option>
                             @foreach ($articles as $a)
                                 <option value="{{ $a->id }}" @selected(($filtres['article_id'] ?? null) == $a->id)>{{ $a->libelle }}</option>

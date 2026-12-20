@@ -74,7 +74,7 @@
                             <span class="text-danger">*</span>
 
                             <select name="categorie_id"
-                                class="form-control select2 @error('categorie_id') is-invalid @enderror" required>
+                                class="form-control select2 @error('categorie_id') is-invalid @enderror" data-placeholder="Sélectionner une catégorie..." required>
 
                                 @foreach ($categories as $categorie)
                                     <option value="{{ $categorie->id }}"
@@ -104,7 +104,7 @@
                             <span class="text-danger">*</span>
 
                             <select name="type_article_id"
-                                class="form-control select2 @error('type_article_id') is-invalid @enderror" required>
+                                class="form-control select2 @error('type_article_id') is-invalid @enderror" data-placeholder="Sélectionner un type d’article..." required>
 
                                 @foreach ($typeArticles as $typeArticle)
                                     <option value="{{ $typeArticle->id }}" data-code="{{ $typeArticle->code }}"
@@ -151,21 +151,3 @@
     </div>
 
 @endsection
-
-@push('scripts')
-    <script>
-        $(document).ready(function() {
-
-            $('.select2').select2({
-
-                placeholder: 'Sélectionner ...',
-
-                allowClear: true,
-
-                width: '100%'
-
-            });
-
-        });
-    </script>
-@endpush

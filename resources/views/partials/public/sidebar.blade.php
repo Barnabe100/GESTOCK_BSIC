@@ -49,6 +49,12 @@
                 Continuité
 
             </a>
+            {{-- Accès au journal d'audit : par rôle et à titre individuel. --}}
+            <a class="list-group-item list-group-item-action p-3 bg-info-subtle" href="{{ route('acces-journal-audit.index') }}">
+
+                Accès au journal d’audit
+
+            </a>
         @endcan
         {{-- Lot L1 (A-29) : journal d'audit, lecture seule, domaines selon le rôle. --}}
         @can('consulter-journal-audit')

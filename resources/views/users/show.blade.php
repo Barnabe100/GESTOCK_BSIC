@@ -113,11 +113,14 @@
 
         </div>
 
-        {{-- Lot G : actions regroupées (même condition qu'avant pour le mot de passe). --}}
+        {{-- Lot G : actions regroupées ; sur sa propre fiche, renvoi vers Mon profil et Mon compte. --}}
         <x-actions-fiche :retour="url()->previous()">
             @if (auth()->id() == $user->id)
-                <a href="{{ route('users.edit', $user) }}" class="btn btn-warning">
-                    <i class="fas fa-key"></i> Modifier mon mot de passe
+                <a href="{{ route('mon.profil') }}" class="btn btn-outline-primary">
+                    <i class="fas fa-user"></i> Mon profil
+                </a>
+                <a href="{{ route('profile.edit') }}" class="btn btn-outline-primary">
+                    <i class="fas fa-key"></i> Mon compte
                 </a>
             @endif
         </x-actions-fiche>

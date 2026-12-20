@@ -51,6 +51,12 @@
                     </div>
                 @endif
 
+                @if (session('info'))
+                    <div class="alert alert-info m-3" role="status">
+                        <i class="fas fa-info-circle"></i> {{ session('info') }}
+                    </div>
+                @endif
+
                 @yield('content')
             </div>
 

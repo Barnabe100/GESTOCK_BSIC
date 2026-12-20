@@ -41,7 +41,7 @@
                         <!-- MENU -->
                         <ul class="dropdown-menu dropdown-menu-end">
 
-                            <!-- MON PROFIL -->
+                            <!-- MON PROFIL : informations personnelles (prénom, nom) -->
                             <li>
 
                                 <a class="dropdown-item" href="{{ route('mon.profil') }}">
@@ -54,11 +54,11 @@
 
                             </li>
 
-                            <!-- E1 (R20) : informations personnelles et changement volontaire du mot de passe -->
+                            <!-- Mon compte : authentification (changement du mot de passe uniquement) -->
                             <li>
                                 <a class="dropdown-item" href="{{ route('profile.edit') }}">
                                     <i class="fas fa-key me-2"></i>
-                                    Mon compte et mot de passe
+                                    Mon compte
                                 </a>
                             </li>
 

@@ -148,8 +148,12 @@ final class Capacites
         // Archivage d'une demande : @role('SuperAdmin')
         'archiver-demandes' => ['permissions' => [], 'roles' => ['SuperAdmin']],
         // Lot L1 (A-29) : vue d'audit unifiée, en lecture seule. Domaines par
-        // rôle dans App\Audit\JournalAudit (jamais le Consultant ni le Demandeur).
-        'consulter-journal-audit' => ['permissions' => [], 'roles' => ['SuperAdmin', 'Admin', 'Gestionnaire']],
+        // rôle dans App\Audit\JournalAudit.
+        // Permission Spatie consulter-journal-audit, héritée d'un rôle
+        // (SuperAdmin, Admin, Gestionnaire par défaut) ou attribuée directement
+        // à un utilisateur (AccesJournalAudit, journalisé) ; aucun accès par le
+        // seul nom d'un rôle.
+        'consulter-journal-audit' => ['permissions' => ['consulter-journal-audit'], 'roles' => []],
 
         // Module Inventaire. Noms de capacités distincts des permissions
         // (gerer-inventaires, valider-inventaires) : Spatie accorderait sinon

@@ -1,14 +1,6 @@
 $(document).ready(function () {
 
-    $('.select2').select2({
-
-        placeholder: 'Sélectionner ...',
-
-        allowClear: true,
-
-        width: '100%'
-
-    });
+    // Listes de sélection : configuration commune (assets/js/gestok-select.js).
 
     $('#agence_id').change(function () {
 

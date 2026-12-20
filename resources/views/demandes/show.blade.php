@@ -300,7 +300,7 @@
 
                     @if (!$demande->validation_superieur)
 
-                        <form method="POST" action="{{ route('article_demande.store') }}">
+                        <form method="POST" action="{{ route('article_demande.store') }}" data-ajout-article>
                             @csrf
 
                             <input type="hidden" name="demande_id" value="{{ $demande->ulid }}">
@@ -308,26 +308,37 @@
                             <div class="row">
 
                                 <div class="col-md-6 mb-3">
-                                    <label>Article</label>
-                                    <select name="article_id" class="form-control select2">
-
+                                    <label for="ajout_article_id">Article</label>
+                                    {{-- Aucun article présélectionné : choix explicite obligatoire. --}}
+                                    <select name="article_id" id="ajout_article_id" required
+                                        class="form-control select2 @error('article_id') is-invalid @enderror"
+                                        data-placeholder="Sélectionner un article..." data-recherche="toujours">
+                                        <option value=""></option>
                                         @foreach ($articles as $article)
-                                            <option value="{{ $article->id }}">
+                                            <option value="{{ $article->id }}" @selected(old('article_id') == $article->id)>
                                                 {{ $article->libelle }}
                                             </option>
                                         @endforeach
 
                                     </select>
+                                    @error('article_id')
+                                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                    <small class="form-text text-muted" data-aide-article>Choisissez d’abord un article : la quantité devient ensuite saisissable.</small>
                                 </div>
 
                                 <div class="col-md-4 mb-3">
-                                    <label>Quantité</label>
-                                    <input type="number" name="quantite" class="form-control" required>
+                                    <label for="ajout_quantite">Quantité</label>
+                                    <input type="number" name="quantite" id="ajout_quantite" min="1" step="1" value="{{ old('quantite') }}"
+                                        class="form-control @error('quantite') is-invalid @enderror" required data-apres-article>
+                                    @error('quantite')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
                                 </div>
 
                                 <div class="col-md-2 mb-3 d-flex align-items-end">
                                     @if ($demande->user_id == auth()->id())
-                                        <button type="submit" class="btn btn-success w-100">
+                                        <button type="submit" class="btn btn-success w-100" data-apres-article>
                                             Ajouter
                                         </button>
                                     @endif
@@ -838,44 +849,3 @@
     </div>
 
 @endsection
-
-@push('scripts')
-    <script src="{{ asset('assets/js/select.js') }}"></script>
-@endpush
-
-
-<script>
-    $(document).on('shown.bs.modal', '.modal', function() {
-
-        $(this).find('.article-select2').select2({
-
-            dropdownParent: $(this),
-
-            width: '100%'
-
-        });
-
-    });
-
-    $(document).on('shown.bs.modal', '.modal', function() {
-
-        $(this).find('.article-select2').each(function() {
-
-            if ($(this).hasClass('select2-hidden-accessible')) {
-
-                $(this).select2('destroy');
-
-            }
-
-            $(this).select2({
-
-                dropdownParent: $(this).closest('.modal'),
-
-                width: '100%'
-
-            });
-
-        });
-
-    });
-</script>

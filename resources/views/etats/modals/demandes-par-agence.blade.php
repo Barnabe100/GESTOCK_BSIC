@@ -131,27 +131,3 @@
     }
 </script>
 
-@push('scripts')
-    <script>
-        $('#etatDemandesAgenceModal').on('shown.bs.modal', function() {
-
-            if ($('#demande_agence').hasClass('select2-hidden-accessible')) {
-
-                $('#demande_agence').select2('destroy');
-            }
-
-            $('#demande_agence').select2({
-
-                placeholder: 'Sélectionner ...',
-
-                allowClear: true,
-
-                width: '100%',
-
-                dropdownParent: $('#etatDemandesAgenceModal')
-
-            });
-
-        });
-    </script>
-@endpush

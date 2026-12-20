@@ -149,7 +149,7 @@
                 <div class="card-body">
 
                     @if ($commande->estModifiable()) {{-- Q2 : « En préparation » seulement --}}
-                        <form method="POST" action="{{ route('article_commande.store') }}">
+                        <form method="POST" action="{{ route('article_commande.store') }}" data-ajout-article>
                             @csrf
 
                             <input type="hidden" name="commande_id" value="{{ $commande->ulid }}">
@@ -158,14 +158,21 @@
 
                                 <div class="col-md-4 mb-3">
                                     <label>Article</label>
-                                    <select name="article_id" id="article_id" class="form-control select2">
+                                    {{-- Aucun article présélectionné : choix explicite obligatoire. --}}
+                                    <select name="article_id" id="article_id" required
+                                        class="form-control select2 @error('article_id') is-invalid @enderror"
+                                        data-placeholder="Sélectionner un article..." data-recherche="toujours">
                                         <option value=""></option>
                                         @foreach ($articles as $article)
-                                            <option value="{{ $article->id }}" data-prix="{{ $article->prix_unitaire }}">
+                                            <option value="{{ $article->id }}" data-prix="{{ $article->prix_unitaire }}" @selected(old('article_id') == $article->id)>
                                                 {{ $article->libelle }}
                                             </option>
                                         @endforeach
                                     </select>
+                                    @error('article_id')
+                                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                    <small class="form-text text-muted" data-aide-article>Choisissez d’abord un article : le prix et la quantité deviennent ensuite saisissables.</small>
                                 </div>
 
                                 {{-- <div class="col-md-2 mb-3">
@@ -175,7 +182,7 @@
 
                                 <div class="col-md-2 mb-3">
                                     <label>Prix unitaire</label>
-                                    <input step="0.01" type="number" step="0.01" id="prix_unitaire" name="prix_unitaire"
+                                    <input step="0.01" type="number" min="0" id="prix_unitaire" data-apres-article name="prix_unitaire"
                                         class="form-control" required>
 
                                 </div>
@@ -183,7 +190,10 @@
 
                                 <div class="col-md-2 mb-3">
                                     <label>Quantité</label>
-                                    <input type="number" id="quantite" name="quantite" class="form-control" required>
+                                    <input type="number" id="quantite" name="quantite" min="1" step="1" class="form-control @error('quantite') is-invalid @enderror" required data-apres-article>
+                                    @error('quantite')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
                                 </div>
 
                                 <div class="col-md-2 mb-3">
@@ -211,7 +221,7 @@
                                     @if (
                                         $commande->user_id == auth()->id() ||
                                             auth()->user()->hasAnyRole(['SuperAdmin', 'Gestionnaire']))
-                                        <button id="btnAjouterArticle" class="btn btn-success w-100">
+                                        <button id="btnAjouterArticle" class="btn btn-success w-100" data-apres-article>
                                             Ajouter
                                         </button>
                                     @endif
@@ -522,17 +532,6 @@
 @endsection
 
 @push('scripts')
-    <script>
-        $(document).ready(function() {
-
-            $('.select2').select2({
-                placeholder: 'Sélectionner ...',
-                allowClear: true,
-                width: '100%'
-            });
-
-        });
-    </script>
 
     {{-- <script>
         $(document).ready(function() {
@@ -563,7 +562,8 @@
 
                     $('#montant').val('');
                     $('#resteApresAjout').text('');
-                    $('#btnAjouterArticle').prop('disabled', false);
+                    // Aucun article choisi : l'ajout reste impossible.
+                    $('#btnAjouterArticle').prop('disabled', true);
 
                     return;
                 }

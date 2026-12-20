@@ -87,23 +87,12 @@ Route::middleware([
 
     Route::resource('users', UserController::class);
 
+    // Espace personnel : « Mon compte » (mot de passe) et « Mon profil »
+    // (prénom, nom). Le mot de passe ne se change que dans « Mon compte ».
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-
-    Route::get(
-        '/mon-profil',
-        function () {
-
-            return view(
-                'users.show',
-                [
-                    'user' => auth()->user()
-                ]
-            );
-        }
-    )->middleware('auth')
-        ->name('mon.profil');
+    Route::get('/mon-profil', [ProfileController::class, 'profil'])->name('mon.profil');
+    Route::patch('/mon-profil', [ProfileController::class, 'mettreAJourProfil'])->name('mon.profil.update');
 
     Route::get(
         '/users-import',
@@ -285,6 +274,17 @@ Route::middleware([
     Route::get('/journal-audit', [\App\Http\Controllers\JournalAuditController::class, 'index'])
         ->name('journal-audit.index')
         ->middleware('can:consulter-journal-audit');
+
+    // Accès au journal d'audit : vue d'ensemble et attributions individuelles
+    // (administrateurs habilités ; règle fine dans UserPolicy).
+    Route::middleware('can:gerer-utilisateurs')->group(function () {
+        Route::get('/acces-journal-audit', [\App\Http\Controllers\AccesJournalAuditController::class, 'index'])
+            ->name('acces-journal-audit.index');
+        Route::post('/users/{user}/acces-journal-audit', [\App\Http\Controllers\AccesJournalAuditController::class, 'accorder'])
+            ->name('users.acces-journal-audit.accorder');
+        Route::delete('/users/{user}/acces-journal-audit', [\App\Http\Controllers\AccesJournalAuditController::class, 'retirer'])
+            ->name('users.acces-journal-audit.retirer');
+    });
 
     // Lot K (E-04) : alertes de continuité (administration des comptes).
     Route::get('/continuite', [\App\Http\Controllers\ContinuiteController::class, 'index'])

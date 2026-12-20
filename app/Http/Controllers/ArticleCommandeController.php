@@ -30,7 +30,7 @@ class ArticleCommandeController extends Controller
             'article_id' => 'required|integer|exists:articles,id',
             'quantite' => 'required|integer|min:1',
             'prix_unitaire' => 'required|numeric|min:0',
-        ]);
+        ], \App\Http\Controllers\ArticleDemandeController::MESSAGES_LIGNE);
 
         $existe = ArticleCommande::where('commande_id', $request->commande_id)
             ->where('article_id', $request->article_id)

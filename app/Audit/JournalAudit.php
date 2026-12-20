@@ -42,7 +42,21 @@ final class JournalAudit
         'SuperAdmin' => ['demandes', 'commandes', 'inventaires', 'referentiels', 'comptes', 'organisation', 'jours_feries'],
         'Admin' => ['comptes', 'organisation', 'jours_feries'],
         'Gestionnaire' => ['demandes', 'commandes', 'inventaires', 'referentiels'],
+        // Rôles qui n'ont pas la permission par défaut : périmètre appliqué
+        // si un administrateur leur accorde l'accès à titre individuel.
+        'ValidateurDemande' => ['demandes'],
+        'ValidateurCommande' => ['commandes'],
+        'ControleurStock' => ['inventaires'],
+        'ValidateurInventaire' => ['inventaires'],
     ];
+
+    /**
+     * Accès individuel d'un utilisateur dont aucun rôle n'a de périmètre
+     * d'audit (Demandeur, Supérieur, Consultant…) : domaines métier
+     * seulement. Les comptes, l'organisation et les jours fériés restent
+     * réservés aux rôles d'administration.
+     */
+    public const PERIMETRE_PAR_DEFAUT = ['demandes', 'commandes', 'inventaires', 'referentiels'];
 
     /** @return list<string> domaines consultables par l'utilisateur */
     public static function domainesAutorises(User $u): array
@@ -55,6 +69,9 @@ final class JournalAudit
             if ($u->hasRole($role)) {
                 $domaines = array_merge($domaines, $liste);
             }
+        }
+        if ($domaines === []) {
+            $domaines = self::PERIMETRE_PAR_DEFAUT;
         }
 
         return array_values(array_intersect(array_keys(self::DOMAINES), array_unique($domaines)));

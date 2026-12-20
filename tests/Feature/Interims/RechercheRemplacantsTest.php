@@ -96,13 +96,17 @@ class RechercheRemplacantsTest extends TestCase
     {
         $page = $this->actingAs($this->admin)->get(route('interims.index'))->assertOk()->getContent();
 
-        // Recherche branchée sur les deux listes, avec la bibliothèque déjà présente.
-        $this->assertStringContainsString('<select name="remplace_id" id="interim_remplace"', $page);
-        $this->assertStringContainsString('<select name="user_id" id="interim_remplacant"', $page);
-        $this->assertStringContainsString("$('#interim_remplace').select2(", $page);
-        $this->assertStringContainsString("$('#interim_remplacant').select2(", $page);
+        // Recherche branchée sur les deux listes, avec la bibliothèque déjà présente
+        // et la configuration commune des listes (gestok-select.js) : recherche
+        // insensible aux accents et à l'ordre des mots, textes en français.
+        $this->assertStringContainsString('<select name="remplace_id" id="interim_remplace" class="form-control" data-recherche="toujours"', $page);
+        $this->assertStringContainsString('<select name="user_id" id="interim_remplacant" class="form-control" data-recherche="toujours"', $page);
         $this->assertStringContainsString('assets/js/select2.min.js', $page);
-        $this->assertStringContainsString('Aucun résultat ne correspond à votre recherche.', $page);
+        $this->assertStringContainsString('assets/js/gestok-select.js', $page);
+        $script = file_get_contents(public_path('assets/js/gestok-select.js'));
+        $this->assertStringContainsString('Aucun résultat ne correspond à votre recherche.', $script);
+        $this->assertStringContainsString('matcher: rechercher', $script);
+        $this->assertStringContainsString("normalize('NFD')", $script);
 
         // Titulaires : homonymes distingués par leur entité.
         $titulaires = $this->optionsListe($page, 'remplace_id');

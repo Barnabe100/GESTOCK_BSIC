@@ -126,27 +126,3 @@
 </div>
 
 
-@push('scripts')
-    <script>
-        $('#etatSortiesStockModal').on('shown.bs.modal', function() {
-
-            if ($('#article_sortie').hasClass('select2-hidden-accessible')) {
-
-                $('#article_sortie').select2('destroy');
-            }
-
-            $('#article_sortie').select2({
-
-                placeholder: 'Sélectionner ...',
-
-                allowClear: true,
-
-                width: '100%',
-
-                dropdownParent: $('#etatSortiesStockModal')
-
-            });
-
-        });
-    </script>
-@endpush

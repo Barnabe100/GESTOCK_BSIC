@@ -62,7 +62,7 @@
 
                         <div class="col-md-6 mb-3">
                             <label>Fournisseur</label>
-                            <select name="fournisseur_id" class="form-control">
+                            <select name="fournisseur_id" class="form-control select2" data-recherche>
 
                                 @foreach ($fournisseurs as $f)
                                     <option value="{{ $f->id }}"

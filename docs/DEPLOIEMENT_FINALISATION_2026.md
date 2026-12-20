@@ -64,7 +64,7 @@ php artisan migrate:status
 - `2026_12_19_000001_creer_le_parametrage_des_jours_feries` : **Ran** (lot JF, lot 9) ;
 - `2026_12_17_000004_aligner_le_type_de_articles_type_article_id` : **Pending** ;
 - `2026_12_18_000001_proteger_les_mouvements_de_stock_en_base` (H2e) : **Pending**, **partiellement appliquée** (deux clés déjà en `RESTRICT`) ;
-- `2026_12_20_000001` à `2026_12_20_000004` : **Pending** (nouvelles).
+- `2026_12_20_000001` à `2026_12_20_000005` : **Pending** (nouvelles).
 
 ```bash
 php artisan gestok:verifier-prerequis
@@ -140,6 +140,12 @@ Chaque migration est lancée **seule**, avec `--path`, pour obtenir un lot disti
 
    ```bash
    php artisan migrate --path=database/migrations/2026_12_20_000004_creer_la_table_des_notifications.php
+   ```
+
+   Permission d'accès au journal d'audit (`consulter-journal-audit`), accordée aux seuls rôles qui consultaient déjà le journal (SuperAdmin, Admin, Gestionnaire) ; aucune attribution individuelle :
+
+   ```bash
+   php artisan migrate --path=database/migrations/2026_12_20_000005_creer_la_permission_consulter_journal_audit.php
    ```
 
 7. Contrôle : `php artisan migrate:status` ne doit plus afficher aucune migration **Pending**.

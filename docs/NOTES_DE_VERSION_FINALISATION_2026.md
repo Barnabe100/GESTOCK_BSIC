@@ -68,6 +68,13 @@ Branche `feature/gestok-finalisation-globale-dec2026`, partie de `23ef22e`. Proc
 - **Tests liés au nom de la base** : remplacement du nom figé `gestok_test` par la règle d'isolement des bases de test (suffixe `_test`, environnement `testing`).
 - **Sessions JSON** : conséquences et consignes de reconnexion détaillées dans la procédure de déploiement (§ 2 bis).
 
+## Ergonomie et gestion des accès
+
+- **Mon profil** (prénom, nom ; e-mail, rattachement et rôles en lecture seule) et **Mon compte** (changement du mot de passe uniquement, mot de passe actuel exigé, nouveau mot de passe différent de l'actuel) sont séparés ; la fiche personnelle (`users.edit`) ne permet plus aucune modification et renvoie vers ces deux rubriques ; changements journalisés (historique des comptes).
+- **Ajout d'un article** à une demande ou à une commande : aucun article présélectionné (« Sélectionner un article... ») ; quantité, prix et bouton « Ajouter » actifs seulement après le choix ; une ligne sans article est refusée par le serveur avec un message.
+- **Journal d'audit** : permission Spatie `consulter-journal-audit`, héritée d'un rôle (SuperAdmin, Admin, Gestionnaire par défaut) ou accordée à titre individuel depuis la fiche d'un utilisateur par un administrateur habilité (jamais à soi-même), retrait individuel sans effet sur l'accès hérité ; attribution et retrait journalisés ; page « Accès au journal d'audit ».
+- **Listes de sélection** : configuration Select2 commune (`assets/js/gestok-select.js`) : textes indicatifs, recherche insensible aux accents, textes en français, curseur dans la recherche, style aligné sur les champs Bootstrap ; listes longues restées natives désormais avec recherche (fournisseur de la modification d'une commande, suppléance, filtre article des mouvements).
+
 ## Nouvelles migrations
 
 | Migration | Objet |
@@ -76,10 +83,11 @@ Branche `feature/gestok-finalisation-globale-dec2026`, partie de `23ef22e`. Proc
 | `2026_12_20_000002_creer_les_journaux_des_referentiels_et_des_comptes` | tables `historique_referentiels`, `historique_comptes` |
 | `2026_12_20_000003_proteger_les_rattachements_organisationnels` | clés organisationnelles en `RESTRICT` |
 | `2026_12_20_000004_creer_la_table_des_notifications` | table `notifications` |
+| `2026_12_20_000005_creer_la_permission_consulter_journal_audit` | permission du journal d'audit (rôles actuels seulement) |
 
 ## Arbitrages conservateurs (à confirmer par le métier)
 
-1. Clôture des commandes réservée au Validateur commande (pas au SuperAdmin) — conforme à la recommandation A-18 de la feuille de route, qui y figure encore comme arbitrage ouvert : confirmation formelle souhaitée.
+1. Clôture des commandes réservée au Validateur commande disposant de la permission `valider-commande`, sans attribution automatique au SuperAdmin — arbitrage A-18 **validé**.
 2. ~~Archivage des référentiels sans motif obligatoire~~ : **levé** — motif obligatoire pour tout archivage de référentiel (mission complémentaire).
 3. Statut « En attente accord demandeur » conservé ; seule la suppression directe d'une ligne de demande (`destroyArticle`) est retirée.
 4. Listes historiques des demandes et journal des mouvements paginés côté serveur ; commandes, articles et référentiels conservés côté navigateur (volume borné, nombre de requêtes constant vérifié).

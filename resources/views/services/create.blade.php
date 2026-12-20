@@ -36,7 +36,7 @@
                         <div class="col-md-12 mb-3">
                             <label class="form-label">Département</label>
                             <span class="text-danger">*</span>
-                            <select name="departement_id" class="form-control select2" required>
+                            <select name="departement_id" class="form-control select2" required data-placeholder="Sélectionner un département...">
                                 <option value=""></option>
                                 @foreach ($departements as $dep)
                                     <option value="{{ $dep->id }}" {{ old('departement_id') == $dep->id ? 'selected' : '' }}>{{ $dep->nom }}</option>
@@ -54,17 +54,3 @@
     </div>
 
 @endsection
-
-@push('scripts')
-    <script>
-        $(document).ready(function() {
-
-            $('.select2').select2({
-                placeholder: 'Sélectionner ...',
-                allowClear: true,
-                width: '100%'
-            });
-
-        });
-    </script>
-@endpush
