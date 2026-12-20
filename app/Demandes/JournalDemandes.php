@@ -37,6 +37,8 @@ class JournalDemandes
     public const RECEPTION = 'reception';
     /** E2 (M-01, A-31 « N01 conservée et tracée ») : ligne ajoutée, modifiée ou retirée après la soumission. */
     public const MODIFICATION_LIGNES = 'modification_lignes';
+    /** Arbitrage métier : en-tête (objet, description) modifié après la soumission. */
+    public const MODIFICATION_ENTETE = 'modification_entete';
     /** E2 (M-03) : archivage motivé par le SuperAdmin. */
     public const ARCHIVAGE = 'archivage';
 
@@ -58,6 +60,7 @@ class JournalDemandes
         self::LIVRAISON => 'livraison',
         self::RECEPTION => 'reception',
         self::MODIFICATION_LIGNES => 'demandeur',
+        self::MODIFICATION_ENTETE => 'demandeur',
         self::ARCHIVAGE => 'administration',
     ];
 
@@ -86,6 +89,7 @@ class JournalDemandes
         self::LIVRAISON => 'Livraison',
         self::RECEPTION => 'Confirmation de réception',
         self::MODIFICATION_LIGNES => 'Modification des articles après soumission',
+        self::MODIFICATION_ENTETE => 'Modification de l’en-tête après soumission',
         self::ARCHIVAGE => 'Archivage de la demande',
     ];
 

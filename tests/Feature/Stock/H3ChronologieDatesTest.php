@@ -270,7 +270,9 @@ class H3ChronologieDatesTest extends TestCase
     {
         $f = Fournisseur::factory()->create();
         $creer = fn (?string $date, string $numero) => $this->actingAs($this->gestionnaire)->from('/x')
-            ->post(route('commandes.store'), array_filter(['numero_bon_commande' => $numero, 'date' => $date, 'fournisseur_id' => $f->id], fn ($v) => $v !== null));
+            ->post(route('commandes.store'), array_filter(['numero_bon_commande' => $numero, 'date' => $date, 'fournisseur_id' => $f->id,
+                // Arbitrage métier : libellé, proforma et montant obligatoires à la création.
+                'num_facture_proforma' => 'PF-'.$numero, 'libelle' => 'Fournitures', 'montant' => 100], fn ($v) => $v !== null));
 
         $creer($this->jour(1), 'BC-F')->assertSessionHasErrors(['date' => 'La date de la commande ne peut pas être postérieure à aujourd’hui.']);
         $creer('pas-une-date', 'BC-I')->assertSessionHasErrors(['date' => 'La date de la commande est invalide.']);

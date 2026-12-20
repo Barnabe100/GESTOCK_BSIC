@@ -4,150 +4,15 @@
 
 @section('content')
 
-    <div class="container-fluid mt-4">
+    <x-formulaire.carte titre="Modifier l’article">
+        <form method="POST" action="{{ route('articles.update', $article->id) }}" data-envoi-unique>
+            @csrf
+            @method('PUT')
 
-        <div class="card shadow-sm">
+            @include('articles.partials.formulaire', ['article' => $article])
 
-            <!-- HEADER -->
-            <div class="card-header bg-primary text-white">
-                <h5 class="mb-0">Modifier l'article</h5>
-            </div>
-
-            <!-- BODY -->
-            <div class="card-body">
-
-                @if ($errors->any())
-                    <div class="alert alert-danger">
-                        <ul class="mb-0">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
-                <form method="POST" action="{{ route('articles.update', $article->id) }}">
-
-                    @csrf
-                    @method('PUT')
-
-                    <!-- LIGNE 1 -->
-                    <div class="row">
-
-                        <div class="col-md-6 mb-3">
-
-                            @include('articles.partials.champ_code', ['typeArticles' => $typeArticles, 'typeSelectionne' => old('type_article_id', $article->type_article_id), 'article' => $article])
-
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-
-                            <label class="form-label">
-                                Libellé
-                            </label>
-
-                            <span class="text-danger">*</span>
-
-                            <input type="text" name="libelle" class="form-control @error('libelle') is-invalid @enderror"
-                                value="{{ old('libelle', $article->libelle) }}" required>
-
-                            @error('libelle')
-                                <div class="invalid-feedback">
-                                    {{ $message }}
-                                </div>
-                            @enderror
-
-                        </div>
-
-                    </div>
-
-                    <!-- LIGNE 2 -->
-
-                    <div class="row">
-
-                        <div class="col-md-6 mb-3">
-
-                            <label class="form-label">
-                                Catégorie
-                            </label>
-
-                            <span class="text-danger">*</span>
-
-                            <select name="categorie_id"
-                                class="form-control select2 @error('categorie_id') is-invalid @enderror" data-placeholder="Sélectionner une catégorie..." required data-recherche="toujours">
-
-                                @foreach ($categories as $categorie)
-                                    <option value="{{ $categorie->id }}"
-                                        {{ old('categorie_id', $article->categorie_id) == $categorie->id ? 'selected' : '' }}>
-
-                                        {{ $categorie->libelle }}
-
-                                    </option>
-                                @endforeach
-
-                            </select>
-
-                            @error('categorie_id')
-                                <div class="invalid-feedback d-block">
-                                    {{ $message }}
-                                </div>
-                            @enderror
-
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-
-                            <label class="form-label">
-                                Type d'article
-                            </label>
-
-                            <span class="text-danger">*</span>
-
-                            <select name="type_article_id"
-                                class="form-control select2 @error('type_article_id') is-invalid @enderror" data-placeholder="Sélectionner un type d’article..." required data-recherche="toujours">
-
-                                @foreach ($typeArticles as $typeArticle)
-                                    <option value="{{ $typeArticle->id }}" data-code="{{ $typeArticle->code }}"
-                                        {{ old('type_article_id', $article->type_article_id) == $typeArticle->id ? 'selected' : '' }}>
-
-                                        {{ $typeArticle->libelle }}
-
-                                    </option>
-                                @endforeach
-
-                            </select>
-
-                            @error('type_article_id')
-                                <div class="invalid-feedback d-block">
-                                    {{ $message }}
-                                </div>
-                            @enderror
-
-                        </div>
-
-                    </div>
-
-                    <hr>
-
-                    <div class="alert alert-info">
-
-                        <i class="fas fa-info-circle"></i>
-
-                        Les informations relatives au prix et au stock sont désormais
-                        gérées via le bouton
-                        <strong>Gestion du stock</strong> depuis la liste des articles.
-
-                    </div>
-
-                    {{-- Lot G : boutons regroupés et homogènes. --}}
-                    <x-actions-formulaire :retour="route('articles.index')" />
-
-                </form>
-
-            </div>
-
-        </div>
-
-    </div>
+            <x-actions-formulaire :retour="route('articles.index')" />
+        </form>
+    </x-formulaire.carte>
 
 @endsection

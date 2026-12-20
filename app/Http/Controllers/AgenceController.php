@@ -26,16 +26,29 @@ class AgenceController extends Controller
         return view('agences.create');
     }
 
+    /** Refonte des formulaires : messages de validation en français. */
+    public const MESSAGES = [
+        'code.required' => 'Le code est obligatoire.',
+        'code.max' => 'Le code ne peut pas dépasser 255 caractères.',
+        'code.unique' => 'Ce code est déjà utilisé par une autre entité.',
+        'nom.required' => 'Le nom est obligatoire.',
+        'nom.max' => 'Le nom ne peut pas dépasser 255 caractères.',
+        'lieu.max' => 'Le lieu ne peut pas dépasser 255 caractères.',
+        'type.in' => 'Le type choisi est invalide.',
+    ];
+
     public function store(Request $request)
     {
         $request->validate([
-            'code' => 'required',
-            'nom' => 'required',
-            'lieu' => 'nullable',
+            // Refonte des formulaires : code unique contrôlé avant l'écriture
+            // (la base l'imposait déjà : plus d'erreur technique sur un doublon).
+            'code' => ['required', 'max:255', Rule::unique('agences', 'code')],
+            'nom' => ['required', 'max:255'],
+            'lieu' => ['nullable', 'max:255'],
             // « Agence » par défaut si le type est absent ; « Siège » sur choix
             // explicite (un seul siège actif, garanti par la base).
             'type' => ['nullable', Rule::in(Agence::TYPES)],
-        ]);
+        ], self::MESSAGES);
 
         // N03 : un seul siège actif (garanti par la base, message clair en
         // cas de refus).
@@ -63,12 +76,15 @@ class AgenceController extends Controller
 
     public function update(Request $request, $id)
     {
+        // Refonte des formulaires : le nom reste obligatoire comme à la
+        // création (colonne non nulle : un nom vide provoquait une erreur
+        // technique) ; code unique hors l'entité elle-même.
         $request->validate([
-            'code' => 'required',
-            'nom' => 'nullable',
-            'lieu' => 'nullable',
+            'code' => ['required', 'max:255', Rule::unique('agences', 'code')->ignore((int) $id)],
+            'nom' => ['required', 'max:255'],
+            'lieu' => ['nullable', 'max:255'],
             'type' => ['nullable', Rule::in(Agence::TYPES)],
-        ]);
+        ], self::MESSAGES);
 
         $agence = Agence::findOrFail($id);
 

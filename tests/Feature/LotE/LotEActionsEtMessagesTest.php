@@ -234,7 +234,8 @@ class LotEActionsEtMessagesTest extends TestCase
     public function test_e2_message_d_accompagnement_apres_creation_de_commande(): void
     {
         $f = Fournisseur::factory()->create();
-        $this->actingAs($this->gestionnaire)->post(route('commandes.store'), ['numero_bon_commande' => 'BC-E2', 'date' => '2026-12-01', 'fournisseur_id' => $f->id, 'montant' => 100])
+        $this->actingAs($this->gestionnaire)->post(route('commandes.store'), ['numero_bon_commande' => 'BC-E2', 'date' => '2026-12-01', 'fournisseur_id' => $f->id, 'montant' => 100,
+            'num_facture_proforma' => 'PF-E2', 'libelle' => 'Fournitures'])
             ->assertRedirect(route('commandes.index'))
             ->assertSessionHas('success', 'Commande créée')
             ->assertSessionHas('accompagnement', CommandeController::MESSAGE_APRES_CREATION);

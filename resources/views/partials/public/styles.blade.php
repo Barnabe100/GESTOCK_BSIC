@@ -8,6 +8,8 @@
 
 <!-- selection sur un champs-->
 <link href="{{ asset('assets/css/select2.min.css') }}" rel="stylesheet" />
+<!-- présentation commune des formulaires (sections, erreurs, lignes dynamiques) -->
+<link href="{{ asset('assets/css/gestok-formulaires.css') }}" rel="stylesheet" />
 
 
 <!-- FONT AWESOME-->

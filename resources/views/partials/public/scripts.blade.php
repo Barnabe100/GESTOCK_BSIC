@@ -42,6 +42,8 @@
 <script src="{{ asset('assets/js/gestok-select.js') }}"></script>
 <!-- présentation commune des tableaux (colonnes Actions) -->
 <script src="{{ asset('assets/js/gestok-interface.js') }}"></script>
+<!-- comportements communs des formulaires (erreurs, lignes dynamiques) -->
+<script src="{{ asset('assets/js/gestok-formulaires.js') }}"></script>
 <!-- graphiques-->
 {{-- <script src="{{ asset('assets/js/chart.js') }}></script> --}}
 <script>

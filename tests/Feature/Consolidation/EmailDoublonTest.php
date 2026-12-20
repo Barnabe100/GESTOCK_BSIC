@@ -28,7 +28,7 @@ class EmailDoublonTest extends TestCase
     private function creer(string $email)
     {
         return $this->actingAs($this->admin)->from(route('users.create'))->post(route('users.store'), [
-            'name' => 'NOUVEAU', 'prenom' => 'Compte', 'email' => $email,
+            'name' => 'NOUVEAU', 'prenom' => 'Compte', 'email' => $email, 'agence_id' => \App\Models\Agence::factory()->create()->id,
             'password' => 'Provisoire#2026', 'password_confirmation' => 'Provisoire#2026',
         ]);
     }
@@ -65,7 +65,7 @@ class EmailDoublonTest extends TestCase
     public function test_modification_vers_un_email_deja_utilise(): void
     {
         User::factory()->create(['email' => 'pris@ex.test']);
-        $cible = User::factory()->create(['email' => 'cible@ex.test']);
+        $cible = User::factory()->create(['email' => 'cible@ex.test', 'agence_id' => \App\Models\Agence::factory()->create()->id]);
         $cible->assignRole('Demandeur');
 
         $this->actingAs($this->admin)->from('/users/'.$cible->id.'/edit')->put(route('users.update', $cible),

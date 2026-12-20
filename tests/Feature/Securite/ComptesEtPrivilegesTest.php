@@ -29,7 +29,8 @@ class ComptesEtPrivilegesTest extends TestCase
 
     private function compte(string|array $roles, array $attr = []): User
     {
-        $u = User::factory()->create($attr);
+        // Arbitrage métier : tout compte relevant du rattachement a une agence.
+        $u = User::factory()->create($attr + ['agence_id' => Agence::factory()->create()->id]);
         $u->assignRole($roles);
 
         return $u;
@@ -129,7 +130,7 @@ class ComptesEtPrivilegesTest extends TestCase
     {
         $admin = $this->compte('Admin');
 
-        $this->actingAs($admin)->post(route('users.store'), ['name' => 'N', 'prenom' => 'P', 'email' => 'nouveau@ex.test',
+        $this->actingAs($admin)->post(route('users.store'), ['name' => 'N', 'prenom' => 'P', 'email' => 'nouveau@ex.test', 'agence_id' => Agence::factory()->create()->id,
             'password' => 'Provisoire#2026', 'password_confirmation' => 'Provisoire#2026'])->assertRedirect(route('users.index'));
         $nouveau = User::where('email', 'nouveau@ex.test')->firstOrFail();
         $this->assertSame(['Demandeur'], $nouveau->getRoleNames()->all());
@@ -362,24 +363,25 @@ class ComptesEtPrivilegesTest extends TestCase
     {
         $admin = $this->compte('Admin');
         $entete = "name,prenom,email,agence_id,departement_id,service_id,superieur,roles\n";
+        $ag = Agence::factory()->create()->id; // arbitrage métier : agence obligatoire
 
         $this->actingAs($admin)->post(route('users.import'), ['file' => $this->fichierCsv($entete
-            ."A,A,a@ex.test,,,,0,Demandeur\nB,B,b@ex.test,,,,0,SuperAdmin\n")])->assertForbidden();
+            ."A,A,a@ex.test,{$ag},,,0,Demandeur\nB,B,b@ex.test,{$ag},,,0,SuperAdmin\n")])->assertForbidden();
         $this->assertDatabaseMissing('users', ['email' => 'a@ex.test']);
         $this->assertDatabaseMissing('users', ['email' => 'b@ex.test']);
 
         // Rôle inconnu : erreur de données présentée de façon maîtrisée.
-        $this->actingAs($admin)->from('/users-import')->post(route('users.import'), ['file' => $this->fichierCsv($entete."C,C,c@ex.test,,,,0,RoleInconnu\n")])
+        $this->actingAs($admin)->from('/users-import')->post(route('users.import'), ['file' => $this->fichierCsv($entete."C,C,c@ex.test,{$ag},,,0,RoleInconnu\n")])
             ->assertRedirect('/users-import')
             ->assertSessionHasErrors(['import' => 'Ligne 2 : le rôle « RoleInconnu » n\'existe pas.']);
         $this->assertDatabaseMissing('users', ['email' => 'c@ex.test']);
 
-        $this->actingAs($admin)->post(route('users.import'), ['file' => $this->fichierCsv($entete."D,D,d@ex.test,,,,0,Gestionnaire;Demandeur\n")])
+        $this->actingAs($admin)->post(route('users.import'), ['file' => $this->fichierCsv($entete."D,D,d@ex.test,{$ag},,,0,Gestionnaire;Demandeur\n")])
             ->assertRedirect(route('users.index'));
         $this->assertEqualsCanonicalizing(['Gestionnaire', 'Demandeur'], User::where('email', 'd@ex.test')->firstOrFail()->getRoleNames()->all());
 
         $superAdmin = $this->compte('SuperAdmin');
-        $this->actingAs($superAdmin)->post(route('users.import'), ['file' => $this->fichierCsv($entete."E,E,e@ex.test,,,,0,SuperAdmin\n")])
+        $this->actingAs($superAdmin)->post(route('users.import'), ['file' => $this->fichierCsv($entete."E,E,e@ex.test,{$ag},,,0,SuperAdmin\n")])
             ->assertRedirect(route('users.index'));
         $this->assertTrue(User::where('email', 'e@ex.test')->firstOrFail()->hasRole('SuperAdmin'));
     }

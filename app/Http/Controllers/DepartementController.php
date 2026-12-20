@@ -44,13 +44,24 @@ class DepartementController extends Controller
         return view('departements.create', compact('agences'));
     }
 
+    /** Refonte des formulaires : messages de validation en français. */
+    public const MESSAGES = [
+        'code.required' => 'Le code est obligatoire.',
+        'code.max' => 'Le code ne peut pas dépasser 255 caractères.',
+        'code.unique' => 'Ce code est déjà utilisé par un autre département.',
+        'nom.required' => 'Le nom est obligatoire.',
+        'nom.max' => 'Le nom ne peut pas dépasser 255 caractères.',
+        'agence_id.required' => 'Veuillez sélectionner une agence.',
+        'agence_id.exists' => 'L’agence sélectionnée est introuvable.',
+    ];
+
     public function store(Request $request)
     {
         $request->validate([
-            'code' => 'required|unique:departements',
-            'nom' => 'required',
+            'code' => ['required', 'max:255', \Illuminate\Validation\Rule::unique('departements', 'code')],
+            'nom' => ['required', 'max:255'],
             'agence_id' => 'required|exists:agences,id',
-        ]);
+        ], self::MESSAGES);
 
         Departement::create([
             'code' => $request->code,
@@ -77,11 +88,13 @@ class DepartementController extends Controller
 
     public function update(Request $request, $id)
     {
+        // Refonte des formulaires : code unique hors le département lui-même
+        // (un doublon provoquait une erreur technique de la base).
         $request->validate([
-            'code' => 'required',
-            'nom' => 'required',
+            'code' => ['required', 'max:255', \Illuminate\Validation\Rule::unique('departements', 'code')->ignore((int) $id)],
+            'nom' => ['required', 'max:255'],
             'agence_id' => 'required|exists:agences,id',
-        ]);
+        ], self::MESSAGES);
 
         $departement = Departement::findOrFail($id);
 

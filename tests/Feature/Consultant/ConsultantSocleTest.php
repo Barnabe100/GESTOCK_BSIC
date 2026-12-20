@@ -37,7 +37,8 @@ class ConsultantSocleTest extends TestCase
 
     private function compte(array $roles): User
     {
-        $u = User::factory()->create();
+        // Arbitrage métier : tout compte relevant du rattachement a une agence.
+        $u = User::factory()->create(['agence_id' => \App\Models\Agence::factory()->create()->id]);
         $u->assignRole($roles);
 
         return $u;
@@ -162,13 +163,15 @@ class ConsultantSocleTest extends TestCase
         config(['gestok.mot_de_passe_initial' => 'Initial#Consultant2026']);
         $admin = $this->compte(['Admin']);
 
-        $this->actingAs($admin)->post(route('users.store'), ['name' => 'N', 'prenom' => 'P', 'email' => 'nouveau@ex.test',
+        // Arbitrage métier : agence obligatoire (formulaire et import).
+        $agence = \App\Models\Agence::factory()->create()->id;
+        $this->actingAs($admin)->post(route('users.store'), ['name' => 'N', 'prenom' => 'P', 'email' => 'nouveau@ex.test', 'agence_id' => $agence,
             'password' => 'Provisoire#2026', 'password_confirmation' => 'Provisoire#2026'])->assertRedirect(route('users.index'));
         $this->assertSame(['Demandeur'], User::where('email', 'nouveau@ex.test')->firstOrFail()->getRoleNames()->all());
 
         $entete = "name,prenom,email,agence_id,departement_id,service_id,superieur,roles\n";
         $this->actingAs($admin)->post(route('users.import'), ['file' => UploadedFile::fake()->createWithContent('u.csv',
-            $entete."A,A,consult@ex.test,,,,0,Consultant\nB,B,sansrole@ex.test,,,,0,\n")])->assertRedirect(route('users.index'));
+            $entete."A,A,consult@ex.test,{$agence},,,0,Consultant\nB,B,sansrole@ex.test,{$agence},,,0,\n")])->assertRedirect(route('users.index'));
 
         // Les rôles du fichier s'ajoutent au rôle Demandeur, sans rien retirer.
         $this->assertEqualsCanonicalizing(['Demandeur', 'Consultant'], User::where('email', 'consult@ex.test')->firstOrFail()->getRoleNames()->all());

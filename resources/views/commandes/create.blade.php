@@ -9,74 +9,22 @@
         <div class="card shadow-sm">
 
             <div class="card-header bg-primary text-white">
-                <h5>Créer une commande</h5>
+                <h5 class="mb-0">Créer une commande</h5>
             </div>
 
             <div class="card-body">
 
-                <form method="POST" action="{{ route('commandes.store') }}">
+                {{-- Refonte : en-tête, lignes et récapitulatif sur une seule page,
+                     enregistrés en une fois (une seule transaction). --}}
+                <form method="POST" action="{{ route('commandes.store') }}" data-envoi-unique>
                     @csrf
 
-                    <div class="row">
+                    @include('commandes.partials.formulaire', [
+                        'commande' => null,
+                        'lignes' => \App\Formulaires\LignesSaisies::aAfficher([['article_id' => '', 'quantite' => '', 'prix_unitaire' => '']]),
+                    ])
 
-                        <div class="col-md-6 mb-3">
-                            <label>Numéro bon commande</label>
-                            <span class="text-danger">*</span>
-                            <input type="text" name="numero_bon_commande" class="form-control" required>
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label>Numéro facture proforma</label>
-                            <span class="text-danger">*</span>
-                            <input type="text" name="num_facture_proforma" class="form-control" required>
-                        </div>
-
-                    </div>
-
-                    <div class="row">
-
-                        <div class="col-md-6 mb-3">
-                            <label>Date</label>
-                            <span class="text-danger">*</span>
-                            <input type="date" name="date" value="{{ date('Y-m-d') }}" max="{{ date('Y-m-d') }}"
-                                class="form-control" required>
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label>Libellé</label>
-                            <span class="text-danger">*</span>
-                            <input type="text" name="libelle" class="form-control" required>
-                        </div>
-
-
-
-                    </div>
-
-                    <div class="row">
-
-                        <div class="col-md-6 mb-3">
-                            <label>Fournisseur</label>
-                            <span class="text-danger">*</span>
-                            <select name="fournisseur_id" class="form-control select2" required data-placeholder="Sélectionner un fournisseur..." data-recherche="toujours">
-                                <option value=""></option>
-                                @foreach ($fournisseurs as $f)
-                                    <option value="{{ $f->id }}">{{ $f->nom }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label>Montant</label>
-                            <span class="text-danger">*</span>
-                            <input type="number" name="montant" class="form-control" required>
-                        </div>
-
-
-
-                    </div>
-
-                    {{-- Lot G : boutons regroupés et homogènes. --}}
-                    <x-actions-formulaire :retour="route('commandes.index')" />
+                    <x-actions-formulaire :retour="route('commandes.index')" libelle="Enregistrer la commande" />
 
                 </form>
 

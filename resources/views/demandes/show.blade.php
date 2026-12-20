@@ -806,6 +806,17 @@
                                                     Modification : {{ $av['article'] ?? 'Article' }} ({{ $av['quantite'] ?? '—' }}) → {{ $ap['article'] ?? 'Article' }} ({{ $ap['quantite'] ?? '—' }})
                                                 @endif
                                             </span>
+                                        @elseif ($evenement->action === 'modification_entete' && !empty($evenement->donnees['champs']))
+                                            {{-- Arbitrage métier : en-tête modifié après la soumission --}}
+                                            <ul class="mb-0 ps-3">
+                                                @foreach ($evenement->donnees['champs'] as $c)
+                                                    <li class="text-break">
+                                                        {{ $c['libelle'] ?? $c['champ'] }} :
+                                                        « {{ \Illuminate\Support\Str::limit((string) ($c['avant'] ?? ''), 200) ?: '—' }} »
+                                                        → « {{ \Illuminate\Support\Str::limit((string) ($c['apres'] ?? ''), 200) ?: '—' }} »
+                                                    </li>
+                                                @endforeach
+                                            </ul>
                                         @elseif ($evenement->action === 'livraison' && !empty($evenement->donnees['lignes']))
                                             <ul class="mb-0 ps-3">
                                                 @foreach ($evenement->donnees['lignes'] as $l)

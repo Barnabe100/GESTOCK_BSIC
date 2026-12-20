@@ -4,25 +4,13 @@
 
 @section('content')
 
-    <div class="container-fluid mt-4">
+    <x-formulaire.carte titre="Ajouter un jour férié">
+        <form method="POST" action="{{ route('jours-feries.store') }}" data-envoi-unique>
+            @csrf
 
-        <div class="card shadow-sm">
+            @include('jours-feries.partials.champs', ['date' => old('date'), 'libelle' => old('libelle')])
 
-            <div class="card-header bg-primary text-white">
-                <h5>Ajouter un jour férié</h5>
-            </div>
-
-            <div class="card-body">
-
-                <form method="POST" action="{{ route('jours-feries.store') }}">
-                    @csrf
-
-                    @include('jours-feries.partials.champs', ['date' => old('date'), 'libelle' => old('libelle')])
-
-                    <x-actions-formulaire :retour="route('jours-feries.index')" />
-
-                </form>
-            </div>
-        </div>
-    </div>
+            <x-actions-formulaire :retour="route('jours-feries.index')" />
+        </form>
+    </x-formulaire.carte>
 @endsection

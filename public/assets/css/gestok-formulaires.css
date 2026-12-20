@@ -1,0 +1,146 @@
+/*
+ * GESTOK — présentation commune des formulaires de création et de
+ * modification : sections, libellés, marque des champs obligatoires, aide,
+ * erreurs sous les champs, lignes dynamiques (demandes, commandes) et
+ * récapitulatif. Une colonne sur mobile.
+ */
+
+/* Sections */
+.section-formulaire {
+    border: 1px solid #dfe7ea;
+    border-radius: .5rem;
+    background: #fff;
+    padding: 1rem 1rem .25rem;
+    margin-bottom: 1rem;
+}
+.section-formulaire__titre {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    font-weight: 600;
+    color: #0d4f6c;
+    border-bottom: 1px solid #e9eef0;
+    padding-bottom: .5rem;
+    margin-bottom: .85rem;
+}
+.section-formulaire__lettre {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: #0d6efd;
+    color: #fff;
+    font-size: .85rem;
+    flex: 0 0 auto;
+}
+.section-formulaire__aide {
+    color: #5c6b73;
+    font-size: .875rem;
+    margin: -.35rem 0 .85rem;
+}
+
+/* Libellés, marque obligatoire, aide */
+.champ-formulaire .form-label { font-weight: 600; margin-bottom: .3rem; }
+.marque-requis { color: #dc3545; font-weight: 700; margin-left: .15rem; }
+.mention-requis { color: #5c6b73; font-size: .85rem; margin-bottom: .75rem; }
+.champ-formulaire .form-text { color: #5c6b73; }
+
+/* Erreurs sous le champ (y compris listes Select2) */
+.champ-formulaire.a-erreur .form-control,
+.champ-formulaire.a-erreur .form-select,
+.a-erreur .select2-container--default .select2-selection--single,
+.a-erreur .select2-container--default .select2-selection--multiple {
+    border-color: #dc3545 !important;
+}
+.champ-formulaire.a-erreur .form-control:focus,
+.champ-formulaire.a-erreur .form-select:focus {
+    box-shadow: 0 0 0 .2rem rgba(220, 53, 69, .2);
+}
+.recap-erreurs ul { padding-left: 1.2rem; }
+
+/* Champ imposé par le système (non modifiable) */
+.champ-impose {
+    background-color: #f1f5f7 !important;
+    color: #33424a;
+    cursor: not-allowed;
+}
+
+/* Lignes dynamiques */
+.lignes-formulaire__entete {
+    font-size: .8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+    color: #5c6b73;
+    border-bottom: 1px solid #e9eef0;
+    padding-bottom: .35rem;
+    margin-bottom: .5rem;
+}
+.ligne-formulaire {
+    border-bottom: 1px dashed #e3e9ec;
+    padding: .5rem 0;
+}
+.ligne-formulaire:last-child { border-bottom: 0; }
+.ligne-formulaire .form-label { font-size: .85rem; font-weight: 600; margin-bottom: .2rem; }
+.ligne-formulaire .montant-ligne {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+.ligne-formulaire.ligne-en-doublon .select2-container--default .select2-selection--single {
+    border-color: #dc3545 !important;
+}
+.ligne-formulaire__retirer { min-height: calc(1.5em + .75rem + 2px); }
+.lignes-formulaire__vide {
+    color: #5c6b73;
+    font-style: italic;
+    padding: .75rem 0;
+}
+.ligne-formulaire--figee .form-control[readonly] { background-color: #f8fafb; }
+
+/* Sur écran moyen et plus, les libellés de colonne remplacent ceux des lignes
+   (toujours lus par les lecteurs d'écran). */
+@media (min-width: 768px) {
+    .ligne-formulaire .etiquette-ligne {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        padding: 0 !important;
+        margin: -1px !important;
+        overflow: hidden !important;
+        clip: rect(0, 0, 0, 0) !important;
+        white-space: nowrap !important;
+        border: 0 !important;
+    }
+}
+
+/* Récapitulatif */
+.recap-formulaire {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: .75rem;
+    margin-bottom: .75rem;
+}
+.recap-formulaire__bloc {
+    background: #f6f9fa;
+    border: 1px solid #e3e9ec;
+    border-radius: .4rem;
+    padding: .6rem .75rem;
+}
+.recap-formulaire__libelle { color: #5c6b73; font-size: .8rem; display: block; }
+.recap-formulaire__valeur {
+    font-size: 1.15rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.recap-formulaire__bloc.est-depasse { border-color: #dc3545; background: #fdf1f2; }
+.recap-formulaire__bloc.est-depasse .recap-formulaire__valeur { color: #b02a37; }
+.recap-liste { margin: 0 0 .75rem; padding-left: 1.2rem; }
+.recap-liste li { overflow-wrap: anywhere; }
+
+@media (max-width: 575.98px) {
+    .section-formulaire { padding: .75rem .75rem .1rem; }
+    .ligne-formulaire__retirer { width: 100%; }
+}

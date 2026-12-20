@@ -34,6 +34,7 @@ class H7RolesCreationUtilisateurTest extends TestCase
     {
         return $this->actingAs($par)->from(route('users.create'))->post(route('users.store'), $extra + [
             'name' => 'KABORE', 'prenom' => 'Issa', 'email' => 'issa@ex.test', 'password' => self::MDP, 'password_confirmation' => self::MDP,
+            'agence_id' => \App\Models\Agence::factory()->create()->id, // arbitrage métier : agence obligatoire
         ]);
     }
 

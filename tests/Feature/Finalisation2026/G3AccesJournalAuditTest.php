@@ -38,7 +38,8 @@ class G3AccesJournalAuditTest extends TestCase
 
     private function compte(array $roles): User
     {
-        $u = User::factory()->create();
+        // Arbitrage métier : tout compte relevant du rattachement a une agence.
+        $u = User::factory()->create(['agence_id' => \App\Models\Agence::factory()->create()->id]);
         $u->assignRole($roles);
 
         return $u;

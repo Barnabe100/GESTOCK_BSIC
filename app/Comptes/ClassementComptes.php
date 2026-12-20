@@ -32,17 +32,41 @@ class ClassementComptes
         return $u->bloque ? 'bloque' : 'actif';
     }
 
+    /** Compte créé par l'installation (liste fixe). */
+    public static function estCompteInstallation(?string $email): bool
+    {
+        return in_array(mb_strtolower((string) $email), self::COMPTES_INSTALLATION, true);
+    }
+
+    /** Compte déclaré technique (GESTOK_COMPTES_TECHNIQUES : e-mail ou identifiant). */
+    public static function estDeclareTechnique(?string $email, ?int $id = null): bool
+    {
+        $declares = array_map('mb_strtolower', config('gestok.comptes_techniques', []));
+
+        return in_array(mb_strtolower((string) $email), $declares, true)
+            || ($id !== null && in_array((string) $id, $declares, true));
+    }
+
+    /**
+     * Arbitrage métier (rattachement obligatoire) : comptes qui ne relèvent pas
+     * du rattachement organisationnel — exceptions déjà prévues par
+     * l'application (comptes d'installation, comptes déclarés techniques).
+     */
+    public static function horsRattachement(?string $email, ?int $id = null): bool
+    {
+        return self::estCompteInstallation($email) || self::estDeclareTechnique($email, $id);
+    }
+
     /** @return list<string> */
     public static function particularites(User $u): array
     {
-        $declares = array_map('mb_strtolower', config('gestok.comptes_techniques', []));
         $particularites = [];
 
-        if (in_array(mb_strtolower($u->email), self::COMPTES_INSTALLATION, true)) {
+        if (self::estCompteInstallation($u->email)) {
             $particularites[] = 'compte_installation';
         }
 
-        if (in_array(mb_strtolower($u->email), $declares, true) || in_array((string) $u->id, $declares, true)) {
+        if (self::estDeclareTechnique($u->email, (int) $u->id)) {
             $particularites[] = 'declare_technique';
         }
 

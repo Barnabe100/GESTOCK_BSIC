@@ -146,8 +146,11 @@ class LotGFormulairesTest extends TestCase
         $srv = Service::factory()->create(['departement_id' => $dep->id, 'nom' => 'Logistique', 'localisation' => 'Bâtiment B']);
         foreach ([route('services.create'), route('services.edit', $srv->id)] as $url) {
             $html = $this->actingAs($this->superAdmin)->get($url)->assertOk()->getContent();
+            // Refonte des formulaires : même disposition (Nom et Localisation sur
+            // une ligne, Département sur toute la largeur), libellés reliés à
+            // leur champ, marque des champs obligatoires.
             $this->assertMatchesRegularExpression(
-                '#<div class="row">\s*<div class="col-md-6 mb-3">\s*<label class="form-label">Nom</label>.*?<div class="col-md-6 mb-3">\s*<label class="form-label">Localisation</label>.*?</div>\s*</div>\s*<div class="row">\s*<div class="col-md-12 mb-3">\s*<label class="form-label">Département</label>#s',
+                '#<div class="row">\s*<div class="col-md-6 mb-3 champ-formulaire"[^>]*>\s*<label for="nom" class="form-label">\s*Nom\s*<span class="marque-requis".*?<div class="col-md-6 mb-3 champ-formulaire"[^>]*>\s*<label for="localisation" class="form-label">\s*Localisation\s*</label>.*?<div class="row">\s*<div class="col-12 mb-3 champ-formulaire"[^>]*>\s*<label for="departement_id" class="form-label">\s*Département de rattachement\s*<span class="marque-requis"#s',
                 $html, $url);
             $this->assertMatchesRegularExpression('#<div class="zone-actions mt-2">\s*<button type="submit" class="btn btn-success">\s*<i class="fas fa-save"></i> Enregistrer\s*</button>\s*<a href="[^"]*/services" class="btn btn-secondary">#s', $html, $url);
         }

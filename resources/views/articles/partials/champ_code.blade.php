@@ -14,8 +14,7 @@
     $recodifier = old('recodifier') || ($codeAncien && $errors->has('code_suffixe'));
 @endphp
 
-<label class="form-label" for="code_suffixe">Code</label>
-<span class="text-danger">*</span>
+<label class="form-label" for="code_suffixe">Code <span class="marque-requis" aria-hidden="true">*</span><span class="visually-hidden"> (obligatoire)</span></label>
 
 @if ($codeAncien)
     <div class="mb-2" id="code-ancien">
@@ -40,7 +39,7 @@
         aria-describedby="prefixe-code"
         @if ($codeAncien && ! $recodifier) disabled @else required @endif>
     @error('code_suffixe')
-        <div class="invalid-feedback">{{ $message }}</div>
+        <div id="code_suffixe_erreur" class="invalid-feedback" role="alert">{{ $message }}</div>
     @enderror
 </div>
 <small class="text-muted d-block" id="apercu-code">

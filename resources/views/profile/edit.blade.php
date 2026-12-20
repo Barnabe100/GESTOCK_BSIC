@@ -37,31 +37,32 @@
                             <div class="alert alert-danger py-2">Le mot de passe n’a pas été modifié : corrigez les champs signalés.</div>
                         @endif
 
+                        <x-formulaire.mention-requis />
                         <form method="POST" action="{{ route('password.update') }}">
                             @csrf
                             @method('PUT')
 
                             <div class="mb-3">
-                                <label for="update_password_current_password" class="form-label">Mot de passe actuel</label>
+                                <label for="update_password_current_password" class="form-label">Mot de passe actuel <span class="marque-requis" aria-hidden="true">*</span><span class="visually-hidden"> (obligatoire)</span></label>
                                 <input id="update_password_current_password" name="current_password" type="password" autocomplete="current-password" required
                                     class="form-control @if ($errors->updatePassword->has('current_password')) is-invalid @endif">
                                 @foreach ($errors->updatePassword->get('current_password') as $message)
-                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    <div class="invalid-feedback" role="alert">{{ $message }}</div>
                                 @endforeach
                             </div>
 
                             <div class="mb-3">
-                                <label for="update_password_password" class="form-label">Nouveau mot de passe</label>
+                                <label for="update_password_password" class="form-label">Nouveau mot de passe <span class="marque-requis" aria-hidden="true">*</span><span class="visually-hidden"> (obligatoire)</span></label>
                                 <input id="update_password_password" name="password" type="password" autocomplete="new-password" required
                                     class="form-control @if ($errors->updatePassword->has('password')) is-invalid @endif">
                                 @foreach ($errors->updatePassword->get('password') as $message)
-                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    <div class="invalid-feedback" role="alert">{{ $message }}</div>
                                 @endforeach
                                 <div class="form-text">{{ \App\Comptes\PolitiqueMotDePasse::description() }}</div>
                             </div>
 
                             <div class="mb-3">
-                                <label for="update_password_password_confirmation" class="form-label">Confirmation du nouveau mot de passe</label>
+                                <label for="update_password_password_confirmation" class="form-label">Confirmation du nouveau mot de passe <span class="marque-requis" aria-hidden="true">*</span><span class="visually-hidden"> (obligatoire)</span></label>
                                 <input id="update_password_password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required
                                     class="form-control">
                             </div>

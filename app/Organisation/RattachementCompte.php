@@ -26,6 +26,52 @@ final class RattachementCompte
 {
     public const CHAMPS = ['agence_id', 'departement_id', 'service_id'];
 
+    /** Arbitrage métier : l'agence est obligatoire pour les comptes rattachés. */
+    public const MESSAGE_AGENCE_OBLIGATOIRE = 'L’agence est obligatoire : chaque utilisateur doit être rattaché à une agence (seuls les comptes d’installation et les comptes techniques déclarés en sont dispensés).';
+
+    /**
+     * Arbitrage métier (rattachement obligatoire) : l'agence est exigée pour
+     * tout compte qui relève du rattachement organisationnel. Exceptions
+     * existantes conservées : comptes d'installation et comptes déclarés
+     * techniques (ClassementComptes::horsRattachement). La cohérence
+     * agence → département → service reste contrôlée par valider().
+     *
+     * @param  array{agence_id: mixed, departement_id: mixed, service_id: mixed}  $valeurs
+     */
+    public static function agenceManquante(array $valeurs, ?string $email, ?int $id = null): bool
+    {
+        $agence = $valeurs['agence_id'] ?? null;
+
+        return ($agence === null || $agence === '')
+            && ! \App\Comptes\ClassementComptes::horsRattachement($email, $id);
+    }
+
+    /** @throws ValidationException */
+    public static function exigerAgence(array $valeurs, ?string $email, ?int $id = null): void
+    {
+        if (self::agenceManquante($valeurs, $email, $id)) {
+            throw ValidationException::withMessages(['agence_id' => self::MESSAGE_AGENCE_OBLIGATOIRE]);
+        }
+    }
+
+    /**
+     * Cohérence hiérarchique (règle de valider()) pour un traitement par lot
+     * comme l'import : messages au lieu d'une exception, aucune écriture.
+     *
+     * @param  array{agence_id: ?int, departement_id: ?int, service_id: ?int}  $ids
+     * @return list<string>
+     */
+    public static function incoherences(array $ids): array
+    {
+        try {
+            self::valider($ids);
+        } catch (ValidationException $e) {
+            return array_values(array_unique(\Illuminate\Support\Arr::flatten($e->errors())));
+        }
+
+        return [];
+    }
+
     /** @return array{agence_id: ?int, departement_id: ?int, service_id: ?int} */
     public static function valeurs(Request $request, ?User $actuel = null): array
     {

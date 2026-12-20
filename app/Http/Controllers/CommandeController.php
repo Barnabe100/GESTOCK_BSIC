@@ -13,6 +13,12 @@ use Maatwebsite\Excel\Facades\Excel;
 use App\Models\ArticleCommande;
 use App\Models\ReceptionCommande;
 use App\Commandes\JournalCommandes;
+use App\Commandes\LignesCommande;
+use App\Formulaires\LignesSaisies;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use App\Demandes\JournalDemandes;
 use App\Stock\RegistreStock;
 use App\Stock\Registre\DateHorsChronologie;
@@ -152,37 +158,153 @@ class CommandeController extends Controller
 
     public function create()
     {
-        $fournisseurs = Fournisseur::where('archiver', 0)->get();
+        $fournisseurs = Fournisseur::where('archiver', 0)->orderBy('nom')->get();
+        // Refonte : lignes saisies sur la page de création (même liste
+        // d'articles que le détail de la commande, prix de l'article proposé).
+        $articles = $this->articlesProposes();
 
-        return view('commandes.create', compact('fournisseurs'));
+        return view('commandes.create', compact('fournisseurs', 'articles'));
+    }
+
+    /** Refonte : messages des contrôles de l'en-tête d'une commande (en français). */
+    public const MESSAGES_COMMANDE = [
+        'numero_bon_commande.required' => 'Le numéro du bon de commande est obligatoire.',
+        'numero_bon_commande.max' => 'Le numéro du bon de commande ne peut pas dépasser 255 caractères.',
+        'numero_bon_commande.unique' => self::MESSAGE_NUMERO_BON_UTILISE,
+        'num_facture_proforma.required' => 'Le numéro de la facture proforma est obligatoire.',
+        'num_facture_proforma.max' => 'Le numéro de la facture proforma ne peut pas dépasser 255 caractères.',
+        'libelle.required' => 'Le libellé de la commande est obligatoire.',
+        'libelle.max' => 'Le libellé de la commande ne peut pas dépasser 255 caractères.',
+        'montant.required' => 'Le montant global de la commande est obligatoire.',
+        'montant.numeric' => 'Le montant global de la commande doit être un nombre.',
+        'montant.min' => 'Le montant global de la commande ne peut pas être négatif.',
+        'montant.max' => 'Le montant global de la commande saisi est trop élevé.',
+        'fournisseur_id.required' => 'Veuillez sélectionner un fournisseur.',
+        'fournisseur_id.exists' => 'Le fournisseur sélectionné est introuvable.',
+    ] + self::MESSAGES_DATE_COMMANDE;
+
+    public const MESSAGE_NUMERO_BON_UTILISE = 'Ce numéro de bon de commande est déjà utilisé par une autre commande.';
+
+    public const MESSAGE_ENREGISTREE_EN_PREPARATION = 'La commande est enregistrée « En préparation ». Pour la soumettre à validation, le montant global doit être entièrement réparti entre les lignes.';
+
+    /**
+     * Articles proposés dans les lignes. Arbitrage métier : tous les articles
+     * actifs (non archivés), avec ou sans prix enregistré (le prix se saisit
+     * alors dans la ligne), plus ceux déjà présents dans la commande.
+     */
+    private function articlesProposes(array $dejaPresents = [])
+    {
+        return Article::where('archiver', 0)
+            ->orWhereIn('id', $dejaPresents ?: [0])
+            ->orderBy('libelle')
+            ->get(['id', 'libelle', 'prix_unitaire']);
+    }
+
+    /**
+     * Refonte : validation de l'en-tête et, le cas échéant, des lignes, en une
+     * fois. Règles d'en-tête existantes conservées ; seuls des contrôles de
+     * format sont ajoutés (montant numérique, longueurs des colonnes, n° de
+     * bon unique sans erreur technique en modification).
+     *
+     * @return array{0: array, 1: array}
+     */
+    private function validerSaisie(Request $request, ?Commande $commande, bool $avecLignes, array $articlesDejaPresents = []): array
+    {
+        $unique = Rule::unique('commandes', 'numero_bon_commande');
+
+        $regles = $commande === null
+            ? [
+                // Création. Arbitrage métier : libellé, facture proforma et
+                // montant global obligatoires, comme en modification et comme
+                // à l'écran. Le montant global reste l'enveloppe plafond
+                // saisie, jamais calculée à partir des lignes.
+                'numero_bon_commande' => ['required', 'max:255', $unique],
+                'num_facture_proforma' => ['required', 'max:255'],
+                'date' => self::REGLE_DATE_COMMANDE,
+                'libelle' => ['required', 'max:255'],
+                'montant' => ['required', 'numeric', 'min:0', 'max:'.LignesSaisies::MONTANT_MAX],
+                'fournisseur_id' => ['required', 'exists:fournisseurs,id'],
+            ]
+            : [
+                // Modification : mêmes champs obligatoires qu'avant ; n° de bon
+                // unique hors la commande elle-même (message clair, plus
+                // d'erreur technique sur un doublon).
+                'numero_bon_commande' => ['required', 'max:255', $unique->ignore($commande->id)],
+                'num_facture_proforma' => ['required', 'max:255'],
+                'date' => self::REGLE_DATE_COMMANDE,
+                'libelle' => ['required', 'max:255'],
+                'montant' => ['required', 'numeric', 'min:0', 'max:'.LignesSaisies::MONTANT_MAX],
+                'fournisseur_id' => ['required', 'exists:fournisseurs,id'],
+            ];
+
+        $messages = self::MESSAGES_COMMANDE;
+        $donnees = $request->only(['numero_bon_commande', 'num_facture_proforma', 'date', 'libelle', 'montant', 'fournisseur_id']);
+        $lignes = [];
+
+        if ($avecLignes) {
+            $lignes = LignesSaisies::depuis($request, ['article_id', 'quantite', 'prix_unitaire']);
+            $donnees['lignes'] = $lignes ?? LignesCommande::MESSAGE_LIGNES_INVALIDES;
+            $regles += LignesCommande::regles();
+            $messages += LignesCommande::messages();
+        }
+
+        $validateur = Validator::make($donnees, $regles, $messages);
+
+        if ($avecLignes) {
+            app(LignesCommande::class)->controler($validateur, $lignes ?? [], $articlesDejaPresents);
+        }
+
+        return [$validateur->validate(), $lignes ?? []];
+    }
+
+    /** Doublon du n° de bon détecté par la base (saisies simultanées) : message clair. */
+    private static function siNumeroBonEnDouble(\Closure $operation)
+    {
+        try {
+            return $operation();
+        } catch (UniqueConstraintViolationException $e) {
+            throw ValidationException::withMessages(['numero_bon_commande' => self::MESSAGE_NUMERO_BON_UTILISE]);
+        }
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'numero_bon_commande' => 'required|unique:commandes',
-            'date' => self::REGLE_DATE_COMMANDE,
-            'fournisseur_id' => 'required|exists:fournisseurs,id',
-        ], self::MESSAGES_DATE_COMMANDE);
+        // Refonte : en-tête et lignes contrôlés ensemble ; le montant global
+        // reste l'enveloppe plafond saisie (jamais calculée depuis les lignes).
+        [$valide, $lignes] = $this->validerSaisie($request, null, true);
 
-        Commande::create([
-            'numero_bon_commande' => $request->numero_bon_commande,
-            'num_facture_proforma' => $request->num_facture_proforma,
-            'date' => $request->date,
-            'libelle' => $request->libelle,
-            'montant' => $request->montant ?? 0,
-            'fournisseur_id' => $request->fournisseur_id,
-            'validation' => 0,
-            'livraison' => 0,
-            'statut' => 'En préparation',
-            'archiver' => 0
-        ]);
+        // En-tête et lignes dans une seule transaction (tout ou rien), statut
+        // « En préparation », aucun mouvement de stock.
+        $commande = self::siNumeroBonEnDouble(fn () => DB::transaction(function () use ($valide, $lignes) {
+            $commande = Commande::create([
+                'numero_bon_commande' => $valide['numero_bon_commande'],
+                'num_facture_proforma' => $valide['num_facture_proforma'],
+                'date' => $valide['date'],
+                'libelle' => $valide['libelle'],
+                'montant' => $valide['montant'],
+                'fournisseur_id' => $valide['fournisseur_id'],
+                'validation' => 0,
+                'livraison' => 0,
+                'statut' => 'En préparation',
+                'archiver' => 0
+            ]);
 
-        // E2 : message d'accompagnement, posé uniquement après une création
-        // réussie (même mécanisme d'affichage que pour les demandes : A1).
-        return redirect()->route('commandes.index')
-            ->with('success', 'Commande créée')
-            ->with('accompagnement', self::MESSAGE_APRES_CREATION);
+            app(LignesCommande::class)->creer($commande, $lignes);
+
+            return $commande;
+        }));
+
+        if ($lignes === []) {
+            // E2 : message d'accompagnement, posé uniquement après une création
+            // sans ligne (même mécanisme d'affichage que pour les demandes : A1).
+            return redirect()->route('commandes.index')
+                ->with('success', 'Commande créée')
+                ->with('accompagnement', self::MESSAGE_APRES_CREATION);
+        }
+
+        return redirect()->route('commandes.show', $commande)
+            ->with('success', 'Commande créée avec '.count($lignes).' ligne'.(count($lignes) > 1 ? 's' : '').'.')
+            ->with('info', self::MESSAGE_ENREGISTREE_EN_PREPARATION);
     }
 
     public function show($id)
@@ -203,9 +325,9 @@ class CommandeController extends Controller
             return $redirection;
         }
 
-        //$articles = Article::where('archiver', 0)->get();
-        $articles = Article::whereNotNull('prix_unitaire')
-            ->where('archiver', 0)
+        // Arbitrage métier : articles actifs, avec ou sans prix enregistré (le
+        // prix unitaire se saisit alors dans la ligne) ; jamais un article archivé.
+        $articles = Article::where('archiver', 0)
             ->orderBy('libelle')
             ->get();
         // Lot C : journal des décisions et motif du rejet en cours.
@@ -231,9 +353,23 @@ class CommandeController extends Controller
             return redirect()->route('commandes.show', $commande)->with('error', self::MESSAGE_NON_MODIFIABLE);
         }
 
-        $fournisseurs = Fournisseur::where('archiver', 0)->get();
+        // Fournisseur actuel toujours proposé, même archivé depuis.
+        $fournisseurs = Fournisseur::where('archiver', 0)
+            ->orWhere('id', $commande->fournisseur_id)
+            ->orderBy('nom')
+            ->get();
 
-        return view('commandes.edit', compact('commande', 'fournisseurs'));
+        // Refonte : lignes modifiables sur la même page (mêmes conditions que
+        // l'ajout ligne par ligne : « En préparation », avant validation).
+        $commande->load('articles');
+        $articles = $this->articlesProposes($commande->articles->pluck('article_id')->map(fn ($id) => (int) $id)->all());
+        $lignesInitiales = $commande->articles->values()->map(fn ($l) => [
+            'article_id' => (int) $l->article_id,
+            'quantite' => (int) $l->quantite,
+            'prix_unitaire' => $l->prix_unitaire,
+        ])->all();
+
+        return view('commandes.edit', compact('commande', 'fournisseurs', 'articles', 'lignesInitiales'));
     }
 
     // 🔥 UPDATE
@@ -251,28 +387,45 @@ class CommandeController extends Controller
             return back()->with('error', self::MESSAGE_NON_MODIFIABLE);
         }
 
-        $request->validate([
-            'numero_bon_commande' => 'required',
-            'num_facture_proforma' => 'required',
-            'date' => self::REGLE_DATE_COMMANDE,
-            'libelle' => 'required',
-            'montant' => 'required',
-            'fournisseur_id' => 'required',
-        ], self::MESSAGES_DATE_COMMANDE);
+        // Refonte : lignes traitées seulement si le formulaire les transmet
+        // (marqueur avec_lignes) ; sinon seul l'en-tête change, comme avant.
+        $avecLignes = $request->has(LignesSaisies::MARQUEUR);
+        $dejaPresents = $avecLignes
+            ? ArticleCommande::where('commande_id', $commande->id)->pluck('article_id')->map(fn ($id) => (int) $id)->all()
+            : [];
+        [$valide, $lignes] = $this->validerSaisie($request, $commande, $avecLignes, $dejaPresents);
 
+        // En-tête et lignes dans une seule transaction, commande verrouillée ;
+        // conditions de modification revérifiées sous verrou.
+        return self::siNumeroBonEnDouble(fn () => DB::transaction(function () use ($commande, $valide, $avecLignes, $lignes) {
+            $commande = Commande::whereKey($commande->id)->lockForUpdate()->firstOrFail();
 
-        $commande->update([
-            'numero_bon_commande' => $request->numero_bon_commande,
-            'num_facture_proforma' => $request->num_facture_proforma,
-            'date' => $request->date,
-            'libelle' => $request->libelle,
-            'montant' => $request->montant,
-            'fournisseur_id' => $request->fournisseur_id,
-        ]);
+            if ($commande->validation) {
+                return back()->withInput()->with('error', 'Commande déjà validée');
+            }
 
-        // Lot 3 (D13) : plus d'identifiant numérique ajouté à l'URL de la liste.
-        return redirect()->route('commandes.index')
-            ->with('success', 'Commande modifiée');
+            if (! $commande->estModifiable()) {
+                return back()->withInput()->with('error', self::MESSAGE_NON_MODIFIABLE);
+            }
+
+            $commande->update([
+                'numero_bon_commande' => $valide['numero_bon_commande'],
+                'num_facture_proforma' => $valide['num_facture_proforma'],
+                'date' => $valide['date'],
+                'libelle' => $valide['libelle'],
+                'montant' => $valide['montant'],
+                'fournisseur_id' => $valide['fournisseur_id'],
+            ]);
+
+            if ($avecLignes && ($refus = app(LignesCommande::class)->synchroniser($commande, $lignes)) !== null) {
+                // Annule toute la transaction (en-tête compris).
+                throw ValidationException::withMessages(['lignes' => $refus]);
+            }
+
+            // Lot 3 (D13) : plus d'identifiant numérique ajouté à l'URL de la liste.
+            return redirect()->route('commandes.index')
+                ->with('success', 'Commande modifiée');
+        }));
     }
 
     // 🔥 SUPPRESSION LOGIQUE

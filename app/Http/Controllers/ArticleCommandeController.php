@@ -47,6 +47,13 @@ class ArticleCommandeController extends Controller
                 $request->commande_id
             );
 
+        // Arbitrage métier : un article archivé n'entre jamais dans une
+        // nouvelle ligne de commande (un article sans prix enregistré reste
+        // accepté : le prix unitaire saisi est obligatoire, règle ci-dessus).
+        if (Article::whereKey($request->article_id)->value('archiver')) {
+            return back()->withInput()->with('error', \App\Commandes\LignesCommande::MESSAGE_ARTICLE_ARCHIVE);
+        }
+
         // Socle des droits : aucune ligne ajoutée à une commande validée
         // (condition de l'interface), message existant.
         if ($commande->validation) {

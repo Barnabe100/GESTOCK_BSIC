@@ -262,15 +262,8 @@ class ArticleDemandeController extends Controller
      */
     private function tracerSiSoumise(Demande $demande, string $operation, ?Article $article, ?array $avant, ?int $quantite): void
     {
-        if ($demande->statut === 'En préparation') {
-            return;
-        }
-
-        app(\App\Demandes\JournalDemandes::class)->consigner($demande, \App\Demandes\JournalDemandes::MODIFICATION_LIGNES, $demande->statut, null, [
-            'operation' => $operation,
-            'avant' => $avant,
-            'apres' => $article === null ? null : ['article' => $article->libelle, 'article_id' => (int) $article->id, 'quantite' => $quantite],
-        ]);
+        // Règle unique, partagée avec la saisie des lignes sur la page de la demande.
+        app(\App\Demandes\LignesDemande::class)->tracerSiSoumise($demande, $operation, $article, $avant, $quantite);
     }
 
     private function demandeVerrouillee($demandeId): Demande

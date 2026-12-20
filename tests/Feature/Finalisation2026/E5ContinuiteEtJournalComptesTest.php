@@ -74,6 +74,8 @@ class E5ContinuiteEtJournalComptesTest extends TestCase
     {
         $admin = $this->compte(['Admin']);
         $cible = $this->gestionnaire;
+        // Arbitrage métier : un compte rattaché a une agence.
+        $cible->forceFill(['agence_id' => \App\Models\Agence::factory()->create()->id])->save();
 
         $this->actingAs($admin)->from('/users')->patch(route('users.bloquer', $cible))
             ->assertSessionHas('error', fn ($m) => str_contains($m, 'dernier titulaire actif du rôle Gestionnaire'));
@@ -105,6 +107,8 @@ class E5ContinuiteEtJournalComptesTest extends TestCase
         $admin = $this->compte(['Admin']);
         $this->compte(['Gestionnaire']);
         $cible = $this->gestionnaire;
+        // Arbitrage métier : un compte rattaché a une agence.
+        $cible->forceFill(['agence_id' => \App\Models\Agence::factory()->create()->id])->save();
 
         $this->actingAs($admin)->from('/users')->patch(route('users.bloquer', $cible));
         $this->actingAs($admin)->from('/users')->patch(route('users.debloquer', $cible));

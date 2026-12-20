@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Support\ListesPaginees;
 
 use App\Demandes\JournalDemandes;
+use App\Demandes\LignesDemande;
+use App\Formulaires\LignesSaisies;
+use Illuminate\Support\Facades\Validator;
 
 use App\Models\Demande;
 use App\Models\Article;
@@ -353,8 +356,43 @@ class DemandeController extends Controller
 
     public function create()
     {
-        $articles = Article::where('archiver', 0)->get();
+        // Refonte : les articles se saisissent sur la page de création (D2 :
+        // catalogue des articles paramétrés et non archivés).
+        $articles = Article::eligiblesCatalogue()->orderBy('libelle')->get(['id', 'libelle']);
+
         return view('demandes.create', compact('articles'));
+    }
+
+    /**
+     * Refonte : validation de l'en-tête et, le cas échéant, des lignes saisies
+     * sur la même page, en une fois (toutes les erreurs sont rendues ensemble).
+     *
+     * @param  list<int>  $articlesDejaPresents
+     * @return array{0: array, 1: array}  [en-tête validé, lignes validées]
+     */
+    private function validerSaisie(Request $request, bool $avecLignes, array $articlesDejaPresents = []): array
+    {
+        $regles = self::REGLES_DEMANDE;
+        $messages = self::MESSAGES_DEMANDE;
+        $donnees = $request->only(['objet', 'description']);
+        $lignes = [];
+
+        if ($avecLignes) {
+            $lignes = LignesSaisies::depuis($request, ['article_id', 'quantite']);
+            $donnees['lignes'] = $lignes ?? LignesDemande::MESSAGE_LIGNES_INVALIDES;
+            $regles += LignesDemande::regles();
+            $messages += LignesDemande::messages();
+        }
+
+        $validateur = Validator::make($donnees, $regles, $messages);
+
+        if ($avecLignes) {
+            app(LignesDemande::class)->controler($validateur, $lignes ?? [], $articlesDejaPresents);
+        }
+
+        $valide = $validateur->validate();
+
+        return [$valide, $lignes ?? []];
     }
 
     /** E2 (E-05) : règles serveur de la création et de la modification d'une demande. */
@@ -373,8 +411,10 @@ class DemandeController extends Controller
 
     public function store(Request $request)
     {
-        // E2 (E-05) : validation serveur, avant toute écriture.
-        $valide = $request->validate(self::REGLES_DEMANDE, self::MESSAGES_DEMANDE);
+        // E2 (E-05) : validation serveur, avant toute écriture. Refonte : les
+        // lignes saisies sur la page sont contrôlées avec l'en-tête (mêmes
+        // règles que l'ajout ligne par ligne).
+        [$valide, $lignes] = $this->validerSaisie($request, true);
 
         $user = auth()->user();
 
@@ -389,40 +429,53 @@ class DemandeController extends Controller
         $seulValidateur = ! $superieur && $this->estSeulValidateurDeSonEntite($user);
 
         if (!$superieur && ! $seulValidateur) {
-            return back()->with(
+            return back()->withInput()->with(
                 'error',
                 'Aucun supérieur défini'
             );
         }
 
-        //dd($superieur->id);
-
-        // D6 : la création et son événement de journal sont atomiques.
-        DB::transaction(function () use ($valide, $superieur) {
+        // D6 : la création et son événement de journal sont atomiques. Refonte :
+        // l'en-tête et toutes ses lignes sont enregistrés dans la même
+        // transaction (tout ou rien), sans aucun mouvement de stock ; la date
+        // est imposée par le système (jour de la création).
+        [$demande, $alertes] = DB::transaction(function () use ($valide, $superieur, $lignes) {
             $demande = Demande::create([
-                //'date' => $request->date,
                 'date' => Carbon::today(),
                 'objet' => $valide['objet'],
                 'description' => $valide['description'] ?? null,
                 'user_id' => auth()->id(),
                 'superieur_id' => $superieur?->id,
-                //'statut' => 'En attente supérieur',
                 'statut' => 'En préparation',
             ]);
 
             $this->journal()->consigner($demande, JournalDemandes::CREATION, null);
+
+            return [$demande, app(LignesDemande::class)->creer($demande, $lignes)];
         });
 
+        $confirmation = $seulValidateur ? 'Demande créée. '.self::MESSAGE_SECOND_VALIDATEUR : 'Demande créée';
 
+        if ($lignes === []) {
+            // A1 : message d'accompagnement, posé uniquement après une création
+            // sans article (message ponctuel : affiché une seule fois).
+            return redirect()->route('mes.demandes')
+                ->with('success', $confirmation)
+                ->with('accompagnement', self::MESSAGE_APRES_CREATION);
+        }
 
-        // pivot article_demande à gérer après
+        // Avec des articles : le détail de la demande, d'où elle se soumet.
+        $reponse = redirect()->route('demandes.show', $demande)
+            ->with('success', $confirmation.' avec '.count($lignes).' article'.(count($lignes) > 1 ? 's' : '').'.')
+            ->with('info', self::MESSAGE_SOUMISSION_A_FAIRE);
 
-        // A1 : message d'accompagnement, posé uniquement après une création
-        // (message ponctuel : affiché une seule fois, sous la confirmation).
-        return redirect()->route('mes.demandes')
-            ->with('success', $seulValidateur ? 'Demande créée. '.self::MESSAGE_SECOND_VALIDATEUR : 'Demande créée')
-            ->with('accompagnement', self::MESSAGE_APRES_CREATION);
+        $avertissement = LignesDemande::avertissement($alertes);
+
+        return $avertissement ? $reponse->with('warning', $avertissement) : $reponse;
     }
+
+    /** Refonte : la soumission reste une étape distincte, après l'enregistrement. */
+    public const MESSAGE_SOUMISSION_A_FAIRE = 'La demande est enregistrée « En préparation » : vérifiez-la puis soumettez-la pour la transmettre à votre supérieur.';
 
     public function edit($id)
     {
@@ -437,9 +490,24 @@ class DemandeController extends Controller
             return $redirection;
         }
 
+        // Refonte : lignes modifiables sur la même page (mêmes conditions que
+        // l'ajout ligne par ligne : propriétaire, avant la validation du
+        // supérieur). Les articles déjà présents restent proposés même s'ils ne
+        // sont plus au catalogue (règle D2).
+        $demande->load('articles.article');
+        $dejaPresents = $demande->articles->pluck('article_id')->map(fn ($id) => (int) $id)->all();
+        $articles = Article::where(fn ($q) => $q->eligiblesCatalogue())
+            ->orWhereIn('id', $dejaPresents ?: [0])
+            ->orderBy('libelle')
+            ->get(['id', 'libelle']);
+        $lignesInitiales = $demande->articles->values()->map(fn ($l) => [
+            'article_id' => (int) $l->article_id,
+            'quantite' => (int) $l->quantite,
+        ])->all();
+
         return view(
             'demandes.edit',
-            compact('demande')
+            compact('demande', 'articles', 'lignesInitiales')
         );
     }
 
@@ -450,8 +518,14 @@ class DemandeController extends Controller
         $demande = $this->trouverParIdentifiantPublic(Demande::class, $id);
         $this->authorize('update', $demande);
 
-        // E2 (E-05) : même validation serveur qu'à la création.
-        $valide = $request->validate(self::REGLES_DEMANDE, self::MESSAGES_DEMANDE);
+        // E2 (E-05) : même validation serveur qu'à la création. Refonte : les
+        // lignes sont traitées seulement si le formulaire les transmet
+        // (marqueur avec_lignes) ; sinon seul l'en-tête change, comme avant.
+        $avecLignes = $request->has(LignesSaisies::MARQUEUR);
+        $dejaPresents = $avecLignes
+            ? ArticleDemande::where('demande_id', $demande->id)->pluck('article_id')->map(fn ($id) => (int) $id)->all()
+            : [];
+        [$valide, $lignes] = $this->validerSaisie($request, $avecLignes, $dejaPresents);
 
         // N03 : même règle qu'à la création, appliquée au DEMANDEUR (et non à
         // l'utilisateur qui modifie, qui peut être un SuperAdmin).
@@ -459,21 +533,75 @@ class DemandeController extends Controller
         $superieur = $this->superieurPour($demandeur);
 
         if (!$superieur && ! ($demandeur && $this->estSeulValidateurDeSonEntite($demandeur))) {
-            return back()->with(
+            return back()->withInput()->with(
                 'error',
                 'Aucun supérieur défini.'
             );
         }
-        $demande->update([
-            //'date' => $request->date,
-            'objet' => $valide['objet'],
-            'description' => $valide['description'] ?? null,
-            'superieur_id' => $superieur?->id,
-            //'statut' => 'En attente supérieur',
-        ]);
 
-        return redirect()->route('mes.demandes')
-            ->with('success', 'Demande mise à jour');
+        // Refonte : en-tête et lignes dans une seule transaction, demande
+        // verrouillée (sérialisée avec la validation du supérieur et avec les
+        // modifications ligne par ligne) ; conditions revérifiées sous verrou.
+        return DB::transaction(function () use ($demande, $valide, $superieur, $avecLignes, $lignes) {
+            $demande = Demande::whereKey($demande->id)->lockForUpdate()->firstOrFail();
+
+            if ((int) $demande->user_id !== (int) auth()->id() || $demande->validation_superieur) {
+                return back()->withInput()->with('error', 'Cette demande ne peut plus être modifiée.');
+            }
+
+            $avant = ['objet' => $demande->objet, 'description' => $demande->description];
+
+            $demande->update([
+                'objet' => $valide['objet'],
+                'description' => $valide['description'] ?? null,
+                'superieur_id' => $superieur?->id,
+            ]);
+
+            // Arbitrage métier : après la soumission, toute modification de
+            // l'en-tête est journalisée (auteur, date et heure, champ, ancienne
+            // et nouvelle valeur), dans la même transaction. En préparation,
+            // rien n'est journalisé (brouillon), comme pour les lignes.
+            $this->journaliserEnTete($demande, $avant);
+
+            $alertes = $avecLignes ? app(LignesDemande::class)->synchroniser($demande, $lignes) : [];
+
+            $reponse = redirect()->route('mes.demandes')
+                ->with('success', 'Demande mise à jour');
+            $avertissement = LignesDemande::avertissement($alertes);
+
+            return $avertissement ? $reponse->with('warning', $avertissement) : $reponse;
+        });
+    }
+
+    /** Libellés des champs de l'en-tête suivis par le journal. */
+    public const CHAMPS_ENTETE = ['objet' => 'Objet', 'description' => 'Description'];
+
+    /**
+     * Arbitrage métier : journal des modifications de l'en-tête d'une demande
+     * déjà soumise. Un seul événement par enregistrement, listant chaque champ
+     * modifié avec son ancienne et sa nouvelle valeur ; l'auteur, la date et
+     * l'heure sont ceux de l'événement (JournalDemandes::consigner).
+     *
+     * @param  array<string, ?string>  $avant
+     */
+    private function journaliserEnTete(Demande $demande, array $avant): void
+    {
+        if ($demande->statut === 'En préparation') {
+            return;
+        }
+
+        $champs = [];
+        foreach (self::CHAMPS_ENTETE as $champ => $libelle) {
+            $ancienne = $avant[$champ] ?? null;
+            $nouvelle = $demande->{$champ};
+            if ((string) $ancienne !== (string) $nouvelle) {
+                $champs[] = ['champ' => $champ, 'libelle' => $libelle, 'avant' => $ancienne, 'apres' => $nouvelle];
+            }
+        }
+
+        if ($champs !== []) {
+            $this->journal()->consigner($demande, JournalDemandes::MODIFICATION_ENTETE, $demande->statut, null, ['champs' => $champs]);
+        }
     }
 
     // public function show($id)

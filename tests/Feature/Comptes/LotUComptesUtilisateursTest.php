@@ -41,7 +41,8 @@ class LotUComptesUtilisateursTest extends TestCase
 
     private function compte(string|array $roles, array $attr = []): User
     {
-        $u = User::factory()->create($attr + ['password' => Hash::make(self::ANCIEN)]);
+        // Arbitrage métier : tout compte relevant du rattachement a une agence.
+        $u = User::factory()->create($attr + ['password' => Hash::make(self::ANCIEN), 'agence_id' => Agence::factory()->create()->id]);
         $u->assignRole($roles);
 
         return $u;
@@ -195,14 +196,14 @@ class LotUComptesUtilisateursTest extends TestCase
         foreach (['Court#1a', 'sansmajuscule#2026', 'SANSMINUSCULE#2026', 'SansChiffre#Motdp', 'SansSpecial2026a'] as $faible) {
             $this->actingAs($admin)->from('/x')->put(route('users.update', $cible), $this->formulaire($cible, ['changer_mot_de_passe' => 1,
                 'password' => $faible, 'password_confirmation' => $faible]))->assertSessionHasErrors('password');
-            $this->actingAs($admin)->from('/x')->post(route('users.store'), ['name' => 'N', 'prenom' => 'P', 'email' => Str::random(8).'@ex.test',
+            $this->actingAs($admin)->from('/x')->post(route('users.store'), ['agence_id' => Agence::factory()->create()->id, 'name' => 'N', 'prenom' => 'P', 'email' => Str::random(8).'@ex.test',
                 'password' => $faible, 'password_confirmation' => $faible])->assertSessionHasErrors('password');
         }
         $this->assertTrue(Hash::check(self::ANCIEN, $cible->fresh()->password));
         $this->assertSame(0, User::where('name', 'N')->count());
 
         // Création conforme : changement imposé à la première connexion.
-        $this->actingAs($admin)->post(route('users.store'), ['name' => 'N', 'prenom' => 'P', 'email' => 'nouveau@ex.test',
+        $this->actingAs($admin)->post(route('users.store'), ['agence_id' => Agence::factory()->create()->id, 'name' => 'N', 'prenom' => 'P', 'email' => 'nouveau@ex.test',
             'password' => self::NOUVEAU, 'password_confirmation' => self::NOUVEAU])->assertRedirect(route('users.index'));
         $this->assertTrue((bool) User::where('email', 'nouveau@ex.test')->value('force_password_change'));
     }
@@ -310,7 +311,8 @@ class LotUComptesUtilisateursTest extends TestCase
         $d2 = Departement::factory()->create(['agence_id' => $a2->id]);
         $s1 = Service::factory()->create(['departement_id' => $d1->id]);
         $s2 = Service::factory()->create(['departement_id' => $d2->id]);
-        $cible = $this->compte('Demandeur');
+        // Compte ancien sans rattachement : tout rattachement incohérent reste refusé.
+        $cible = $this->compte('Demandeur', ['agence_id' => null]);
 
         $refus = [
             [['agence_id' => $a1->id, 'departement_id' => $d2->id, 'service_id' => null], 'departement_id'],
@@ -323,8 +325,8 @@ class LotUComptesUtilisateursTest extends TestCase
         ];
         foreach ($refus as [$r, $champ]) {
             $this->actingAs($admin)->from('/x')->put(route('users.update', $cible), $this->formulaire($cible, $r))->assertSessionHasErrors($champ);
-            $this->actingAs($admin)->from('/x')->post(route('users.store'), ['name' => 'N', 'prenom' => 'P', 'email' => Str::random(8).'@ex.test',
-                'password' => self::NOUVEAU, 'password_confirmation' => self::NOUVEAU] + $r)->assertSessionHasErrors($champ);
+            $this->actingAs($admin)->from('/x')->post(route('users.store'), $r + ['name' => 'N', 'prenom' => 'P', 'email' => Str::random(8).'@ex.test',
+                'password' => self::NOUVEAU, 'password_confirmation' => self::NOUVEAU])->assertSessionHasErrors($champ);
         }
         $this->assertSame([null, null, null], [$cible->fresh()->agence_id, $cible->fresh()->departement_id, $cible->fresh()->service_id]);
         $this->assertSame(0, User::where('name', 'N')->count());
@@ -576,7 +578,7 @@ class LotUComptesUtilisateursTest extends TestCase
         $this->assertSame($controleur->id, (int) DB::table('inventaires')->where('id', $inventaire)->value('cree_par'));
 
         // Compte créé par le formulaire (rôle Demandeur tracé dans l'historique des rôles) : désactivé, jamais supprimé.
-        $this->actingAs($admin)->post(route('users.store'), ['name' => 'Trace', 'prenom' => 'P', 'email' => 'trace@ex.test',
+        $this->actingAs($admin)->post(route('users.store'), ['agence_id' => Agence::factory()->create()->id, 'name' => 'Trace', 'prenom' => 'P', 'email' => 'trace@ex.test',
             'password' => self::NOUVEAU, 'password_confirmation' => self::NOUVEAU]);
         $trace = User::where('email', 'trace@ex.test')->firstOrFail();
         $this->actingAs($admin)->delete(route('users.destroy', $trace));

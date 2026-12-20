@@ -25,7 +25,7 @@ class EmailDoublonConcurrenceTest extends TestCase
         config(['gestok.mot_de_passe_initial' => 'Initial#Doublon2026']);
         $admin = User::factory()->create();
         $admin->assignRole('Admin');
-        $donnees = ['name' => 'N', 'prenom' => 'P', 'email' => 'simultane@ex.test', 'password' => 'Provisoire#2026', 'password_confirmation' => 'Provisoire#2026'];
+        $donnees = ['agence_id' => \App\Models\Agence::factory()->create()->id, 'name' => 'N', 'prenom' => 'P', 'email' => 'simultane@ex.test', 'password' => 'Provisoire#2026', 'password_confirmation' => 'Provisoire#2026'];
 
         DB::beginTransaction();
         $this->actingAs($admin)->post(route('users.store'), $donnees)->assertRedirect(route('users.index'));

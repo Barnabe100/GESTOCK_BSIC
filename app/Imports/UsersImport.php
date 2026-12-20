@@ -2,6 +2,8 @@
 
 namespace App\Imports;
 
+use App\Organisation\RattachementCompte;
+
 use App\Autorisation\JournalRoles;
 use App\Models\Agence;
 use App\Models\Departement;
@@ -82,6 +84,7 @@ class UsersImport implements ToCollection, WithHeadingRow
             }
 
             $ids = [];
+            $idsValides = true;
             foreach (['agence_id' => Agence::class, 'departement_id' => Departement::class, 'service_id' => Service::class] as $colonne => $modele) {
                 $brut = $valeur($colonne);
                 $ids[$colonne] = null;
@@ -93,6 +96,7 @@ class UsersImport implements ToCollection, WithHeadingRow
                 // Entier strictement positif (un tableur peut fournir « 3.0 »).
                 if (! is_numeric($brut) || (float) $brut != (int) $brut || (int) $brut < 1) {
                     $erreurs[] = "Ligne {$numero} : la cellule « {$colonne} » doit être un identifiant numérique.";
+                    $idsValides = false;
 
                     continue;
                 }
@@ -100,7 +104,21 @@ class UsersImport implements ToCollection, WithHeadingRow
                 $ids[$colonne] = (int) $brut;
 
                 if (! $modele::whereKey($ids[$colonne])->exists()) {
+                    $idsValides = false;
                     $erreurs[] = "Ligne {$numero} : « {$colonne} » {$ids[$colonne]} n'existe pas.";
+                }
+            }
+
+            // Arbitrage métier : agence obligatoire (hors comptes d'installation
+            // et comptes techniques déclarés) et rattachement cohérent
+            // (département de l'agence, service du département), mêmes règles
+            // que le formulaire. La cohérence n'est examinée que si les
+            // identifiants sont valides (sinon les erreurs ci-dessus suffisent).
+            if ($email !== '' && $valeur('agence_id') === '' && RattachementCompte::agenceManquante($ids, $email)) {
+                $erreurs[] = "Ligne {$numero} : la cellule « agence_id » est obligatoire.";
+            } elseif ($idsValides && ($ids['departement_id'] !== null || $ids['service_id'] !== null)) {
+                foreach (RattachementCompte::incoherences($ids) as $incoherence) {
+                    $erreurs[] = "Ligne {$numero} : {$incoherence}";
                 }
             }
 

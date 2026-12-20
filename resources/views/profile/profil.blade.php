@@ -19,25 +19,26 @@
                         <h5 class="mb-0">Mes informations personnelles</h5>
                     </div>
                     <div class="card-body">
+                        <x-formulaire.mention-requis />
                         <form method="POST" action="{{ route('mon.profil.update') }}" novalidate>
                             @csrf
                             @method('PATCH')
 
                             <div class="mb-3">
-                                <label for="prenom" class="form-label">Prénom <span class="text-danger">*</span></label>
+                                <label for="prenom" class="form-label">Prénom <span class="marque-requis" aria-hidden="true">*</span><span class="visually-hidden"> (obligatoire)</span></label>
                                 <input id="prenom" name="prenom" type="text" maxlength="255" required autocomplete="given-name"
                                     class="form-control @error('prenom') is-invalid @enderror" value="{{ old('prenom', $user->prenom) }}">
                                 @error('prenom')
-                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    <div class="invalid-feedback" role="alert">{{ $message }}</div>
                                 @enderror
                             </div>
 
                             <div class="mb-3">
-                                <label for="name" class="form-label">Nom <span class="text-danger">*</span></label>
+                                <label for="name" class="form-label">Nom <span class="marque-requis" aria-hidden="true">*</span><span class="visually-hidden"> (obligatoire)</span></label>
                                 <input id="name" name="name" type="text" maxlength="255" required autocomplete="family-name"
                                     class="form-control @error('name') is-invalid @enderror" value="{{ old('name', $user->name) }}">
                                 @error('name')
-                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    <div class="invalid-feedback" role="alert">{{ $message }}</div>
                                 @enderror
                             </div>
 

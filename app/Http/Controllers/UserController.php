@@ -100,7 +100,11 @@ class UserController extends Controller
         Gate::authorize('attribuerRolesALaCreation', [User::class, $roles]);
 
         // Lot U (U-7, C2) : rattachement cohérent, contrôlé avant l'écriture.
-        $rattachement = RattachementCompte::valider(RattachementCompte::valeurs($request));
+        // Arbitrage métier : agence obligatoire (hors comptes d'installation et
+        // comptes techniques déclarés).
+        $valeursRattachement = RattachementCompte::valeurs($request);
+        RattachementCompte::exigerAgence($valeursRattachement, (string) $request->input('email'));
+        $rattachement = RattachementCompte::valider($valeursRattachement);
 
         try {
             DB::transaction(function () use ($request, $rattachement, $roles) {
@@ -242,7 +246,8 @@ class UserController extends Controller
         $rolesDemandes = null;
         $habilitationsEnvoyees = false;
         if (! $profilPersonnel) {
-            $rattachement = RattachementCompte::valider(RattachementCompte::valeurs($request, $user), $user);
+            $valeursRattachement = RattachementCompte::valeurs($request, $user);
+            $rattachement = RattachementCompte::valider($valeursRattachement, $user);
 
             // C8 : section des habilitations transmise ? Sinon, rôles et
             // fonction de supérieur conservés (aucun retrait implicite).
@@ -254,6 +259,13 @@ class UserController extends Controller
                 // propres rôles, jamais le retrait du dernier SuperAdmin).
                 Gate::authorize('attribuerRoles', [$user, $rolesDemandes]);
             }
+
+            // Arbitrage métier : agence obligatoire pour un compte rattaché,
+            // contrôlée sur le rattachement résultant, après les contrôles de
+            // droits (un refus de droits reste un refus 403) et avant toute
+            // écriture. Exceptions existantes : comptes d'installation et
+            // comptes techniques déclarés.
+            RattachementCompte::exigerAgence($valeursRattachement, (string) $request->input('email', $user->email), (int) $user->id);
         }
 
         /*

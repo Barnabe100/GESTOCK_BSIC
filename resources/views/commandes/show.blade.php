@@ -172,7 +172,7 @@
                                     @error('article_id')
                                         <div class="invalid-feedback d-block">{{ $message }}</div>
                                     @enderror
-                                    <small class="form-text text-muted" data-aide-article>Choisissez d’abord un article : le prix et la quantité deviennent ensuite saisissables.</small>
+                                    <small class="form-text text-muted" data-aide-article>Choisissez d’abord un article : le prix (proposé s’il est enregistré, sinon à saisir) et la quantité deviennent ensuite saisissables.</small>
                                 </div>
 
                                 {{-- <div class="col-md-2 mb-3">

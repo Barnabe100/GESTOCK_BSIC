@@ -4,174 +4,127 @@
 
 @section('content')
 
-    <div class="container-fluid mt-4">
+    <x-formulaire.carte titre="Créer un utilisateur">
 
-        <div class="card shadow-sm">
+        <form method="POST" action="{{ route('users.store') }}" data-envoi-unique>
+            @csrf
 
-            <div class="card-header bg-primary text-white">
-                <h5>Créer un utilisateur</h5>
-            </div>
+            <x-formulaire.erreurs />
+            <x-formulaire.mention-requis />
 
-            <div class="card-body">
+            <x-formulaire.section titre="Identité" lettre="A">
+                <div class="row">
+                    <x-formulaire.champ nom="name" id="name" label="Nom" requis col="col-md-6">
+                        <input type="text" id="name" name="name" maxlength="255" required
+                            class="form-control @error('name') is-invalid @enderror" value="{{ old('name') }}">
+                    </x-formulaire.champ>
 
-                <form method="POST" action="{{ route('users.store') }}">
-                    @csrf
+                    <x-formulaire.champ nom="prenom" id="prenom" label="Prénom" requis col="col-md-6">
+                        <input type="text" id="prenom" name="prenom" maxlength="255" required
+                            class="form-control @error('prenom') is-invalid @enderror" value="{{ old('prenom') }}">
+                    </x-formulaire.champ>
+                </div>
 
-                    <div class="row">
+                <div class="row">
+                    <x-formulaire.champ nom="email" id="email" label="Adresse e-mail" requis col="col-12"
+                        aide="Identifiant de connexion : une adresse ne peut être utilisée que par un seul compte.">
+                        <input type="email" id="email" name="email" maxlength="255" required autocomplete="off" aria-describedby="email_aide"
+                            class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}">
+                    </x-formulaire.champ>
+                </div>
+            </x-formulaire.section>
 
-                        <div class="col-md-6 mb-3">
-                            <label>Nom</label>
-                            <span class="text-danger">*</span>
-                            <input type="text" name="name" class="form-control" value="{{ old('name') }}" required>
-                        </div>
+            {{-- Lot U (U-2, C7) : politique unique ; changement imposé à la première connexion. --}}
+            <x-formulaire.section titre="Mot de passe initial" lettre="B"
+                aide="L’utilisateur devra le changer à sa première connexion.">
+                <div class="row">
+                    <x-formulaire.champ nom="password" id="password" label="Mot de passe" requis col="col-md-6"
+                        aide="{{ \App\Comptes\PolitiqueMotDePasse::description() }}">
+                        <input type="password" id="password" name="password" required aria-describedby="password_aide"
+                            minlength="{{ \App\Comptes\PolitiqueMotDePasse::LONGUEUR_MINIMALE }}" autocomplete="new-password"
+                            class="form-control @error('password') is-invalid @enderror">
+                    </x-formulaire.champ>
 
-                        <div class="col-md-6 mb-3">
-                            <label>Prénom</label>
-                            <span class="text-danger">*</span>
-                            <input type="text" name="prenom" class="form-control" value="{{ old('prenom') }}" required>
-                        </div>
+                    <x-formulaire.champ nom="password_confirmation" id="password_confirmation" label="Confirmation du mot de passe" requis col="col-md-6">
+                        <input type="password" id="password_confirmation" name="password_confirmation" required
+                            minlength="{{ \App\Comptes\PolitiqueMotDePasse::LONGUEUR_MINIMALE }}" autocomplete="new-password"
+                            class="form-control">
+                    </x-formulaire.champ>
+                </div>
+            </x-formulaire.section>
 
+            <x-formulaire.section titre="Rattachement" lettre="C"
+                aide="Agence obligatoire (seuls les comptes d’installation et les comptes techniques déclarés en sont dispensés). Le département doit appartenir à l’agence et le service au département.">
+                <div class="row">
+                    <x-formulaire.champ nom="agence_id" id="agence_id" label="Agence" requis col="col-md-4">
+                        <select id="agence_id" name="agence_id" class="form-control select2" data-placeholder="Sélectionner une agence..." data-recherche="toujours">
+                            <option value=""></option>
+                            @foreach ($agences as $agence)
+                                <option value="{{ $agence->id }}" {{ (string) old('agence_id') === (string) $agence->id ? 'selected' : '' }}>{{ $agence->nom }}</option>
+                            @endforeach
+                        </select>
+                    </x-formulaire.champ>
 
+                    <x-formulaire.champ nom="departement_id" id="departement_id" label="Département" col="col-md-4">
+                        <select id="departement_id" name="departement_id" class="form-control select2" data-placeholder="Sélectionner un département..." data-recherche="toujours">
+                            <option value=""></option>
+                            @foreach ($departements as $dep)
+                                <option value="{{ $dep->id }}" {{ (string) old('departement_id') === (string) $dep->id ? 'selected' : '' }}>{{ $dep->nom }}</option>
+                            @endforeach
+                        </select>
+                    </x-formulaire.champ>
 
+                    <x-formulaire.champ nom="service_id" id="service_id" label="Service" col="col-md-4">
+                        <select id="service_id" name="service_id" class="form-control select2" data-placeholder="Sélectionner un service..." data-recherche="toujours">
+                            <option value=""></option>
+                            @foreach ($services as $service)
+                                <option value="{{ $service->id }}" {{ (string) old('service_id') === (string) $service->id ? 'selected' : '' }}>{{ $service->nom }}</option>
+                            @endforeach
+                        </select>
+                    </x-formulaire.champ>
+                </div>
+            </x-formulaire.section>
 
+            <x-formulaire.section titre="Fonction et rôles" lettre="D">
+                <div class="form-check mb-2 {{ $errors->has('superieur') ? 'a-erreur' : '' }}">
+                    <input class="form-check-input" type="checkbox" name="superieur" value="1" id="superieur"
+                        {{ old('superieur', $user->superieur ?? false) ? 'checked' : '' }} aria-describedby="superieur_aide">
+                    <label class="form-check-label" for="superieur">Directeur / Supérieur hiérarchique</label>
+                    <div class="form-text" id="superieur_aide">Coché : le rôle « Superieur » est attribué automatiquement (désignation tracée) ; décoché : il n’est pas attribué ou il est retiré.</div>
+                    @error('superieur')
+                        <div class="invalid-feedback d-block" role="alert">{{ $message }}</div>
+                    @enderror
+                </div>
 
+                @if ($superieursRemplacables->isNotEmpty())
+                    <div class="mb-3 mt-2 champ-formulaire">
+                        <label for="superieur_remplace_id" class="form-label">Supérieur remplacé (si deux supérieurs sont déjà désignés pour l'entité)</label>
+                        <select id="superieur_remplace_id" name="superieur_remplace_id" class="form-control select2">
+                            <option value="">Aucun</option>
+                            @foreach ($superieursRemplacables as $titulaire)
+                                <option value="{{ $titulaire->id }}"
+                                    {{ old('superieur_remplace_id') == $titulaire->id ? 'selected' : '' }}>
+                                    {{ $titulaire->name }} {{ $titulaire->prenom }}
+                                    — {{ $titulaire->agence->nom ?? '' }}{{ $titulaire->departement ? ' / ' . $titulaire->departement->nom : '' }}
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
-                    <div class="row">
+                @endif
 
-                        <div class="col-md-12 mb-3">
-                            <label>Email</label>
-                            <span class="text-danger">*</span>
-                            <input type="email" name="email" class="form-control" value="{{ old('email') }}" required>
+                {{-- Rôles attribués dès la création (mêmes règles que la modification). --}}
+                @include('users.partials.roles', [
+                    'roles' => $roles,
+                    'selection' => old('roles', ['Demandeur']),
+                    'creation' => true,
+                ])
+            </x-formulaire.section>
 
-                            @error('email')
-                                <div class="alert alert-danger mt-2">
-                                    {{ $message }}
-                                </div>
-                            @enderror
-                        </div>
-                    </div>
+            <x-actions-formulaire :retour="route('users.index')" />
 
-                    <div class="row">
+        </form>
 
-
-                        {{-- Lot U (U-2, C7) : politique unique ; changement imposé à la première connexion. --}}
-                        <div class="col-md-6 mb-3">
-                            <label>Mot de passe</label>
-                            <span class="text-danger">*</span>
-                            <input type="password" name="password" class="form-control" required
-                                minlength="{{ \App\Comptes\PolitiqueMotDePasse::LONGUEUR_MINIMALE }}" autocomplete="new-password">
-                            <small class="text-muted">{{ \App\Comptes\PolitiqueMotDePasse::description() }}</small>
-                        </div>
-
-                        <div class="col-md-6 mb-3">
-                            <label>Confirmation du mot de passe</label>
-                            <span class="text-danger">*</span>
-                            <input type="password" name="password_confirmation" class="form-control" required
-                                minlength="{{ \App\Comptes\PolitiqueMotDePasse::LONGUEUR_MINIMALE }}" autocomplete="new-password">
-                        </div>
-
-                        @error('password')
-                            <div class="alert alert-danger mt-2">
-                                {{ $message }}
-                            </div>
-                        @enderror
-
-                    </div>
-
-
-                    <div class="row">
-
-                        <div class="col-md-4 mb-3">
-                            <label>Agence</label>
-                            <span class="text-danger">*</span>
-                            <select id="agence_id" name="agence_id" class="form-control select2" data-placeholder="Sélectionner une agence..." data-recherche="toujours">
-                                <option value=""></option>
-                                @foreach ($agences as $agence)
-                                    <option value="{{ $agence->id }}" {{ (string) old('agence_id') === (string) $agence->id ? 'selected' : '' }}>{{ $agence->nom }}</option>
-                                @endforeach
-                            </select>
-                            @error('agence_id')
-                                <div class="alert alert-danger mt-2">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="col-md-4 mb-3">
-                            <label>Département</label>
-
-                            <select id="departement_id" name="departement_id" class="form-control select2" data-placeholder="Sélectionner un département..." data-recherche="toujours">
-                                <option value=""></option>
-                                @foreach ($departements as $dep)
-                                    <option value="{{ $dep->id }}" {{ (string) old('departement_id') === (string) $dep->id ? 'selected' : '' }}>{{ $dep->nom }}</option>
-                                @endforeach
-                            </select>
-                            @error('departement_id')
-                                <div class="alert alert-danger mt-2">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="col-md-4 mb-3">
-                            <label>Service</label>
-
-                            <select id="service_id" name="service_id" class="form-control select2" data-placeholder="Sélectionner un service..." data-recherche="toujours">
-                                <option value=""></option>
-                                @foreach ($services as $service)
-                                    <option value="{{ $service->id }}" {{ (string) old('service_id') === (string) $service->id ? 'selected' : '' }}>{{ $service->nom }}</option>
-                                @endforeach
-                            </select>
-                            @error('service_id')
-                                <div class="alert alert-danger mt-2">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                    </div>
-
-                    <div class="form-check mt-3">
-
-                        <input class="form-check-input" type="checkbox" name="superieur" value="1" id="superieur"
-                            {{ old('superieur', $user->superieur ?? false) ? 'checked' : '' }}>
-
-                        <label class="form-check-label" for="superieur">
-
-                            Directeur / Supérieur hiérarchique
-
-                        </label>
-                            <div class="form-text">Coché : le rôle « Superieur » est attribué automatiquement (désignation tracée) ; décoché : il n’est pas attribué ou il est retiré.</div>
-
-                    </div>
-
-                    @if ($superieursRemplacables->isNotEmpty())
-                        <div class="mb-3 mt-2">
-                            <label>Supérieur remplacé (si deux supérieurs sont déjà désignés pour l'entité)</label>
-                            <select name="superieur_remplace_id" class="form-control select2">
-                                <option value="">Aucun</option>
-                                @foreach ($superieursRemplacables as $titulaire)
-                                    <option value="{{ $titulaire->id }}"
-                                        {{ old('superieur_remplace_id') == $titulaire->id ? 'selected' : '' }}>
-                                        {{ $titulaire->name }} {{ $titulaire->prenom }}
-                                        — {{ $titulaire->agence->nom ?? '' }}{{ $titulaire->departement ? ' / ' . $titulaire->departement->nom : '' }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                    @endif
-
-                    {{-- Rôles attribués dès la création (mêmes règles que la modification). --}}
-                    @include('users.partials.roles', [
-                        'roles' => $roles,
-                        'selection' => old('roles', ['Demandeur']),
-                        'creation' => true,
-                    ])
-
-                    {{-- Lot G : boutons regroupés et homogènes. --}}
-                    <x-actions-formulaire :retour="route('users.index')" />
-
-                </form>
-
-            </div>
-
-        </div>
-
-    </div>
+    </x-formulaire.carte>
 
 @endsection
 

@@ -27,11 +27,30 @@ class FournisseurController extends Controller
      * facultative ; les anciens codes restent en base, inchangés, et ne sont
      * plus affichés), comme pour les catégories et les services (lot F).
      */
+    /**
+     * Refonte des formulaires : seul le nom est obligatoire (règle existante) ;
+     * les autres champs restent facultatifs, avec un contrôle de format
+     * (adresse e-mail valide, longueur des colonnes).
+     */
+    public const REGLES = [
+        'nom' => ['required', 'max:255'],
+        'email' => ['nullable', 'email', 'max:255'],
+        'telephone' => ['nullable', 'max:255'],
+        'adresse' => ['nullable', 'max:255'],
+    ];
+
+    public const MESSAGES = [
+        'nom.required' => 'Le nom du fournisseur est obligatoire.',
+        'nom.max' => 'Le nom ne peut pas dépasser 255 caractères.',
+        'email.email' => 'L’adresse e-mail n’est pas valide.',
+        'email.max' => 'L’adresse e-mail ne peut pas dépasser 255 caractères.',
+        'telephone.max' => 'Le téléphone ne peut pas dépasser 255 caractères.',
+        'adresse.max' => 'L’adresse ne peut pas dépasser 255 caractères.',
+    ];
+
     public function store(Request $request)
     {
-        $request->validate([
-            'nom' => 'required',
-        ]);
+        $request->validate(self::REGLES, self::MESSAGES);
 
         Fournisseur::create([
             'nom' => $request->nom,
@@ -57,9 +76,7 @@ class FournisseurController extends Controller
         // Lot G : mêmes champs et même contrôle que la création ; le code n'est
         // jamais touché (même transmis) et l'archivage reste réservé à destroy.
         // Auparavant, toute la requête était enregistrée telle quelle.
-        $request->validate([
-            'nom' => 'required',
-        ]);
+        $request->validate(self::REGLES, self::MESSAGES);
 
         // L1 (M-05, A-28) : modification journalisée (valeurs avant / après).
 
