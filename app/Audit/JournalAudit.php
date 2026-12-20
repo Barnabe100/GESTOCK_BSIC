@@ -38,6 +38,7 @@ final class JournalAudit
         'comptes' => 'Comptes et rôles',
         'organisation' => 'Organisation',
         'jours_feries' => 'Jours fériés',
+        'sauvegardes' => 'Sauvegardes et restaurations',
     ];
 
     /** @return list<string> domaines consultables par l'utilisateur */
@@ -133,6 +134,16 @@ final class JournalAudit
             ->get(['h.id', 'h.created_at', 'h.annee', 'h.action', 'h.motif', 'u.prenom', 'u.name'])
             ->map(fn ($r) => self::evenement('jours_feries', $r->created_at, $r->id, 'Jours fériés '.($r->annee ?? ''), str_replace('_', ' ', ucfirst((string) $r->action)),
                 trim(($r->prenom ?? '').' '.($r->name ?? '')), $r->motif));
+    }
+
+    private function lireSauvegardes(Carbon $du, Carbon $au): Collection
+    {
+        return DB::table('historique_sauvegardes as h')
+            ->whereBetween('h.created_at', [$du, $au])->orderByDesc('h.id')->limit(self::LIMITE_DOMAINE)
+            ->get(['h.id', 'h.created_at', 'h.objet_libelle', 'h.action', 'h.auteur', 'h.details'])
+            ->map(fn ($r) => self::evenement('sauvegardes', $r->created_at, $r->id, (string) ($r->objet_libelle ?? 'Sauvegardes'),
+                \App\Sauvegardes\JournalSauvegardes::LIBELLES[$r->action] ?? $r->action, $r->auteur,
+                \App\Sauvegardes\JournalSauvegardes::resume($r->details)));
     }
 
     /** Résumé lisible « champ : avant → après ». */

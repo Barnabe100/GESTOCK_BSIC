@@ -292,6 +292,44 @@ Route::middleware([
         Route::patch('/annees/{annee}', [\App\Http\Controllers\JourFerieController::class, 'annee'])->name('annee')->whereNumber('annee');
     });
 
+    // Module de sauvegarde et de restauration : supervision, sauvegardes
+    // manuelles, politiques, demandes de restauration. Rôles dédiés
+    // ExploitantSauvegarde et ApprobateurRestauration (aucun accès implicite).
+    // Le web met les opérations en file ; le planificateur les exécute.
+    Route::middleware('can:consulter-sauvegardes')->prefix('sauvegardes')->name('sauvegardes.')->group(function () {
+        $s = \App\Http\Controllers\Sauvegardes\SauvegardeController::class;
+        $p = \App\Http\Controllers\Sauvegardes\SauvegardePolitiqueController::class;
+        $r = \App\Http\Controllers\Sauvegardes\RestaurationController::class;
+        $ulid = '[0-9a-z]{26}';
+
+        Route::get('/', [$s, 'tableauDeBord'])->name('tableau-de-bord');
+        Route::get('/historique', [$s, 'historique'])->name('historique');
+        Route::get('/journal', [$s, 'journal'])->name('journal');
+        Route::post('/', [$s, 'store'])->name('store')->middleware('can:creer-sauvegardes');
+
+        Route::get('/politiques', [$p, 'index'])->name('politiques.index');
+        Route::middleware('can:gerer-politiques-sauvegarde')->group(function () use ($p) {
+            Route::get('/politiques/creer', [$p, 'create'])->name('politiques.create');
+            Route::post('/politiques', [$p, 'store'])->name('politiques.store');
+            Route::get('/politiques/{politique}/modifier', [$p, 'edit'])->name('politiques.edit')->whereNumber('politique');
+            Route::put('/politiques/{politique}', [$p, 'update'])->name('politiques.update')->whereNumber('politique');
+            Route::put('/parametres', [$p, 'parametres'])->name('parametres.update');
+        });
+
+        Route::get('/restaurations', [$r, 'index'])->name('restaurations.index');
+        Route::get('/restaurations/demander', [$r, 'create'])->name('restaurations.create')->middleware('can:demander-restauration');
+        Route::post('/restaurations', [$r, 'store'])->name('restaurations.store')->middleware('can:demander-restauration');
+        Route::get('/restaurations/{demande}', [$r, 'show'])->name('restaurations.show')->where('demande', $ulid);
+        Route::patch('/restaurations/{demande}/decision', [$r, 'decider'])->name('restaurations.decider')->where('demande', $ulid)
+            ->middleware('can:approuver-restauration');
+        Route::patch('/restaurations/{demande}/annulation', [$r, 'annuler'])->name('restaurations.annuler')->where('demande', $ulid);
+
+        Route::get('/{sauvegarde}', [$s, 'show'])->name('show')->where('sauvegarde', $ulid);
+        Route::post('/{sauvegarde}/verifications', [$s, 'verifier'])->name('verifier')->where('sauvegarde', $ulid)->middleware('can:verifier-sauvegardes');
+        Route::patch('/{sauvegarde}/protection', [$s, 'proteger'])->name('proteger')->where('sauvegarde', $ulid)->middleware('can:proteger-sauvegardes');
+        Route::delete('/{sauvegarde}', [$s, 'destroy'])->name('destroy')->where('sauvegarde', $ulid)->middleware('can:supprimer-sauvegardes');
+    });
+
     //Artcile demande
     Route::post('article-demande', [ArticleDemandeController::class, 'store'])
         ->name('article_demande.store');

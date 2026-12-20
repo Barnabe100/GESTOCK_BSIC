@@ -48,6 +48,7 @@ final class Capacites
         'voir-tableau-de-bord-consultation',
         'voir-montant-commandes',
         'consulter-inventaires-valides',
+        'consulter-sauvegardes',
     ];
 
     public const DEFINITIONS = [
@@ -154,6 +155,20 @@ final class Capacites
         // fait d'un rôle administratif (Admin, SuperAdmin) ni par attribution
         // individuelle d'une permission.
         'consulter-journal-audit' => ['permissions' => ['consulter-journal-audit'], 'roles' => ['JournalAudit'], 'exige' => 'role_et_permission'],
+
+        // Module de sauvegarde (migration 2026_12_21_000002) : rôle ET
+        // permission ; aucun accès du seul fait d'un rôle administratif
+        // (SuperAdmin compris). Noms de capacités distincts des permissions.
+        // L'exécution d'une restauration n'est pas une capacité web : elle est
+        // faite par le processus technique (planificateur ou ligne de commande).
+        'consulter-sauvegardes' => ['permissions' => ['acces-sauvegardes'], 'roles' => ['ExploitantSauvegarde', 'ApprobateurRestauration'], 'exige' => 'role_et_permission'],
+        'creer-sauvegardes' => ['permissions' => ['exploitation-sauvegardes'], 'roles' => ['ExploitantSauvegarde'], 'exige' => 'role_et_permission'],
+        'verifier-sauvegardes' => ['permissions' => ['exploitation-sauvegardes'], 'roles' => ['ExploitantSauvegarde'], 'exige' => 'role_et_permission'],
+        'proteger-sauvegardes' => ['permissions' => ['exploitation-sauvegardes'], 'roles' => ['ExploitantSauvegarde'], 'exige' => 'role_et_permission'],
+        'supprimer-sauvegardes' => ['permissions' => ['exploitation-sauvegardes'], 'roles' => ['ExploitantSauvegarde'], 'exige' => 'role_et_permission'],
+        'gerer-politiques-sauvegarde' => ['permissions' => ['exploitation-sauvegardes'], 'roles' => ['ExploitantSauvegarde'], 'exige' => 'role_et_permission'],
+        'demander-restauration' => ['permissions' => ['exploitation-sauvegardes'], 'roles' => ['ExploitantSauvegarde'], 'exige' => 'role_et_permission'],
+        'approuver-restauration' => ['permissions' => ['approbation-restaurations'], 'roles' => ['ApprobateurRestauration'], 'exige' => 'role_et_permission'],
 
         // Module Inventaire. Noms de capacités distincts des permissions
         // (gerer-inventaires, valider-inventaires) : Spatie accorderait sinon

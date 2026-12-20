@@ -9,6 +9,9 @@ use Spatie\Permission\Models\Permission;
 class RolesAndPermissionsSeeder extends Seeder
 {
     /** Module Inventaire : permissions réservées aux rôles dédiés. */
+    /** Module de sauvegarde : permissions réservées à ses rôles (migration 2026_12_21_000002). */
+    public const PERMISSIONS_SAUVEGARDE = ['acces-sauvegardes', 'exploitation-sauvegardes', 'approbation-restaurations'];
+
     public const PERMISSIONS_INVENTAIRE = ['gerer-inventaires', 'valider-inventaires'];
 
     public function run()
@@ -157,9 +160,10 @@ class RolesAndPermissionsSeeder extends Seeder
         // Module Inventaire : les permissions d'inventaire ne sont pas
         // accordées automatiquement au SuperAdmin (attribution explicite).
         // Journal d'audit : la permission n'est pas accordée au SuperAdmin
-        // (rôle JournalAudit requis).
+        // (rôle JournalAudit requis). Sauvegardes : idem (rôles
+        // ExploitantSauvegarde et ApprobateurRestauration requis).
         $superAdmin->givePermissionTo(
-            Permission::whereNotIn('name', [...self::PERMISSIONS_INVENTAIRE, 'consulter-journal-audit'])->get()
+            Permission::whereNotIn('name', [...self::PERMISSIONS_INVENTAIRE, 'consulter-journal-audit', ...self::PERMISSIONS_SAUVEGARDE])->get()
         );
 
 

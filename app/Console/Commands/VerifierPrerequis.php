@@ -98,7 +98,8 @@ class VerifierPrerequis extends Command
     /** Migrations du projet non encore appliquées ; null si le statut est illisible. */
     /** Rôles créés par le seeder et les migrations des rôles. */
     public const ROLES = ['SuperAdmin', 'Admin', 'Gestionnaire', 'Demandeur', 'ValidateurDemande', 'ValidateurCommande',
-        'Superieur', 'Consultant', 'ControleurStock', 'ValidateurInventaire', 'JournalAudit'];
+        'Superieur', 'Consultant', 'ControleurStock', 'ValidateurInventaire', 'JournalAudit',
+        'ExploitantSauvegarde', 'ApprobateurRestauration'];
 
     /** @return list<string>|null rôles absents, ou null si la vérification est impossible */
     private function rolesManquants(): ?array

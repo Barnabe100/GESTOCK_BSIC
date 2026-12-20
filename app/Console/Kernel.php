@@ -17,6 +17,13 @@ class Kernel extends ConsoleKernel
         // tâche cron « php artisan schedule:run » sur le serveur (à installer
         // par l'équipe habilitée, voir docs/PROCEDURE_MISE_A_JOUR_GESTOK.md).
         $schedule->command('gestok:relances')->weekdays()->at('07:45')->withoutOverlapping();
+
+        // Module de sauvegarde : passage chaque minute (politiques à échéance,
+        // sauvegardes et vérifications demandées, restaurations approuvées,
+        // rétention, alertes). Les horaires réels sont ceux des politiques,
+        // modifiables dans l'interface. Un verrou de stockage empêche toute
+        // exécution simultanée ; withoutOverlapping évite l'empilement.
+        $schedule->command('gestok:sauvegarde:planificateur')->everyMinute()->withoutOverlapping(720);
     }
 
     /**

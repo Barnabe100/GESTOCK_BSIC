@@ -58,6 +58,14 @@
 
             </a>
         @endcan
+        {{-- Module de sauvegarde : rôles ExploitantSauvegarde et ApprobateurRestauration. --}}
+        @can('consulter-sauvegardes')
+            <a class="list-group-item list-group-item-action p-3 bg-info-subtle" href="{{ route('sauvegardes.tableau-de-bord') }}">
+
+                Sauvegardes
+
+            </a>
+        @endcan
         {{-- Lot JF : paramétrage des jours fériés (Admin et SuperAdmin). --}}
         @can('gerer-jours-feries')
             <a class="list-group-item list-group-item-action p-3 bg-info-subtle" href="{{ route('jours-feries.index') }}">

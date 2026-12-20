@@ -65,6 +65,7 @@ npm run build
 ## 4. Sauvegarder, puis appliquer les migrations (après validation)
 
 1. Sauvegarder la base, par exemple : `mysqldump --single-transaction --routines --triggers <base> > sauvegarde_AAAAMMJJ.sql`. Vérifier que le fichier est complet.
+   Lorsque le module de sauvegarde est installé et configuré ([`SAUVEGARDE_RESTAURATION_GESTOK.md`](SAUVEGARDE_RESTAURATION_GESTOK.md)), utiliser de préférence `php artisan gestok:sauvegarde:creer --motif="Avant mise à jour" --protegee` (archive chiffrée, vérifiée automatiquement), puis une restauration d'essai `php artisan gestok:restauration:essai <ulid> --appliquer`.
 2. Valider l'environnement : bonne base dans `.env`, étape 1 conforme.
 3. Appliquer :
 

@@ -17,6 +17,8 @@
         'ValidateurInventaire' => 'Inventaires : examen et validation',
         'Consultant' => 'Consultation transverse, sans aucune modification',
         'JournalAudit' => 'Consultation du journal d’audit (lecture seule) — aucun accès sans ce rôle',
+        'ExploitantSauvegarde' => 'Sauvegardes : supervision, sauvegardes manuelles, politiques, demandes de restauration',
+        'ApprobateurRestauration' => 'Sauvegardes : approbation des restaurations demandées par une autre personne',
         'Admin' => 'Administration des comptes et de l’organisation',
         'SuperAdmin' => 'Administration complète de l’application',
     ];

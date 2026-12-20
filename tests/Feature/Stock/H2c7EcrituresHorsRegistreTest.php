@@ -50,6 +50,21 @@ class H2c7EcrituresHorsRegistreTest extends TestCase
     /** Assignation en masse d'un article depuis la requête (champs de stock dans $fillable). */
     private const MASSE_REQUETE = '/Article::(create|forceCreate|updateOrCreate)\s*\(\s*\$request|\$(article|a)\s*->(update|fill|forceFill)\s*\(\s*\$request/';
 
+    /**
+     * Sonde de fonctionnement des déclencheurs (module de sauvegarde) : exception
+     * NOMINATIVE, limitée à ce fichier et à la seule instruction qui contient
+     * exactement les deux sondes ci-dessous (sans effet, exécutées uniquement sur
+     * une base restaurée, dans une transaction toujours annulée, et qui DOIVENT
+     * être refusées par les déclencheurs). Toute autre écriture détectée dans ce
+     * fichier, ou ces sondes dans un autre fichier, fait échouer le contrôle.
+     */
+    private const FICHIER_SONDES = 'app/Console/Commands/Sauvegardes/RestaurationControleCible.php';
+
+    private const SONDES_DECLENCHEURS = [
+        "UPDATE mouvement_stocks SET id = id WHERE id = ?",
+        "DELETE FROM mouvement_stocks WHERE id = ?",
+    ];
+
     /** Appelants attendus du registre (fichier => méthodes d'écriture appelées). */
     private const APPELANTS = [
         'app/Http/Controllers/ArticleController.php' => ['creerArticle', 'definirStockInitial', 'rebuter'],
@@ -93,6 +108,24 @@ class H2c7EcrituresHorsRegistreTest extends TestCase
         }
 
         return $trouves;
+    }
+
+    /** L'instruction est-elle la sonde des déclencheurs autorisée, et elle seule ? */
+    private function estSondeAutorisee(string $chemin, array $trouves, string $instruction): bool
+    {
+        if ($chemin !== self::FICHIER_SONDES || $trouves !== ['écriture de mouvement']) {
+            return false;
+        }
+        foreach (self::SONDES_DECLENCHEURS as $sonde) {
+            if (substr_count($instruction, $sonde) !== 1) {
+                return false;
+            }
+        }
+        // Aucune autre écriture SQL sur les mouvements que les deux sondes.
+        $ecritures = preg_match_all('/(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+`?mouvement_stocks\b/i', $instruction);
+        $autres = preg_replace('/(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+`?mouvement_stocks\b/i', '', $instruction);
+
+        return $ecritures === count(self::SONDES_DECLENCHEURS) && $this->contournements($autres) === [];
     }
 
     /** @return array<string, string> chemin relatif => contenu */
@@ -160,10 +193,34 @@ class H2c7EcrituresHorsRegistreTest extends TestCase
         }
     }
 
+    public function test_exception_des_sondes_strictement_limitee(): void
+    {
+        $sonde = "foreach ([ 'Modification' => fn () => DB::update('UPDATE mouvement_stocks SET id = id WHERE id = ?', [\$id]), "
+            ."'Suppression' => fn () => DB::delete('DELETE FROM mouvement_stocks WHERE id = ?', [\$id]), ] as \$l => \$o) { DB::beginTransaction()";
+        $verifier = fn (string $chemin, string $code) => $this->estSondeAutorisee($chemin, $this->contournements($code), $code);
+
+        $this->assertTrue($verifier(self::FICHIER_SONDES, $sonde), 'La sonde prévue est admise.');
+        $refusees = [
+            'même sonde, autre fichier' => ['app/Console/Commands/Autre.php', $sonde],
+            'sonde + insertion' => [self::FICHIER_SONDES, $sonde." DB::insert('INSERT INTO mouvement_stocks (id) VALUES (1)')"],
+            'sonde + suppression large' => [self::FICHIER_SONDES, $sonde." DB::delete('DELETE FROM mouvement_stocks')"],
+            'sonde + stock d’un article' => [self::FICHIER_SONDES, $sonde." Article::whereKey(1)->update(['stock_disponible' => 0])"],
+            'stock d’un article seul' => [self::FICHIER_SONDES, "Article::whereKey(1)->update(['stock_disponible' => 0])"],
+            'création de mouvement' => [self::FICHIER_SONDES, 'MouvementStock::create([])'],
+            'une seule des deux sondes' => [self::FICHIER_SONDES, "DB::update('UPDATE mouvement_stocks SET id = id WHERE id = ?', [\$id])"],
+            'modification réelle' => [self::FICHIER_SONDES, "DB::update('UPDATE mouvement_stocks SET quantite = 0 WHERE id = ?', [\$id]) DB::delete('DELETE FROM mouvement_stocks WHERE id = ?', [\$id])"],
+        ];
+        foreach ($refusees as $cas => [$chemin, $code]) {
+            $this->assertNotSame([], $this->contournements($code), "Le détecteur doit voir : {$cas}");
+            $this->assertFalse($verifier($chemin, $code), "Exception accordée à tort : {$cas}");
+        }
+    }
+
     public function test_aucune_ecriture_de_stock_hors_registre_dans_le_code_applicatif(): void
     {
         $horsRegistre = [];
         $dansRegistre = 0;
+        $sondes = 0;
         foreach ($this->sources() as $chemin => $source) {
             foreach ($this->instructions($source) as $instruction) {
                 $trouves = $this->contournements($instruction);
@@ -172,6 +229,8 @@ class H2c7EcrituresHorsRegistreTest extends TestCase
                 }
                 if ($chemin === self::REGISTRE) {
                     $dansRegistre++;
+                } elseif ($this->estSondeAutorisee($chemin, $trouves, $instruction)) {
+                    $sondes++;
                 } else {
                     $horsRegistre[] = $chemin.' : '.implode(', ', $trouves).' — '.mb_strimwidth(trim($instruction), 0, 160, '…');
                 }
@@ -179,6 +238,13 @@ class H2c7EcrituresHorsRegistreTest extends TestCase
         }
 
         $this->assertSame([], $horsRegistre, "Écritures de stock hors de RegistreStock :\n".implode("\n", $horsRegistre));
+        // Sonde des déclencheurs : une seule instruction admise, transaction annulée, base restaurée seulement.
+        $this->assertSame(1, $sondes, 'La sonde des déclencheurs doit être présente une seule fois, à l’identique.');
+        $source = (string) file_get_contents(base_path(self::FICHIER_SONDES));
+        $this->assertStringContainsString('DB::beginTransaction()', $source);
+        $this->assertStringContainsString('DB::rollBack()', $source);
+        $this->assertStringContainsString('RestaurationBase::PREFIXE_RESTAURATION', $source);
+        $this->assertStringContainsString('sonde refusée : la base connectée', $source);
         // Contre-épreuve (aucun faux négatif structurel) : les écritures du registre lui-même sont bien vues.
         $this->assertGreaterThanOrEqual(7, $dansRegistre, 'Le détecteur doit reconnaître les écritures internes du registre.');
     }

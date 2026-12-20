@@ -159,6 +159,14 @@ class UserPolicy
         // Lots J et L1 : journaux des référentiels et des comptes.
         'historique_referentiels' => ['effectue_par'],
         'historique_comptes' => ['user_id', 'effectue_par'],
+        // Module de sauvegarde : catalogue, demandes, restaurations et journal.
+        'sauvegardes' => ['demandee_par', 'protegee_par', 'supprimee_par'],
+        'sauvegarde_verifications' => ['demandee_par'],
+        'sauvegarde_politiques' => ['modifie_par'],
+        'sauvegarde_parametres' => ['modifie_par'],
+        'restauration_demandes' => ['demandeur_id', 'approbateur_id'],
+        'restaurations' => ['lancee_par'],
+        'historique_sauvegardes' => ['effectue_par'],
     ];
 
     /**
